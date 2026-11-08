@@ -263,6 +263,7 @@ import {
   type ThreadFeedLatestRun,
   messageFoldRunId,
   threadFeedEntryMatchesSource,
+  runFoldStepSuffix,
 } from "../../lib/threadActivity";
 import {
   historyGapSeamsByRow,
@@ -1984,6 +1985,7 @@ function RunFoldButton({
           className="shrink font-t3-medium text-sm tabular-nums text-foreground-muted"
         >
           {entry.label}
+          {runFoldStepSuffix(entry.stepCount)}
           {error ? ` · ${error}` : ""}
         </Text>
         <ThreadDisclosureChevron
