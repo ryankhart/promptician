@@ -2764,14 +2764,38 @@ code {
 
 @layer components {
   /* The shelves sit in one raised tray docked under the thread list. Rows stay direct children
-     of the list for its motion code, so each one paints a slice of the tray; the negative
-     margin closes the list's 1px gap between slices. The list can end on a zero-height
-     marker, so a cap after its last child closes the tray. */
+     of the list for its motion code, so one box anchored to the first shelf paints the tray
+     behind them: per-row slices rounded to different device pixels and stepped at the edge
+     under zoom. The cap after the list's last child pads the tray's bottom. */
+  ul:has(> [data-sidebar-tray-start]) {
+    isolation: isolate;
+  }
+  [data-sidebar-tray-start] {
+    anchor-name: --sidebar-tray;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    box-shadow: 0 -4px 10px -2px rgb(0 0 0 / 0.22);
+  }
+  ul:has(> [data-sidebar-tray-start])::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    top: anchor(--sidebar-tray top);
+    left: anchor(--sidebar-tray left);
+    right: anchor(--sidebar-tray right);
+    bottom: 0;
+    pointer-events: none;
+    background-color: var(--color-sidebar-tray);
+    border: 1px solid var(--color-sidebar-tray-edge);
+    border-radius: var(--radius-lg);
+    box-shadow: 0 4px 6px -3px rgb(0 0 0 / 0.18);
+  }
   [data-sidebar-tray-start],
   [data-sidebar-tray-start] ~ *,
   ul:has(> [data-sidebar-tray-start])::after {
-    background-color: var(--color-sidebar-tray);
-    border-inline: 1px solid var(--color-sidebar-tray-edge);
+    border-inline: 1px solid transparent;
+  }
+  [data-sidebar-tray-start] {
+    border-top: 1px solid transparent;
   }
   [data-sidebar-tray-start] ~ *,
   ul:has(> [data-sidebar-tray-start])::after {
@@ -2780,17 +2804,9 @@ code {
   [data-sidebar-tray-start] ~ li:not([data-testid]) {
     padding-inline: 4px;
   }
-  [data-sidebar-tray-start] {
-    border-top: 1px solid var(--color-sidebar-tray-edge);
-    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-    box-shadow: 0 -4px 10px -2px rgb(0 0 0 / 0.22);
-  }
   ul:has(> [data-sidebar-tray-start])::after {
     content: "";
     flex: none;
     height: 5px;
-    border-bottom: 1px solid var(--color-sidebar-tray-edge);
-    border-radius: 0 0 var(--radius-lg) var(--radius-lg);
-    box-shadow: 0 4px 6px -3px rgb(0 0 0 / 0.18);
   }
 }
