@@ -22,7 +22,7 @@ export interface ElectronMenuContextInput {
 
 export interface ElectronMenuTemplateInput {
   readonly window: Electron.BrowserWindow;
-  readonly template: readonly Electron.MenuItemConstructorOptions[];
+  readonly template: ReadonlyArray<Electron.MenuItemConstructorOptions | Electron.MenuItem>;
   readonly frame?: Electron.WebFrameMain;
   readonly source: Option.Option<NonNullable<Electron.PopupOptions["sourceType"]>>;
 }
