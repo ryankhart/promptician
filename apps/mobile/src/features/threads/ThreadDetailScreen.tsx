@@ -203,6 +203,8 @@ import {
   FLOATING_WORKING_CONTROL_COVERAGE,
   FloatingWorkingControl,
 } from "./floating-working-control";
+import { PreviousPromptButton } from "./previous-prompt-button";
+import { createPreviousPromptNavigator } from "@t3tools/shared/previousPrompt";
 import {
   connectionFloatingStatus,
   type FloatingStatusAction,
@@ -579,6 +581,18 @@ function ThreadDetailBody(
   };
   const [anchorMessageId, setAnchorMessageId] = useState<MessageId | null>(null);
   const [isAtEnd, setIsAtEnd] = useState(true);
+  // Custom build: the Previous prompt button walks the feed back one prompt per tap.
+  const [previousPromptNavigator] = useState(() =>
+    createPreviousPromptNavigator<{
+      readonly id: string;
+      readonly type: string;
+      readonly message?: { readonly role: string };
+    }>({
+      isPrompt: (entry) => entry.type === "message" && entry.message?.role === "user",
+      keyOf: (entry) => entry.id,
+    }),
+  );
+  const [canGoToPreviousPrompt, setCanGoToPreviousPrompt] = useState(false);
   const [sendingWithKeyboard, setSendingWithKeyboard] = useState(false);
   if (sendingWithKeyboard && !isKeyboardVisible) setSendingWithKeyboard(false);
   const hasSidebarTabBar = useSidebarWorkspaceTabs() === "picker";
@@ -1514,6 +1528,15 @@ function ThreadDetailBody(
   };
 
   const showScrollToEndButton = !props.draftMode && contentPresentationKind === "ready" && !isAtEnd;
+  const showPreviousPromptButton =
+    !props.draftMode && contentPresentationKind === "ready" && canGoToPreviousPrompt;
+  const handlePreviousPrompt = () => {
+    void Haptics.selectionAsync();
+    void previousPromptNavigator.goBack(listRef.current, {
+      animated: !reduceMotion,
+      viewOffset: 12,
+    });
+  };
   const { themeAppearance } = useAppearancePreferences();
   const isDarkMode = themeAppearance === "dark";
 
@@ -1638,7 +1661,10 @@ function ThreadDetailBody(
                   layoutVariant={layoutVariant}
                   usesAutomaticContentInsets={props.usesAutomaticContentInsets}
                   onHeaderMaterialVisibilityChange={props.onHeaderMaterialVisibilityChange}
-                  onIsAtEndChange={setIsAtEnd}
+                  onIsAtEndChange={(atEnd) => {
+                    setIsAtEnd(atEnd);
+                    setCanGoToPreviousPrompt(previousPromptNavigator.canGoBack(listRef.current));
+                  }}
                   skills={selectedProviderSkills}
                   onCiteAssistantText={canCiteAssistantText ? handleCiteAssistantText : undefined}
                   onUseArtifactTemplate={handleUseArtifactTemplate}
@@ -1744,6 +1770,7 @@ function ThreadDetailBody(
                     }
                     showScrollToEnd={showScrollToEndButton}
                     onScrollToEnd={handleScrollToEnd}
+                    reserveSideControls={!props.draftMode && contentPresentationKind === "ready"}
                     agents={agentsSegment}
                     onOpenAgents={() => {
                       Keyboard.dismiss();
@@ -1761,6 +1788,13 @@ function ThreadDetailBody(
                       });
                     }}
                   />
+                  {showPreviousPromptButton ? (
+                    <PreviousPromptButton
+                      colorScheme={isDarkMode ? "dark" : "light"}
+                      lift={floatingControlLift}
+                      onPress={handlePreviousPrompt}
+                    />
+                  ) : null}
                   <ComposerPanels
                     className="w-full"
                     style={Platform.OS === "android" ? composerPanelsHeightStyle : undefined}
