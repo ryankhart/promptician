@@ -68,6 +68,8 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`hardware keyboard`,
   ],
   SettingsVoice: [
+    "digital assistant",
+    "voice assistant",
     "read aloud",
     "speaker",
     "text to speech",
