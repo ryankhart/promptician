@@ -968,7 +968,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   } = useSidebarLookups();
   const delegatedUnderParent = useDelegatedUnderParent();
   const router = useRouter();
-  const { isMobile, setOpenMobile } = useSidebarMobile();
+  const { isMobile, setOpen: setSidebarOpen, setOpenMobile } = useSidebarMobile();
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const confirmThreadDelete = useClientSettings((s) => s.confirmThreadDelete);
   const confirmThreadArchive = useClientSettings((s) => s.confirmThreadArchive);
@@ -2700,6 +2700,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       const group = findProjectGroupOf(thread);
       if (!group) return;
       setProjectScopeKeys(projectScopeKeys.includes(group.projectKey) ? [] : [group.projectKey]);
+      // Picked from the thread header with the sidebar closed: show the list it just changed.
+      if (isMobile) setOpenMobile(true);
+      else setSidebarOpen(true);
     },
   );
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- offers this sidebar's project filter to the thread header through a module-level registry
