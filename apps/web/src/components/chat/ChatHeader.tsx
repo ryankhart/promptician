@@ -27,6 +27,7 @@ import { Badge } from "../ui/badge";
 import { MiddleTruncate } from "../ui/middle-truncate";
 import { toastManager } from "../ui/toast";
 import { useDraftActionMenu } from "~/hooks/useDraftActionMenu";
+import { useMenuButtonToggle } from "~/hooks/useMenuButtonToggle";
 import { useThreadActionMenu } from "~/hooks/useThreadActionMenu";
 import { threadEnvironment } from "../../state/threads";
 import { canShareWithGuestAtom } from "./guestShareAvailability";
@@ -255,8 +256,8 @@ export const ChatHeader = memo(function ChatHeader({
   });
   const draftMenu = useDraftActionMenu();
   const openDraftMenu = (position: { x: number; y: number }, source?: ContextMenuSource) => {
-    if (isServerThread || !draftId) return;
-    draftMenu.openMenu(
+    if (isServerThread || !draftId) return undefined;
+    return draftMenu.openMenu(
       draftId,
       position,
       () => ({
@@ -266,10 +267,13 @@ export const ChatHeader = memo(function ChatHeader({
       source,
     );
   };
+  const titleMenuToggle = useMenuButtonToggle();
   const openMenuFromTitle = (event: ReactMouseEvent<HTMLButtonElement>) => {
     if (isTrailingDoubleClick(event.detail)) return;
     const rect = event.currentTarget.getBoundingClientRect();
-    openMenu({ x: rect.left, y: rect.bottom + 4 }, contextMenuSourceOf(event));
+    titleMenuToggle.onClick(event, () =>
+      openMenu({ x: rect.left, y: rect.bottom + 4 }, contextMenuSourceOf(event)),
+    );
   };
   // A native menu takes the second click, so only the in-page menu lets a double-click reach here.
   const handleTitleDoubleClick = (event: ReactMouseEvent) => {
@@ -435,6 +439,7 @@ export const ChatHeader = memo(function ChatHeader({
                       type="button"
                       aria-label={gt`Thread actions for ${{ title: activeThreadTitle }}`}
                       aria-haspopup="menu"
+                      onPointerDown={titleMenuToggle.onPointerDown}
                       onClick={openMenuFromTitle}
                       onDoubleClick={canOperateThread ? handleTitleDoubleClick : undefined}
                       className="group/thread-title inline-flex min-w-0 max-w-full cursor-pointer items-center gap-1 rounded-sm text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
