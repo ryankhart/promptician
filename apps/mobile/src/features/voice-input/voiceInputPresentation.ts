@@ -58,8 +58,17 @@ export function resolveVoiceComposerPresentation(
         confirmationEnabled: true,
       };
     }
-    case "transcribing":
     case "post-processing":
+      return {
+        leadingAction: "cancel",
+        trailingAction: "confirm",
+        showsSend: false,
+        statusKind: "active",
+        statusLabel: resolve(msg({ context: "voice input status" })`Cleaning up`),
+        // The checkmark skips the cleanup and keeps the quick-fixed transcript.
+        confirmationEnabled: true,
+      };
+    case "transcribing":
       return {
         leadingAction: "cancel",
         trailingAction: "confirm",
