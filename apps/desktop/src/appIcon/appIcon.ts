@@ -16,12 +16,11 @@ import * as NodePath from "node:path";
 import * as Electron from "electron";
 
 /** Built-in icons, resolved from the assets shipped beside the app. */
+// This fork's Promptician tiles; the window icon would otherwise snap back to T3's on load.
 const BUILT_IN_FILES: Readonly<Record<string, string>> = {
-  default: "black-macos-1024.png",
-  // A colour-inverted T3 tile: black mark on white.
-  light: "light-macos-1024.png",
-  // The T3 tile is already a white mark on black, which is what "Dark" means.
-  dark: "black-macos-1024.png",
+  default: "promptician-universal-1024.png",
+  light: "promptician-light-1024.png",
+  dark: "promptician-dark-1024.png",
 };
 
 function iconSearchRoots(): readonly string[] {
@@ -31,8 +30,10 @@ function iconSearchRoots(): readonly string[] {
     // Checkout: run straight from the repo's assets.
     NodePath.join(Electron.app.getAppPath(), "..", "..", "assets", "prod"),
     NodePath.join(Electron.app.getAppPath(), "..", "..", "assets", "munim"),
+    NodePath.join(Electron.app.getAppPath(), "..", "..", "assets", "promptician"),
     NodePath.join(process.cwd(), "assets", "prod"),
     NodePath.join(process.cwd(), "assets", "munim"),
+    NodePath.join(process.cwd(), "assets", "promptician"),
   ];
 }
 

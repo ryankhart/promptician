@@ -1138,6 +1138,9 @@ export const ALTERNATE_APP_ICON_FILES = [
   "assets/prod/light-macos-1024.png",
   "assets/munim/munim-icon-light-1024.png",
   "assets/munim/munim-icon-dark-1024.png",
+  "assets/promptician/promptician-universal-1024.png",
+  "assets/promptician/promptician-light-1024.png",
+  "assets/promptician/promptician-dark-1024.png",
 ] as const;
 
 export const DESKTOP_EXTRA_RESOURCES = [
@@ -2984,15 +2987,27 @@ export function isDesktopPreviewVersion(version: string): boolean {
   return /-pr\./.test(version) || /-preview\.\d{8}\.\d+$/.test(version);
 }
 
-export function resolveDesktopWebAssetBrand(version: string): WebAssetBrand {
-  // The munim distro wears the T3 Code production assets (latest channel).
-  return resolveWebAssetBrandForChannel(resolveDesktopUpdateChannel(version));
+export function resolveDesktopWebAssetBrand(
+  version: string,
+  distroId: DesktopDistroId = resolveDesktopDistroId(),
+): WebAssetBrand {
+  // This fork ships the munim distro as Promptician, in its own icon.
+  if (distroId === "munim") return "promptician";
+  return resolveWebAssetBrandForChannel(resolveDesktopUpdateChannel(version, distroId));
 }
 
-export function resolveDesktopBuildIconAssets(version: string): DesktopBuildIconAssets {
-  // The munim distro is always on the latest channel, so it gets T3's
-  // production icons below.
-  if (resolveDesktopUpdateChannel(version) === "nightly") {
+export function resolveDesktopBuildIconAssets(
+  version: string,
+  distroId: DesktopDistroId = resolveDesktopDistroId(),
+): DesktopBuildIconAssets {
+  if (distroId === "munim") {
+    return {
+      macIconPng: BRAND_ASSET_PATHS.prompticianUniversalIconPng,
+      linuxIconPng: BRAND_ASSET_PATHS.prompticianUniversalIconPng,
+      windowsIconIco: BRAND_ASSET_PATHS.prompticianWindowsIconIco,
+    };
+  }
+  if (resolveDesktopUpdateChannel(version, distroId) === "nightly") {
     return {
       macIconPng: BRAND_ASSET_PATHS.nightlyMacIconPng,
       linuxIconPng: BRAND_ASSET_PATHS.nightlyLinuxIconPng,

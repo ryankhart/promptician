@@ -20,6 +20,7 @@ const WEB_ASSET_BRANDS = [
   "nightly",
   "production",
   "munim",
+  "promptician",
 ] as const satisfies ReadonlyArray<WebAssetBrand>;
 
 /** Removes the boot shell's `<img id="boot-shell-wordmark" …/>` element. */

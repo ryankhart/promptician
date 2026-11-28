@@ -1,3 +1,7 @@
+// @effect-diagnostics nodeBuiltinImport:off - checks the icon files exist on disk.
+import * as NodeFS from "node:fs";
+import * as NodePath from "node:path";
+
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -73,6 +77,25 @@ describe("brand-assets", () => {
     expect(applyMunimBootWordmarkClass('<html class="boot-has-wordmark" lang="en">')).toBe(
       '<html class="boot-has-wordmark" lang="en">',
     );
+  });
+
+  it("maps the Promptician brand to its own icons, without a wordmark", () => {
+    const overrides = resolveWebIconOverrides("promptician", "apps/server/dist/client");
+    expect(overrides).toContainEqual({
+      sourceRelativePath: BRAND_ASSET_PATHS.prompticianWebFaviconIco,
+      targetRelativePath: "apps/server/dist/client/favicon.ico",
+    });
+    expect(
+      overrides.some((override) => override.targetRelativePath.endsWith("/boot-wordmark.png")),
+    ).toBe(false);
+  });
+
+  it("has every Promptician icon file in the repo", () => {
+    const root = NodePath.resolve(import.meta.dirname, "../..");
+    const missing = Object.entries(BRAND_ASSET_PATHS)
+      .filter(([key]) => key.startsWith("promptician"))
+      .filter(([, path]) => !NodeFS.existsSync(NodePath.join(root, path)));
+    expect(missing).toEqual([]);
   });
 
   it("maps hosted release channels to web asset brands", () => {

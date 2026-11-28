@@ -42,6 +42,21 @@ export const BRAND_ASSET_PATHS = {
   munimUniversalIconPng: "assets/munim/munim-universal-1024.png",
   munimWindowsIconIco: "assets/munim/munim-windows.ico",
 
+  // This fork's own icon; scripts/export-promptician-icons.ts renders all of them.
+  prompticianUniversalIconPng: "assets/promptician/promptician-universal-1024.png",
+  prompticianLightIconPng: "assets/promptician/promptician-light-1024.png",
+  prompticianDarkIconPng: "assets/promptician/promptician-dark-1024.png",
+  prompticianWindowsIconIco: "assets/promptician/promptician-windows.ico",
+  prompticianWebFaviconIco: "assets/promptician/promptician-web-favicon.ico",
+  prompticianWebFavicon16Png: "assets/promptician/promptician-web-favicon-16x16.png",
+  prompticianWebFavicon32Png: "assets/promptician/promptician-web-favicon-32x32.png",
+  prompticianWebAppleTouchIconPng: "assets/promptician/promptician-web-apple-touch-180.png",
+  prompticianWebIcon192Png: "assets/promptician/promptician-web-icon-192x192.png",
+  prompticianWebIcon512Png: "assets/promptician/promptician-web-icon-512x512.png",
+  prompticianAndroidForegroundPng: "apps/mobile/assets/promptician-android-icon-foreground.png",
+  prompticianAndroidSplashPng: "apps/mobile/assets/promptician-android-splash-icon.png",
+  prompticianAndroidNotificationPng: "apps/mobile/assets/promptician-android-notification-icon.png",
+
   developmentDesktopIconPng: "assets/dev/blueprint-macos-1024.png",
   developmentWindowsIconIco: "assets/dev/blueprint-windows.ico",
   developmentWebFaviconIco: "assets/dev/blueprint-web-favicon.ico",
@@ -52,7 +67,7 @@ export const BRAND_ASSET_PATHS = {
   developmentWebIcon512Png: "assets/dev/blueprint-web-icon-512x512.png",
 } as const;
 
-export type WebAssetBrand = "development" | "nightly" | "production" | "munim";
+export type WebAssetBrand = "development" | "nightly" | "production" | "munim" | "promptician";
 
 export const WEB_ASSET_CHANNELS = ["latest", "nightly"] as const;
 
@@ -108,6 +123,14 @@ const WEB_ICON_SOURCE_PATHS_BY_BRAND = {
     appleTouchIconPng: BRAND_ASSET_PATHS.munimWebAppleTouchIconPng,
     icon192Png: BRAND_ASSET_PATHS.munimWebIcon192Png,
     icon512Png: BRAND_ASSET_PATHS.munimWebIcon512Png,
+  },
+  promptician: {
+    faviconIco: BRAND_ASSET_PATHS.prompticianWebFaviconIco,
+    favicon16Png: BRAND_ASSET_PATHS.prompticianWebFavicon16Png,
+    favicon32Png: BRAND_ASSET_PATHS.prompticianWebFavicon32Png,
+    appleTouchIconPng: BRAND_ASSET_PATHS.prompticianWebAppleTouchIconPng,
+    icon192Png: BRAND_ASSET_PATHS.prompticianWebIcon192Png,
+    icon512Png: BRAND_ASSET_PATHS.prompticianWebIcon512Png,
   },
 } as const satisfies Record<WebAssetBrand, Record<keyof typeof WEB_ICON_TARGET_FILENAMES, string>>;
 

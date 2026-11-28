@@ -65,3 +65,7 @@ is instead rendered from the same Icon Composer SVG sources by `vp run icons:exp
   the splash mask reproduces the launcher icon's framing.
 
 Rerun the export after changing a layer SVG.
+
+## Promptician (this fork)
+
+The fork ships the munim distro as Promptician, in its own icon. `promptician/mark.svg` is the only source; run `node scripts/export-promptician-icons.ts` to re-render the Windows, web, runtime and Android files from it.

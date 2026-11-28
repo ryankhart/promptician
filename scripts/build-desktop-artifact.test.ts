@@ -74,6 +74,8 @@ import {
   WSL_RUNTIME_ARCHIVE_HASH_NAME,
   WSL_RUNTIME_ARCHIVE_NAME,
   wslRuntimeArchiveStem,
+  resolveDesktopBuildIconAssets,
+  resolveDesktopWebAssetBrand,
 } from "./build-desktop-artifact.ts";
 import {
   ReleasePackageManifestError,
@@ -2088,6 +2090,20 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
       }
     }).pipe(Effect.provide(ConfigProvider.layer(ConfigProvider.fromEnv({ env: {} })))),
   );
+
+  it("builds the munim distro in the Promptician icon, installer and web included", () => {
+    assert.deepStrictEqual(resolveDesktopBuildIconAssets("0.1.6900", "munim"), {
+      macIconPng: "assets/promptician/promptician-universal-1024.png",
+      linuxIconPng: "assets/promptician/promptician-universal-1024.png",
+      windowsIconIco: "assets/promptician/promptician-windows.ico",
+    });
+    assert.strictEqual(resolveDesktopWebAssetBrand("0.1.6900", "munim"), "promptician");
+    assert.strictEqual(
+      resolveDesktopBuildIconAssets("0.1.6900", "default").windowsIconIco,
+      "assets/prod/t3-black-windows.ico",
+    );
+    assert.strictEqual(resolveDesktopWebAssetBrand("0.1.6900", "default"), "production");
+  });
 
   it("stages the resource monitor, the desktop MCP, and the alternate app icons", () => {
     // The executables cannot run from inside an asar, and every entry here is
