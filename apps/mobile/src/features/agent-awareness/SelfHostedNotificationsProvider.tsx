@@ -6,6 +6,7 @@ import { setSelfHostedNotificationConnections } from "./selfHostedNotifications"
 export function SelfHostedNotificationsProvider(props: { readonly children: ReactNode }) {
   const { savedConnectionsById } = useSavedRemoteConnections();
 
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- registers this phone with each paired computer's push service
   useEffect(() => {
     setSelfHostedNotificationConnections(Object.values(savedConnectionsById));
   }, [savedConnectionsById]);

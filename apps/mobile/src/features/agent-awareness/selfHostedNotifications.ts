@@ -1,16 +1,23 @@
 import {
+  type EnvironmentId,
   SELF_HOSTED_PUSH_USER_ID,
   type SelfHostedPushDeviceRegistration,
   type SelfHostedPushTestResult,
 } from "@t3tools/contracts";
+import { executeConnectedEnvironmentHttpRequest } from "@t3tools/client-runtime/state/environmentHttpAuth";
+import { createEnvironmentCommand } from "@t3tools/client-runtime/state/runtime";
+import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import Constants from "expo-constants";
 import * as Notifications from "expo-notifications";
 import { msg } from "gt-react-native";
 import { AppState, Platform } from "react-native";
 
+import { connectionAtomRuntime } from "../../connection/runtime";
 import { m } from "../../i18n/messages";
 import type { SavedRemoteConnection } from "../../lib/connection";
 import { loadOrCreateAgentAwarenessDeviceId, loadPreferences } from "../../persistence/imperative";
+import { appAtomRegistry } from "../../state/atom-registry";
 import { hasCloudPublicConfig } from "../cloud/publicConfig";
 import {
   configureAndroidAgentNotifications,
@@ -28,10 +35,46 @@ export type SelfHostedRegistrationOutcome =
   | "permission-denied"
   | "no-push-token";
 
-const connections = new Map<string, SavedRemoteConnection>();
+const REQUEST_TIMEOUT_MS = 10_000;
+// A failed registration retries after a minute, then backs off; an environment too old to
+// accept it keeps failing.
+const FIRST_RETRY_MS = 60_000;
+const MAX_RETRY_MS = 30 * 60_000;
+
+const connections = new Map<EnvironmentId, SavedRemoteConnection>();
 const listeners = new Set<() => void>();
 let status: SelfHostedNotificationStatus = "checking";
 let subscribed = false;
+let pushToken: string | null = null;
+/** What each environment last accepted, so an unchanged registration is not sent again. */
+const registered = new Map<EnvironmentId, string>();
+const failures = new Map<EnvironmentId, { readonly count: number; readonly retryAtMs: number }>();
+const inFlight = new Set<EnvironmentId>();
+
+// Each request is signed with the connection's own credential, bearer or DPoP.
+const registerDevice = createEnvironmentCommand(connectionAtomRuntime, {
+  label: "selfHostedNotifications.registerDevice",
+  execute: (registration: SelfHostedPushDeviceRegistration) =>
+    executeConnectedEnvironmentHttpRequest({
+      group: "notifications",
+      method: "POST",
+      url: (urls) => urls.registerDevice(),
+      timeoutMs: REQUEST_TIMEOUT_MS,
+      request: ({ client, headers }) => client.registerDevice({ headers, payload: registration }),
+    }),
+});
+
+const testDevice = createEnvironmentCommand(connectionAtomRuntime, {
+  label: "selfHostedNotifications.testDevice",
+  execute: (deviceId: string) =>
+    executeConnectedEnvironmentHttpRequest({
+      group: "notifications",
+      method: "POST",
+      url: (urls) => urls.testDevice({ params: { deviceId } }),
+      timeoutMs: REQUEST_TIMEOUT_MS,
+      request: ({ client, headers }) => client.testDevice({ headers, params: { deviceId } }),
+    }),
+});
 
 function setStatus(next: SelfHostedNotificationStatus): void {
   if (status === next) return;
@@ -55,45 +98,62 @@ function supported(): boolean {
   );
 }
 
-function directConnections(): ReadonlyArray<SavedRemoteConnection> {
-  return [...connections.values()].filter(
-    (connection) => connection.bearerToken && !connection.relayManaged,
-  );
-}
-
-function deviceUrl(connection: SavedRemoteConnection, suffix = ""): string {
-  return `${connection.httpBaseUrl.replace(/\/+$/, "")}/api/notifications/device${suffix}`;
+function directEnvironmentIds(): ReadonlyArray<EnvironmentId> {
+  return [...connections.values()]
+    .filter((connection) => !connection.relayManaged)
+    .map((connection) => connection.environmentId);
 }
 
 /** Firebase's address for this install, or null when the build or the device has no Firebase. */
 async function readPushToken(): Promise<string | null> {
+  if (pushToken !== null) return pushToken;
   try {
     const token = await Notifications.getDevicePushTokenAsync();
-    return token.type === "android" && typeof token.data === "string" && token.data.trim()
-      ? token.data.trim()
-      : null;
+    pushToken =
+      token.type === "android" && typeof token.data === "string" && token.data.trim()
+        ? token.data.trim()
+        : null;
+    return pushToken;
   } catch (error) {
     console.error("Self-hosted push token lookup failed", error);
     return null;
   }
 }
 
-async function registerWithConnection(
-  connection: SavedRemoteConnection,
+async function registerWith(
+  environmentId: EnvironmentId,
   registration: SelfHostedPushDeviceRegistration,
+  force: boolean,
 ): Promise<void> {
-  const response = await fetch(deviceUrl(connection), {
-    method: "POST",
-    headers: {
-      authorization: `Bearer ${connection.bearerToken}`,
-      "content-type": "application/json",
-    },
-    body: JSON.stringify(registration),
-  });
-  if (!response.ok) throw new Error(`Device registration failed (${response.status})`);
+  const signature = JSON.stringify(registration);
+  if (inFlight.has(environmentId)) return;
+  if (!force && registered.get(environmentId) === signature) return;
+  const failure = failures.get(environmentId);
+  if (!force && failure !== undefined && Date.now() < failure.retryAtMs) return;
+  inFlight.add(environmentId);
+  const exit = await Effect.runPromiseExit(
+    registerDevice.run(appAtomRegistry, { environmentId, input: registration }),
+  );
+  inFlight.delete(environmentId);
+  if (Exit.isSuccess(exit)) {
+    registered.set(environmentId, signature);
+    failures.delete(environmentId);
+    return;
+  }
+  registered.delete(environmentId);
+  const count = (failure?.count ?? 0) + 1;
+  const delayMs = Math.min(FIRST_RETRY_MS * 2 ** (count - 1), MAX_RETRY_MS);
+  failures.set(environmentId, { count, retryAtMs: Date.now() + delayMs });
+  // An environment still connecting fails too, and nothing else may ask again soon.
+  setTimeout(registerInBackground, delayMs);
+  console.error("Self-hosted notification registration failed", environmentId, exit.cause);
 }
 
-export async function refreshSelfHostedNotificationRegistration(): Promise<SelfHostedRegistrationOutcome> {
+/**
+ * Registers this phone with every directly connected environment that does not yet have its
+ * current registration. `force` sends it again everywhere, as after a settings change.
+ */
+async function register(force: boolean): Promise<SelfHostedRegistrationOutcome> {
   if (!supported()) {
     setStatus("unsupported");
     return "unsupported";
@@ -103,12 +163,12 @@ export async function refreshSelfHostedNotificationRegistration(): Promise<SelfH
     setStatus("disabled");
     return "permission-denied";
   }
-  const [deviceId, pushToken, preferences] = await Promise.all([
+  const [deviceId, token, preferences] = await Promise.all([
     loadOrCreateAgentAwarenessDeviceId(),
     readPushToken(),
     loadPreferences(),
   ]);
-  if (pushToken === null) {
+  if (token === null) {
     setStatus("disabled");
     return "no-push-token";
   }
@@ -116,7 +176,7 @@ export async function refreshSelfHostedNotificationRegistration(): Promise<SelfH
   configureAndroidAgentNotifications(deviceId, SELF_HOSTED_PUSH_USER_ID, false);
   const registration = {
     deviceId,
-    pushToken,
+    pushToken: token,
     label: Constants.deviceName?.trim() || m(msg("Android device")),
     remindAfterMinutes:
       preferences.waitingReminderMinutes === undefined
@@ -124,16 +184,14 @@ export async function refreshSelfHostedNotificationRegistration(): Promise<SelfH
         : preferences.waitingReminderMinutes,
   };
   setStatus("enabled");
-  // One unreachable environment must not keep the others from registering.
-  const results = await Promise.allSettled(
-    directConnections().map((connection) => registerWithConnection(connection, registration)),
+  await Promise.all(
+    directEnvironmentIds().map((environmentId) => registerWith(environmentId, registration, force)),
   );
-  for (const result of results) {
-    if (result.status === "rejected") {
-      console.error("Self-hosted notification registration failed", result.reason);
-    }
-  }
   return "registered";
+}
+
+export function refreshSelfHostedNotificationRegistration(): Promise<SelfHostedRegistrationOutcome> {
+  return register(true);
 }
 
 export async function requestSelfHostedNotificationPermission(): Promise<SelfHostedRegistrationOutcome> {
@@ -143,7 +201,7 @@ export async function requestSelfHostedNotificationPermission(): Promise<SelfHos
     setStatus("disabled");
     return "permission-denied";
   }
-  return refreshSelfHostedNotificationRegistration();
+  return register(true);
 }
 
 export interface SelfHostedTestOutcome {
@@ -157,25 +215,18 @@ export async function sendSelfHostedTestNotification(): Promise<
 > {
   const deviceId = await loadOrCreateAgentAwarenessDeviceId();
   return Promise.all(
-    directConnections().map(async (connection): Promise<SelfHostedTestOutcome> => {
-      const environmentLabel = connection.environmentLabel;
-      try {
-        const response = await fetch(
-          deviceUrl(connection, `/${encodeURIComponent(deviceId)}/test`),
-          { method: "POST", headers: { authorization: `Bearer ${connection.bearerToken}` } },
-        );
-        if (!response.ok) return { environmentLabel, result: "unreachable" };
-        const body = (await response.json()) as SelfHostedPushTestResult;
-        return { environmentLabel, result: body.result };
-      } catch {
-        return { environmentLabel, result: "unreachable" };
-      }
+    directEnvironmentIds().map(async (environmentId): Promise<SelfHostedTestOutcome> => {
+      const environmentLabel = connections.get(environmentId)?.environmentLabel ?? environmentId;
+      const exit = await Effect.runPromiseExit(
+        testDevice.run(appAtomRegistry, { environmentId, input: deviceId }),
+      );
+      return { environmentLabel, result: Exit.isSuccess(exit) ? exit.value.result : "unreachable" };
     }),
   );
 }
 
-function refreshInBackground(): void {
-  void refreshSelfHostedNotificationRegistration().catch((error: unknown) => {
+function registerInBackground(): void {
+  void register(false).catch((error: unknown) => {
     console.error("Self-hosted notification registration failed", error);
   });
 }
@@ -185,13 +236,24 @@ export function setSelfHostedNotificationConnections(
 ): void {
   connections.clear();
   for (const connection of next) connections.set(connection.environmentId, connection);
-  refreshInBackground();
+  for (const environmentId of [...registered.keys(), ...failures.keys()]) {
+    if (connections.has(environmentId)) continue;
+    registered.delete(environmentId);
+    failures.delete(environmentId);
+  }
+  // Cheap when nothing changed: only environments missing this registration are sent it.
+  registerInBackground();
   if (!subscribed && supported()) {
     subscribed = true;
     AppState.addEventListener("change", (nextState) => {
-      if (nextState === "active") refreshInBackground();
+      if (nextState === "active") registerInBackground();
     });
-    // Firebase can replace the token at any time; the environments need the new one.
-    Notifications.addPushTokenListener(refreshInBackground);
+    // Firebase can replace the token at any time. Expo also reports each token read as new, so
+    // only a different token counts.
+    Notifications.addPushTokenListener((token) => {
+      if (typeof token.data !== "string" || token.data.trim() === pushToken) return;
+      pushToken = token.data.trim() || null;
+      registerInBackground();
+    });
   }
 }
