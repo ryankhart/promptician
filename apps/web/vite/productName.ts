@@ -1,3 +1,4 @@
+// @effect-diagnostics nodeBuiltinImport:off - a Vite build plugin, outside any Effect runtime.
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 
