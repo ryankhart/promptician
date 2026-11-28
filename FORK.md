@@ -53,11 +53,25 @@ Each release's APK is signed with the fork's own key, so it installs over the pr
 
 - **Updates itself:** at launch, and when you come back after 30 minutes or more away, the app checks this repository's latest release. On Wi-Fi (any network Android doesn't call metered), it downloads a newer APK, checks its SHA-256 against the release, and installs it the next time you leave the app, with no prompts; the next launch is the new version. Android needs "Install unknown apps" allowed for T3 Code Fork once, and the app asks for it the first time an update is ready. Only release builds do this, because the build sets `EXPO_PUBLIC_T3_APK_UPDATES_REPO`. If Android still wants a tap, its install screen opens when you return. The code is in `apps/mobile/modules/t3-apk-updater` and `apps/mobile/src/features/updates/apk-updates.ts`.
 
+### Phone notifications
+
+The phone is told when an agent finishes, fails, asks a question or needs approval, and reminded once about threads that have waited on you longer than the time set in **Settings → Notifications** (opening a thread restarts its wait). It works with the app closed and without T3 Connect.
+
+Only Google's delivery service (Firebase Cloud Messaging) may wake a closed Android app, so the path is: PC server → Google → phone. The PC sends each notification's title and text to Google; nothing else leaves the PC. It needs a Firebase project of your own (free):
+
+1. In the [Firebase console](https://console.firebase.google.com) create a project and add an Android app with the package name `com.t3tools.t3code.preview`.
+2. Download that app's `google-services.json` and save its contents as the repository secret `ANDROID_GOOGLE_SERVICES_JSON`. The next phone build includes it; a build without it says notifications are unavailable.
+3. Under Project settings → Service accounts, generate a private key. Save that JSON file on the PC as `~/.mt/userdata/secrets/fcm-service-account.bin`. It lets the PC send through your project, so keep it out of the repository. The server reads it the next time it sends; no restart is needed.
+4. On the phone, turn on **Settings → Notifications → Device Notifications**, then tap **Send test notification**.
+
+The server side is `apps/server/src/notifications` (`FcmSender.ts` signs in to Google with the key; `SelfHostedPushNotifications.ts` decides what to send and keeps the reminder timer). Its two tables, `fcm_push_devices` and `fcm_push_reminders`, are created at startup rather than by a numbered migration, because MT Code renumbers upstream's migrations into the next free id on every merge and a fork-owned id would collide. The phone shows the notifications natively (`apps/mobile/modules/t3-agent-notifications`), so they arrive without the app's JavaScript running.
+
 The phone app needs `crypto.getRandomValues`, which Hermes lacks; `apps/mobile/src/lib/cryptoPolyfill.ts` provides it.
 
 ## Repository secrets
 
 - `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD`: the phone app's signing key (alias `t3codefork`). Keep the key: Android refuses an update signed with a different one.
+- `ANDROID_GOOGLE_SERVICES_JSON` (optional): the Firebase client file that lets the phone app receive [notifications](#phone-notifications).
 - `CLAUDE_CODE_OAUTH_TOKEN`: from `claude setup-token`, used only to resolve merge conflicts.
 - `FORK_PUSH_TOKEN`: a fine-grained token for this repository with Contents and Workflows read/write. The built-in token can't push branches whose commits change `.github/workflows`, and every MT Code release does.
 

@@ -28,6 +28,7 @@ import {
 import { getProductName } from "../../lib/branding";
 import { m } from "../../i18n/messages";
 import { runtime } from "../../lib/runtime";
+import { hasCloudPublicConfig } from "../cloud/publicConfig";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { environmentServerConfigsAtom } from "../../state/server";
 import { MobilePreferencesStore, type Preferences } from "../../persistence/mobile-preferences";
@@ -219,7 +220,9 @@ export function setAgentAwarenessRelayTokenProvider(
   relayTokenProvider = provider;
   relayTokenProviderIdentity = provider ? (identity ?? null) : null;
   if (!provider) {
-    clearAndroidAgentNotifications();
+    // A build without Connect leaves the native handler, and the alerts it has
+    // posted, to the pushes an environment sends on its own.
+    if (hasCloudPublicConfig()) clearAndroidAgentNotifications();
     pushTokenSubscription?.remove();
     pushTokenSubscription = null;
     appStateSubscription?.remove();

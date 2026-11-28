@@ -152,6 +152,11 @@ export interface Preferences {
   readonly pullRequestActivityVisibility?: PullRequestActivityVisibility;
   readonly pullRequestMergeMethod?: PullRequestMergeMethod;
   readonly liveActivitiesEnabled?: boolean;
+  /**
+   * Minutes a thread may wait on you before a self-hosted environment sends one reminder.
+   * `null` turns reminders off; absent means the default.
+   */
+  readonly waitingReminderMinutes?: number | null;
   readonly themeId?: MobileThemeId;
   readonly lightThemeId?: MobileThemeId;
   readonly darkThemeId?: MobileThemeId;
@@ -266,6 +271,7 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     pullRequestActivityVisibility?: PullRequestActivityVisibility;
     pullRequestMergeMethod?: PullRequestMergeMethod;
     liveActivitiesEnabled?: boolean;
+    waitingReminderMinutes?: number | null;
     themeId?: MobileThemeId;
     lightThemeId?: MobileThemeId;
     darkThemeId?: MobileThemeId;
@@ -347,6 +353,12 @@ function sanitizePreferences(parsed: Preferences): Preferences {
 
   if (typeof parsed.liveActivitiesEnabled === "boolean") {
     preferences.liveActivitiesEnabled = parsed.liveActivitiesEnabled;
+  }
+  if (
+    parsed.waitingReminderMinutes === null ||
+    (Number.isInteger(parsed.waitingReminderMinutes) && Number(parsed.waitingReminderMinutes) > 0)
+  ) {
+    preferences.waitingReminderMinutes = parsed.waitingReminderMinutes;
   }
   if (
     typeof parsed.themeId === "string" &&

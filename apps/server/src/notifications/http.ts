@@ -43,6 +43,15 @@ export const notificationsHttpApiLayer = HttpApiBuilder.group(
             .pipe(Effect.catch((cause) => failEnvironmentInternal("internal_error", cause)));
           return { registered: false };
         }),
+      )
+      .handle(
+        "testDevice",
+        Effect.fn("environment.notifications.testDevice")(function* (args) {
+          yield* annotateEnvironmentRequest(args.endpoint.name);
+          yield* requireEnvironmentScope(AuthOrchestrationOperateScope);
+          const service = yield* requireNotifications;
+          return { result: yield* service.sendTest(args.params.deviceId) };
+        }),
       );
   }),
 );

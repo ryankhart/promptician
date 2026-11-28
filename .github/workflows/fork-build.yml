@@ -303,7 +303,14 @@ jobs:
           EXPO_PUBLIC_T3_APK_UPDATES_REPO: ${{ github.repository }}
           EXPO_NO_TELEMETRY: "1"
           NODE_OPTIONS: --max-old-space-size=4096
+          ANDROID_GOOGLE_SERVICES_JSON: ${{ secrets.ANDROID_GOOGLE_SERVICES_JSON }}
         run: |
+          # Firebase's client file gives the app a push address. Without the secret the
+          # app still builds, and Settings > Notifications says push is unavailable.
+          if [ -n "$ANDROID_GOOGLE_SERVICES_JSON" ]; then
+            printf '%s' "$ANDROID_GOOGLE_SERVICES_JSON" > "$RUNNER_TEMP/google-services.json"
+            export T3CODE_ANDROID_GOOGLE_SERVICES_FILE="$RUNNER_TEMP/google-services.json"
+          fi
           # x.y.z -> x*10^7 + y*10^5 + z (z < 10^5), so every fork version installs over the last.
           IFS=. read -r maj min pat <<< "$VERSION"
           [ "$pat" -lt 100000 ] && [ "$min" -lt 100 ] || { echo "version $VERSION doesn't fit the versionCode scheme"; exit 1; }

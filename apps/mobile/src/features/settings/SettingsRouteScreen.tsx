@@ -1,4 +1,3 @@
-import * as Dialog from "../../components/ui/Dialog";
 import {
   navigationCustomizationAvailable,
   overflowNavigationTabs,
@@ -20,20 +19,15 @@ import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScroll
 import { EmptyState } from "../../components/ui/EmptyState";
 import { useAuth, useUser } from "@clerk/expo";
 import { useNavigation, useNavigationState } from "@react-navigation/native";
-import { use, useSyncExternalStore, type ComponentProps } from "react";
-import { Linking, Platform, View } from "react-native";
+import { use, type ComponentProps } from "react";
+import { Platform, View } from "react-native";
 import { useNativeColumnLayoutMetrics } from "../../native/native-layout-metrics";
 import { deriveProjectGroupLabel } from "@t3tools/client-runtime/state/project-grouping";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import {
-  getSelfHostedNotificationStatus,
-  requestSelfHostedNotificationPermission,
-  subscribeSelfHostedNotificationStatus,
-} from "../agent-awareness/selfHostedNotifications";
 import { hasCloudPublicConfig } from "../cloud/publicConfig";
 import { useAdaptiveWorkspaceLayout } from "../layout/adaptive-workspace-context";
-import { getBrandMark, getProductName } from "../../lib/branding";
+import { getBrandMark } from "../../lib/branding";
 import { useSavedRemoteConnections } from "../../state/use-remote-environment-registry";
 import { SettingsRow } from "./components/SettingsRow";
 import { SettingsSection, SettingsSidebarContext } from "./components/SettingsSection";
@@ -171,31 +165,6 @@ function ConfiguredSettingsRouteScreen() {
 function LocalSettingsRouteScreen() {
   const gt = useGT();
   const { savedConnectionsById } = useSavedRemoteConnections();
-  const notificationStatus = useSyncExternalStore(
-    subscribeSelfHostedNotificationStatus,
-    getSelfHostedNotificationStatus,
-    () => "checking" as const,
-  );
-
-  const handleNotificationsChange = (enabled: boolean) => {
-    if (enabled) {
-      void requestSelfHostedNotificationPermission().catch((error: unknown) => {
-        Dialog.alert(
-          gt`Notifications unavailable`,
-          error instanceof Error ? error.message : gt`Could not enable notifications.`,
-        );
-      });
-      return;
-    }
-    Dialog.alert(
-      gt`Disable notifications`,
-      gt`Open Android settings to disable notifications for ${{ product: getProductName() }}.`,
-      [
-        { text: gt`Cancel`, style: "cancel" },
-        { text: gt`Open Settings`, onPress: () => void Linking.openSettings() },
-      ],
-    );
-  };
 
   return (
     <SettingsList
@@ -204,17 +173,11 @@ function LocalSettingsRouteScreen() {
         ...(Platform.OS === "android"
           ? [
               {
-                id: "device-notifications",
-                label: gt`Device Notifications`,
-                toggle: {
-                  icon: "bell.badge",
-                  label: gt`Device Notifications`,
-                  disabled:
-                    notificationStatus === "checking" || notificationStatus === "unsupported",
-                  value: notificationStatus === "enabled",
-                  onValueChange: handleNotificationsChange,
-                },
-              } satisfies SettingsToggleRow,
+                id: "SettingsNotifications",
+                icon: "bell.badge",
+                label: gt("Notifications"),
+                target: "SettingsNotifications",
+              } satisfies SettingsPageRow,
             ]
           : []),
       ]}

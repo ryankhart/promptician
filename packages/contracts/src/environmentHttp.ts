@@ -50,6 +50,7 @@ import {
 import {
   DpopFailureReason,
   AuthSessionId,
+  PositiveInt,
   ThreadId,
   TrimmedNonEmptyString,
 } from "./baseSchemas.ts";
@@ -1227,16 +1228,31 @@ class EnvironmentConnectHttpApi extends HttpApiGroup.make("connect")
     }),
   ) {}
 
+/**
+ * Stands in for an account id in pushes an environment sends on its own, without T3 Connect.
+ * The phone app and the server derive the same recipient hash from it.
+ */
+export const SELF_HOSTED_PUSH_USER_ID = "self-hosted";
+
 export const SelfHostedPushDeviceRegistration = Schema.Struct({
   deviceId: TrimmedNonEmptyString,
-  expoPushToken: TrimmedNonEmptyString,
+  /** The device's Firebase Cloud Messaging registration token. */
+  pushToken: TrimmedNonEmptyString,
   label: TrimmedNonEmptyString,
+  /** Minutes a thread may wait on the user before one reminder. Absent or null: no reminders. */
+  remindAfterMinutes: Schema.optional(Schema.NullOr(PositiveInt)),
 });
 export type SelfHostedPushDeviceRegistration = typeof SelfHostedPushDeviceRegistration.Type;
 
 export const SelfHostedPushDeviceRegistrationResult = Schema.Struct({
   registered: Schema.Boolean,
 });
+
+export const SelfHostedPushTestResult = Schema.Struct({
+  /** `not_configured`: this environment has no Firebase key. `not_registered`: unknown device. */
+  result: Schema.Literals(["sent", "not_configured", "not_registered", "failed"]),
+});
+export type SelfHostedPushTestResult = typeof SelfHostedPushTestResult.Type;
 
 export class EnvironmentNotificationsHttpApi extends HttpApiGroup.make("notifications")
   .add(
@@ -1252,6 +1268,14 @@ export class EnvironmentNotificationsHttpApi extends HttpApiGroup.make("notifica
       headers: OptionalBearerHeaders,
       params: Schema.Struct({ deviceId: TrimmedNonEmptyString }),
       success: SelfHostedPushDeviceRegistrationResult,
+      error: EnvironmentScopedOperationErrors,
+    }).middleware(EnvironmentAuthenticatedAuth),
+  )
+  .add(
+    HttpApiEndpoint.post("testDevice", "/api/notifications/device/:deviceId/test", {
+      headers: OptionalBearerHeaders,
+      params: Schema.Struct({ deviceId: TrimmedNonEmptyString }),
+      success: SelfHostedPushTestResult,
       error: EnvironmentScopedOperationErrors,
     }).middleware(EnvironmentAuthenticatedAuth),
   ) {}

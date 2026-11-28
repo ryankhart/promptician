@@ -137,6 +137,7 @@ import * as Keybindings from "./keybindings.ts";
 import * as ServerRuntimeStartup from "./serverRuntimeStartup.ts";
 import * as ServerOwnership from "./serverOwnership.ts";
 import * as AgentAwarenessRelay from "./relay/AgentAwarenessRelay.ts";
+import * as FcmSender from "./notifications/FcmSender.ts";
 import * as SelfHostedPushNotifications from "./notifications/SelfHostedPushNotifications.ts";
 import { notificationsHttpApiLayer } from "./notifications/http.ts";
 import { hasCloudPublicConfig } from "./cloud/publicConfig.ts";
@@ -789,7 +790,9 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
   ),
   layerThreadPullRequestWorker,
   // Fork: self-hosted push notifications for settled/attention threads.
-  SelfHostedPushNotifications.layer,
+  SelfHostedPushNotifications.layer.pipe(
+    Layer.provide(FcmSender.layer.pipe(Layer.provide(ServerSecretStore.layer))),
+  ),
   KeepAwake.layer,
   DelegatedTaskAnalytics.layer,
   Layer.effectDiscard(
