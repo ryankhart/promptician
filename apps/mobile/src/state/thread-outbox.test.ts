@@ -559,16 +559,26 @@ describe("thread outbox", () => {
     registry.dispose();
   });
 
-  it("adds talk mode's note only to the next message it matches", async () => {
+  it("adds talk mode's note and model pick only to the next message it matches", async () => {
     const queued: Array<{ messageId: string; saved: Promise<void> }> = [];
     armTalkModeNote({
       threadId: "thread-1",
       text: "Is it done?",
+      selectModel: (message) =>
+        message.modelSelection && {
+          ...message.modelSelection,
+          options: [{ id: "effort", value: "low" }],
+        },
       onQueued: (messageId, saved) => void queued.push({ messageId, saved }),
     });
     const asked = (messageId: string, threadId: string, text: string) => ({
       ...queuedMessage({ messageId, threadId, createdAt: "2026-06-08T10:00:01.000Z" }),
       text,
+      modelSelection: {
+        instanceId: ProviderInstanceId.make("claudeAgent"),
+        model: "claude-opus-5-5",
+        options: [{ id: "effort", value: "high" }],
+      },
     });
     for (const message of [
       asked("m1", "thread-2", "Is it done?"),
@@ -590,6 +600,12 @@ describe("thread outbox", () => {
       m2: `${TALK_MODE_INSTRUCTION} Is it done? `,
       m3: "Is it done?",
     });
+    const efforts = Object.fromEntries(
+      Object.values(appAtomRegistry.get(threadOutboxManager.queuedMessagesByThreadKeyAtom))
+        .flat()
+        .map((message) => [message.messageId, message.modelSelection?.options?.[0]?.value]),
+    );
+    expect(efforts).toEqual({ m1: "high", m2: "low", m3: "high" });
   });
 
   it("publishes an enqueued message before the durable write resolves", async () => {

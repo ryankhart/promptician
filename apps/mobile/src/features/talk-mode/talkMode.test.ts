@@ -15,6 +15,7 @@ function setup() {
     live: boolean;
   }> = [];
   const continued: Array<{ markdown: string; done: boolean }> = [];
+  const warmed: string[] = [];
   const releaseKeepAwake = vi.fn();
   let armed: TalkModeNote | null = null;
   const dependencies = {
@@ -28,6 +29,7 @@ function setup() {
     armNote: (note: TalkModeNote | null) => void (armed = note),
     cannotSpeak: vi.fn(),
     keepAwake: vi.fn(() => releaseKeepAwake),
+    restoreEffort: vi.fn(),
   };
   const talk = new TalkMode(dependencies);
   const sent: string[] = [];
@@ -65,6 +67,7 @@ function setup() {
     },
     speak: (reply, onEnd, live) => void spoken.push({ reply, onEnd, live }),
     continueSpeaking: (reply, done) => void continued.push({ markdown: reply.markdown, done }),
+    warmVoice: () => void warmed.push(overrides.key),
     ...overrides,
   });
   /** What was said lands in the draft, as the dictation commits it. */
@@ -81,6 +84,7 @@ function setup() {
     heard,
     spoken,
     continued,
+    warmed,
     sent,
     seat,
     say,
@@ -115,6 +119,8 @@ describe("talk mode", () => {
     const draft = t.seat({ key: "env:t1", draftKey: "draft:1", isDraft: true, canSend: false });
     t.talk.updateSeat(draft);
     expect(t.heard.map((h) => h.draftKey)).toEqual(["draft:1"]);
+    // The PC loads its voice while the question is said, and again once it's sent.
+    expect(t.warmed).toEqual(["env:t1"]);
 
     t.say("Is the build done?");
     expect(t.sent).toEqual([]);
@@ -122,6 +128,7 @@ describe("talk mode", () => {
     expect(t.sent).toEqual([`${TALK_MODE_INSTRUCTION}Is the build done?`]);
     await t.saved();
     expect(t.talk.getState()).toMatchObject({ phase: "waiting", messageId: "m1" });
+    expect(t.warmed).toEqual(["env:t1", "env:t1"]);
 
     t.talk.releaseSeat("env:t1");
     const thread = t.seat({ key: "env:t1", draftKey: "env:t1", busy: true, answer: PENDING });

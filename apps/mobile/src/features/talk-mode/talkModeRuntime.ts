@@ -1,14 +1,20 @@
 import { useAtomValue } from "@effect/atom-react";
 import { Atom } from "effect/reactivity";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
+import { msg } from "gt-react-native";
 import { useEffect, useSyncExternalStore } from "react";
 import { AppState } from "react-native";
 
 import * as Dialog from "../../components/ui/Dialog";
+import { m } from "../../i18n/messages";
+import { scopedThreadKey } from "../../lib/scopedEntities";
 import type { ThreadFeedEntry } from "../../lib/threadActivity";
-import type { ScopedThreadRef } from "@t3tools/contracts";
-import { armTalkModeNote } from "../../state/thread-outbox";
-import { environmentThreadDetails } from "../../state/threads";
+import type { EnvironmentId, ModelSelection, ScopedThreadRef, ThreadId } from "@t3tools/contracts";
+import { appAtomRegistry } from "../../state/atom-registry";
+import { serverEnvironment } from "../../state/server";
+import { selectThreadModel } from "../../state/thread-model-selection";
+import { armTalkModeNote, type QueuedThreadMessage } from "../../state/thread-outbox";
+import { environmentThreadDetails, environmentThreadShells } from "../../state/threads";
 import { getComposerDraftSnapshot } from "../../state/use-composer-drafts";
 import { stopReadAloud } from "../read-aloud/readAloudPlayer";
 import {
@@ -18,8 +24,47 @@ import {
 } from "../voice-input/VoiceInputProvider";
 import { TalkMode, type TalkModeState, type TalkSeat } from "./talkMode";
 import { talkAnswer, type TalkAnswer } from "./talkAnswer";
+import { effortOf, TALK_MODE_EFFORT, withEffort, withTalkModeEffort } from "./talkEffort";
 
 let keepAwakeCount = 0;
+
+/** Threads whose effort talk mode lowered, with the effort typed messages get back once it ends. */
+const loweredEfforts = new Map<
+  string,
+  {
+    readonly ref: { readonly environmentId: EnvironmentId; readonly threadId: ThreadId };
+    readonly effort: string | undefined;
+  }
+>();
+
+function talkModeSelection(message: QueuedThreadMessage): ModelSelection | undefined {
+  const selection = message.modelSelection;
+  if (selection === undefined) return undefined;
+  const capabilities = appAtomRegistry
+    .get(serverEnvironment.configValueAtom(message.environmentId))
+    ?.providers.find((provider) => provider.instanceId === selection.instanceId)
+    ?.models.find((model) => model.slug === selection.model)?.capabilities;
+  const lowered = withTalkModeEffort(selection, capabilities);
+  const key = scopedThreadKey(message.environmentId, message.threadId);
+  if (lowered !== selection && !loweredEfforts.has(key)) {
+    loweredEfforts.set(key, {
+      ref: { environmentId: message.environmentId, threadId: message.threadId },
+      effort: effortOf(selection),
+    });
+  }
+  return lowered;
+}
+
+function restoreTalkModeEfforts(): void {
+  for (const { ref, effort } of loweredEfforts.values()) {
+    const thread = appAtomRegistry.get(environmentThreadShells.threadShellAtom(ref));
+    // An effort someone picked meanwhile stays.
+    if (thread && effortOf(thread.modelSelection) === TALK_MODE_EFFORT) {
+      selectThreadModel(ref, withEffort(thread.modelSelection, effort));
+    }
+  }
+  loweredEfforts.clear();
+}
 
 export const talkMode = new TalkMode({
   listen: (draftKey, events) => dictateHandsFree(draftKey, "Talk mode", events),
@@ -30,11 +75,15 @@ export const talkMode = new TalkMode({
     const draft = getComposerDraftSnapshot(draftKey);
     return draft.text.trim().length === 0 && draft.attachments.length === 0;
   },
-  armNote: armTalkModeNote,
+  armNote: (note) => armTalkModeNote(note && { ...note, selectModel: talkModeSelection }),
   cannotSpeak: () =>
     Dialog.alert(
-      "Talk mode can't read replies here",
-      "Read aloud works only over a direct Tailscale connection to your PC. What you said is in the message box.",
+      m(msg("Talk mode can't read replies here")),
+      m(
+        msg(
+          "Read aloud works only over a direct Tailscale connection to your PC. What you said is in the message box.",
+        ),
+      ),
     ),
   // The conversation shouldn't stop because the screen timed out while the agent worked. Each run
   // gets its own tag so a late release from the last one can't drop this one's.
@@ -44,6 +93,7 @@ export const talkMode = new TalkMode({
     void activation.catch(() => {});
     return () => void activation.then(() => deactivateKeepAwake(tag)).catch(() => {});
   },
+  restoreEffort: restoreTalkModeEfforts,
 });
 
 // Leaving the app ends the loop so nothing is sent, played, or recorded out of sight. A live

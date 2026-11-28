@@ -125,6 +125,18 @@ export async function requestSpeech(
   return { id: body.id, url: `${serverUrl}${body.url}` };
 }
 
+/**
+ * Has the PC load its voice ahead of a reply: left idle while RAM is full, it gets paged out,
+ * and loading it back held the first audio up to 13 s. Failures only lose the head start.
+ */
+export function warmSpeech(serverUrl: string, voice: string): void {
+  void request(`${serverUrl}/warm`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ voice }),
+  }).catch(() => {});
+}
+
 /** Gives live speech all its text so far (whole sentences), and says when that's everything. */
 export async function continueSpeech(
   serverUrl: string,

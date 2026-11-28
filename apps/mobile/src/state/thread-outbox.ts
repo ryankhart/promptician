@@ -1,3 +1,4 @@
+import type { ModelSelection } from "@t3tools/contracts";
 import { TALK_MODE_INSTRUCTION } from "@t3tools/shared/composerContextReferences";
 
 import { appAtomRegistry } from "./atom-registry";
@@ -22,6 +23,8 @@ export interface TalkModeNote {
   readonly threadId: string;
   /** The trimmed text the message must have. */
   readonly text: string;
+  /** The model pick the message goes out with, from the one it was sent with. */
+  readonly selectModel?: (message: QueuedThreadMessage) => ModelSelection | undefined;
   /** `saved` settles with the outbox write. */
   readonly onQueued: (messageId: string, saved: Promise<void>) => void;
 }
@@ -39,9 +42,11 @@ export function enqueueThreadOutboxMessage(message: QueuedThreadMessage): Promis
     return threadOutboxManager.enqueue(message);
   }
   talkModeNote = null;
+  const modelSelection = note.selectModel?.(message) ?? message.modelSelection;
   const saved = threadOutboxManager.enqueue({
     ...message,
     text: `${TALK_MODE_INSTRUCTION}${message.text}`,
+    ...(modelSelection === undefined ? {} : { modelSelection }),
   });
   note.onQueued(message.messageId, saved);
   return saved;

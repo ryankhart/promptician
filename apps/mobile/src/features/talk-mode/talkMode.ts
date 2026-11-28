@@ -35,6 +35,8 @@ export interface TalkSeat {
     live: boolean,
   ) => void;
   readonly continueSpeaking: (reply: TalkReply, done: boolean) => void;
+  /** Has the PC load its voice now, so the reply's first words don't wait for it. */
+  readonly warmVoice: () => void;
 }
 
 export interface TalkModeDependencies {
@@ -52,6 +54,8 @@ export interface TalkModeDependencies {
   /** Explains that replies can't be read aloud on this connection. */
   readonly cannotSpeak: () => void;
   readonly keepAwake: () => () => void;
+  /** Puts back the model effort talk mode lowered for its spoken messages. */
+  readonly restoreEffort: () => void;
 }
 
 export interface TalkModeState {
@@ -145,6 +149,7 @@ export class TalkMode {
     if (state.phase === "speaking" && stopReply) this.dependencies.stopSpeaking();
     this.releaseKeepAwake?.();
     this.releaseKeepAwake = null;
+    this.dependencies.restoreEffort();
     this.publish();
   }
 
@@ -200,6 +205,7 @@ export class TalkMode {
 
   private startMic(draftKey: string): void {
     const generation = this.generation;
+    this.seat?.warmVoice();
     this.dependencies.listen(draftKey, {
       onCommitted: () => {
         if (generation !== this.generation || this.state?.phase !== "listening") return;
@@ -256,6 +262,8 @@ export class TalkMode {
         saved.then(() => {
           if (!current() || !this.state) return;
           this.sending = false;
+          // Again, in case the PC paged it out while the question was being said.
+          this.seat?.warmVoice();
           this.setState({ ...this.state, phase: "waiting", messageId });
           this.advance();
         }, fail);

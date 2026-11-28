@@ -136,6 +136,7 @@ import {
 import { useVoiceInputController } from "../voice-input/useVoiceInputController";
 import { continueReadAloud, startReadAloud } from "../read-aloud/readAloudPlayer";
 import { useReadAloudServerUrl, useReadAloudVoice } from "../read-aloud/ReadAloudButton";
+import { warmSpeech } from "../read-aloud/readAloudServer";
 import { TalkModeBar } from "../talk-mode/TalkModeBar";
 import type { TalkAnswer } from "../talk-mode/talkAnswer";
 import { useTalkModeSeat } from "../talk-mode/talkModeRuntime";
@@ -722,6 +723,9 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
             }),
           continueSpeaking: (reply, done) =>
             continueReadAloud(reply.id, renderAssistantCitationsAsText(reply.markdown), done),
+          warmVoice: () => {
+            if (readAloudServerUrl !== null) warmSpeech(readAloudServerUrl, readAloudVoice);
+          },
         }
       : null,
   );
