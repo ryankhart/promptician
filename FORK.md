@@ -6,7 +6,7 @@ Promptician is a personal, unofficial build of [T3 Code](https://github.com/ping
 2. **[MT Code](https://github.com/munimtechnologies/mtcode)**, a fork of T3 Code that adds its own features and merges T3 Code regularly.
 3. **This fork's own features and fixes**, kept as a short stack of commits on top.
 
-The app is named Promptician (until November 2026 it showed the name "T3 Code"). Internally it's MT Code's "munim" build, so it shares MT Code's settings folder (`~/.mt`) and Windows app identity, and an existing MT Code install upgrades in place.
+The app is named Promptician and wears its own icon, a flag-shaped P with a typing cursor (until November 2026 it showed the name "T3 Code" and T3's icon). The icon's one source is [`assets/promptician/mark.svg`](assets/promptician/mark.svg). Internally it's MT Code's "munim" build, so it shares MT Code's settings folder (`~/.mt`) and Windows app identity, and an existing MT Code install upgrades in place.
 
 ## How updates work
 
