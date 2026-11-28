@@ -1,7 +1,11 @@
-<h1 align="center">T3 Code (ryankhart's fork)</h1>
+<h1 align="center">Promptician</h1>
 
 <p align="center">
-  A desktop app for Claude Code, Codex and other coding agents. This fork adds next-prompt buttons, ballots, prompt-to-prompt jumps, read-aloud replies and a tidier sidebar on top of T3 Code and MT Code.
+  A desktop and Android app for Claude Code, Codex and other coding agents. An unofficial fork of T3 Code and MT Code that adds next-prompt buttons, ballots, prompt-to-prompt jumps, read-aloud replies and a tidier sidebar.
+</p>
+
+<p align="center">
+  <sub>Not affiliated with, endorsed by, or maintained by T3 Tools, Inc. or Munim Technologies.</sub>
 </p>
 
 <p align="center">
@@ -29,7 +33,7 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="./.github/readme/fork/hero-dark.png">
     <source media="(prefers-color-scheme: light)" srcset="./.github/readme/fork/hero-light.png">
-    <img alt="T3 Code with a finished agent run, next-prompt buttons above the message box, Settle, Snooze and Pin buttons in the thread header, and the Working, Snoozed and Settled shelves in a card at the bottom of the sidebar" src="./.github/readme/fork/hero-dark.png" width="900">
+    <img alt="Promptician with a finished agent run, next-prompt buttons above the message box, Settle, Snooze and Pin buttons in the thread header, and the Working, Snoozed and Settled shelves in a card at the bottom of the sidebar" src="./.github/readme/fork/hero-dark.png" width="900">
   </picture>
 </p>
 
@@ -41,7 +45,7 @@ It's built in three layers:
 2. **[MT Code](https://github.com/munimtechnologies/mtcode)**, Munim Technologies' fork of T3 Code. It adds a lot on top (Computer Use, realtime voice, a plugin marketplace and more) and merges T3 Code regularly. See [everything MT Code adds](https://github.com/munimtechnologies/mtcode#mt-code-vs-t3-code).
 3. **This fork**: the features below, kept as a short stack of commits on top of each MT Code release and rebuilt automatically.
 
-You get everything T3 Code and MT Code do, plus the extras here. The app shows the name "T3 Code", but underneath it's MT Code's build, so it shares MT Code's settings folder (`~/.mt`) and an existing MT Code install upgrades in place.
+You get everything T3 Code and MT Code do, plus the extras here. Promptician is the name the app shows; underneath it's MT Code's build, so it shares MT Code's settings folder (`~/.mt`) and an existing MT Code install upgrades in place.
 
 ## What's new in this fork
 
@@ -151,7 +155,7 @@ The same features come to the Android app: next-prompt buttons (tap to add, tap 
 | **Bottom pill**                   | The scroll-to-end arrow is a pill labelled **Bottom**, so it can't be mixed up with the ↓ Next prompt button beside it.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | **Start at my last prompt**       | Opening a chat shows your last prompt at the top, and a prompt you send stays there while the reply is written below it. **Bottom** follows the reply again. On by default; turn it off under **Settings → General → Reading replies**.                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | **Start without a project**       | A new thread's heading has an "or start without a project" link under it, as on desktop: one tap instead of two.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| **Android's digital assistant**   | Pick T3 Code Fork under Android's **Default apps → Digital assistant app**. Then the assistant gesture (such as holding the side button) opens a new No project thread in talk mode (below). If no connected PC offers No project threads, it opens the new-thread screen instead.                                                                                                                                                                                                                                                                                                                                                                                                         |
+| **Android's digital assistant**   | Pick Promptician under Android's **Default apps → Digital assistant app**. Then the assistant gesture (such as holding the side button) opens a new No project thread in talk mode (below). If no connected PC offers No project threads, it opens the new-thread screen instead.                                                                                                                                                                                                                                                                                                                                                                                                          |
 | **Talk mode**                     | A spoken conversation: it listens, sends what you said after a short pause, reads the reply aloud (starting at its first finished sentence, while the agent is still writing) and listens again. The agent is asked for short spoken answers, and that request stays out of sight. A bar above the message box shows the step and stops it; it also stops when you stay quiet, leave the thread, or the agent needs a tap from you.                                                                                                                                                                                                                                                        |
 | **Dictation style**               | Dictation no longer breaks sentences or adds question marks where you pause to think. **Settings → Voice** has the options: show the words as you speak or only when you finish; quick fixes on the phone (join sentences split by pauses, question marks only for questions, remove "um" and "uh"); and an AI cleanup on your PC when you finish that re-punctuates with the whole recording as context, with switches for grammar, stutters, changes of mind (kept by default, so your thinking shows), lists, paragraphs, spoken commands, code words, tighter wording and your own instructions. The checkmark skips the cleanup; talk mode skips it on its own.                       |
 | **Notifications**                 | The phone buzzes when an agent finishes, fails, asks a question or needs approval, even with the app closed, and tapping the notification opens that thread. A reminder lists every thread that has waited on you for a while (2 hours unless you change it); opening a thread restarts its wait, and settled, snoozed and archived threads never remind. Turn it on in **Settings → Notifications**, which also has the reminder time and a test button. Alerts, finished and reminders are separate Android notification categories, so each can be silenced on its own. The PC sends them through Google's Firebase with a key you add once ([FORK.md](./FORK.md#phone-notifications)). |
@@ -169,8 +173,8 @@ Read aloud on the phone uses a small speech service on the paired PC (port 3776 
 
 Get the newest release from **[GitHub Releases](https://github.com/ryankhart/t3code/releases/latest)**:
 
-- **Windows** (x64): `T3-Code-Fork-<version>-x64.exe`
-- **Android**: `T3-Code-Fork-<version>.apk`, sideloaded. It installs as a separate app named "T3 Code Fork", next to the official T3 Code app, and pairs with the desktop app like the official one does.
+- **Windows** (x64): `Promptician-<version>-x64.exe`
+- **Android**: `Promptician-<version>.apk`, sideloaded. It installs as a separate app named "Promptician", next to the official T3 Code app, and pairs with the desktop app like the official one does.
 
 There are no macOS or Linux builds. The Windows installer is unsigned: if SmartScreen warns, choose **More info → Run anyway**.
 

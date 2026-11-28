@@ -57,7 +57,7 @@ export function describeApkUpdateRow(
       return row(`Downloading ${status.update.version}…`, `${megabytes(status.update.size)} MB`);
     case "permission":
       return row(
-        "Allow T3 Code Fork to install updates",
+        "Allow T3 Code to install updates",
         'Turn on "Allow from this source", then come back. The update continues by itself.',
         install,
       );

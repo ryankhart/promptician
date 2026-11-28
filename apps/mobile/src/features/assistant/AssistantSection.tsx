@@ -25,7 +25,7 @@ function AndroidAssistantSection(props: {
   readonly assistant: NonNullable<typeof assistantModule>;
 }) {
   const isDefault = useAtomValue(defaultAssistantAtom);
-  // The installed app's own name ("T3 Code Fork"), because that is what Android's list shows.
+  // The installed app's own name ("Promptician"), because that is what Android's list shows.
   const appName = Constants.expoConfig?.name ?? getProductName();
   return (
     <SettingsSection

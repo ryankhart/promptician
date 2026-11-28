@@ -1863,7 +1863,7 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
     ),
   );
 
-  it.effect("shows the munim Windows build as T3 Code, exe included", () =>
+  it.effect("shows the munim Windows build as Promptician, exe included", () =>
     Effect.gen(function* () {
       const config = yield* createBuildConfig(
         "win",
@@ -1880,9 +1880,10 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
       const win = config.win as Record<string, unknown>;
 
       assert.equal(config.appId, "com.munim.mtcode");
-      assert.equal(nsis.shortcutName, "T3 Code");
-      assert.equal(nsis.uninstallDisplayName, "T3 Code");
-      // The exe takes the product name, so Task Manager shows T3 Code too.
+      assert.equal(nsis.shortcutName, "Promptician");
+      assert.equal(nsis.uninstallDisplayName, "Promptician");
+      assert.equal(config.artifactName, "Promptician-${version}-${arch}.${ext}");
+      // The exe takes the product name, so Task Manager shows Promptician too.
       assert.notProperty(win, "executableName");
 
       const official = yield* createBuildConfig(

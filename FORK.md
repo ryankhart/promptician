@@ -1,12 +1,12 @@
 # This fork
 
-A personal build of [T3 Code](https://github.com/pingdotgg/t3code) that combines three things:
+Promptician is a personal, unofficial build of [T3 Code](https://github.com/pingdotgg/t3code) that combines three things:
 
 1. **T3 Code** itself.
 2. **[MT Code](https://github.com/munimtechnologies/mtcode)**, a fork of T3 Code that adds its own features and merges T3 Code regularly.
 3. **This fork's own features and fixes**, kept as a short stack of commits on top.
 
-The app shows the name "T3 Code". Internally it's MT Code's "munim" build, so it shares MT Code's settings folder (`~/.mt`) and Windows app identity, and an existing MT Code install upgrades in place.
+The app is named Promptician (until November 2026 it showed the name "T3 Code"). Internally it's MT Code's "munim" build, so it shares MT Code's settings folder (`~/.mt`) and Windows app identity, and an existing MT Code install upgrades in place.
 
 ## How updates work
 
@@ -16,7 +16,7 @@ The [Fork sync and build](.github/workflows/fork-build.yml) workflow runs every 
 2. On a Windows runner it installs dependencies, runs the tests and typechecks for every file the fork's commits touch, and builds the installer.
 3. It checks that each fork feature is inside the installer ([`fork/installer-markers.txt`](fork/installer-markers.txt)), then publishes a GitHub release with the installer and `latest.yml`. Its notes ([`fork/release-notes.mjs`](fork/release-notes.mjs)) list one line per `feat`, `fix` or `perf` commit that is new since the previous release, taken from the commit subject, so write subjects a user would understand. When the MT Code base moved, they also list MT Code's own changes from its release notes.
 4. Only then does the rebased branch replace `main`.
-5. On a Linux runner it builds the phone app from the same commit and attaches `T3-Code-Fork-<version>.apk` to that release. If this step fails, the desktop release stays and the failure issue says the APK is missing.
+5. On a Linux runner it builds the phone app from the same commit and attaches `Promptician-<version>.apk` to that release, plus a copy under the old name `T3-Code-Fork-<version>.apk` so phones on a build from before the rename still update. If this step fails, the desktop release stays and the failure issue says the APK is missing.
 
 The desktop app's update button reads this repository's releases, so one click installs a build that has already passed. If a step before publishing fails, nothing is published, installed copies stay where they are, and the workflow opens an issue labelled `fork-pipeline`.
 
@@ -31,7 +31,7 @@ Pushing a new commit to `main` also builds and publishes a release, unless nothi
 
 ## Phone app
 
-The fork's desktop features, ported to the Android app (`apps/mobile`). It is sideloaded as a separate app named "T3 Code Fork" (the `preview` variant, package `com.t3tools.t3code.preview`), so it sits beside the official app.
+The fork's desktop features, ported to the Android app (`apps/mobile`). It is sideloaded as a separate app named "Promptician" (the `preview` variant, package `com.t3tools.t3code.preview`), so it sits beside the official app.
 
 - **Next-prompt buttons:** 2–4 buttons above the message box after a run. A reply's `options` block shows as buttons and is hidden from the reply. With the Labs "Suggest next prompt" switch on, the provider's prediction and the small model's picks show too. A tap adds it to the message, after a blank line when there is already text (a slash command goes first, where it runs), and a second tap takes it back out; it never sends. The buttons stay up while you type, so you can pick several.
 - **Ballots fill the message box:** a ballot (an inline page where you mark choices) has a Done button that calls `t3Compose(text)` to append your picks to that thread's draft, only after a real tap (at most 4 requests and 20,000 characters per tap). It works inline and full screen. An inline ballot's frame grows to fit its page (up to 20,000 px tall), so dragging over it scrolls the chat instead of the ballot's inside, the part you tapped stays put when a pick makes the page grow, and a note field you tap stays in view between the top of the screen and the keyboard: the chat moves only as far as it needs to, instead of lifting by the whole keyboard height.
@@ -52,7 +52,7 @@ The fork's desktop features, ported to the Android app (`apps/mobile`). It is si
 
 Each release's APK is signed with the fork's own key, so it installs over the previous one; its version name is the release version and its Android version code comes from it (0.1.5301 becomes 105301). Over-the-air updates are off in these builds, because upstream's would replace the fork's features.
 
-- **Updates itself:** at launch, and when you come back after 30 minutes or more away, the app checks this repository's latest release. On Wi-Fi (any network Android doesn't call metered), it downloads a newer APK, checks its SHA-256 against the release, and installs it the next time you leave the app, with no prompts; the next launch is the new version. Android needs "Install unknown apps" allowed for T3 Code Fork once, and the app asks for it the first time an update is ready. Only release builds do this, because the build sets `EXPO_PUBLIC_T3_APK_UPDATES_REPO`. If Android still wants a tap, its install screen opens when you return. The code is in `apps/mobile/modules/t3-apk-updater` and `apps/mobile/src/features/updates/apk-updates.ts`.
+- **Updates itself:** at launch, and when you come back after 30 minutes or more away, the app checks this repository's latest release. On Wi-Fi (any network Android doesn't call metered), it downloads a newer APK, checks its SHA-256 against the release, and installs it the next time you leave the app, with no prompts; the next launch is the new version. Android needs "Install unknown apps" allowed for Promptician once, and the app asks for it the first time an update is ready. Only release builds do this, because the build sets `EXPO_PUBLIC_T3_APK_UPDATES_REPO`. If Android still wants a tap, its install screen opens when you return. The code is in `apps/mobile/modules/t3-apk-updater` and `apps/mobile/src/features/updates/apk-updates.ts`.
 
 ### Phone notifications
 

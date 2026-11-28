@@ -27,6 +27,7 @@ it("resolves common Windows install paths under Local AppData", () => {
     NodePath.join(localAppData, "Programs", "T3 Code (Nightly)", "T3 Code (Nightly).exe"),
   );
   assert.include(candidates, NodePath.join(localAppData, "Programs", "mtcode", "T3 Code.exe"));
+  assert.include(candidates, NodePath.join(localAppData, "Programs", "mtcode", "Promptician.exe"));
 });
 
 it("recognizes AppImage-minted Linux desktop entries for gtk-launch", () => {

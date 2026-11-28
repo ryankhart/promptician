@@ -96,9 +96,9 @@ describe("DesktopEnvironment", () => {
         isPackaged: true,
       });
 
-      // Shown as T3 Code while the data dir and ids stay MT.
-      assert.equal(environment.branding.baseName, "T3 Code");
-      assert.equal(environment.branding.displayName, "T3 Code");
+      // Shown as Promptician while the data dir and ids stay MT.
+      assert.equal(environment.branding.baseName, "Promptician");
+      assert.equal(environment.branding.displayName, "Promptician");
       assert.equal(environment.branding.singleReleaseChannel, true);
       assert.equal(environment.userDataDirName, "mt");
       assert.equal(environment.appUserModelId, "com.munim.mtcode");

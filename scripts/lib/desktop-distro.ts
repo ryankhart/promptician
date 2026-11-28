@@ -52,20 +52,20 @@ const OFFICIAL: DesktopDistroIdentity = {
 const MUNIM: DesktopDistroIdentity = {
   id: "munim",
   appId: "com.munim.mtcode",
-  // Shown as T3 Code, exe included; ids, folders and schemes stay MT so an
+  // Shown as Promptician, exe included; ids, folders and schemes stay MT so an
   // existing install keeps its data and links.
-  productName: "T3 Code",
+  productName: "Promptician",
   packageName: "mtcode",
-  artifactName: "T3-Code-Fork-${version}-${arch}.${ext}",
-  description: "T3 Code desktop build",
-  author: "T3 Code fork",
+  artifactName: "Promptician-${version}-${arch}.${ext}",
+  description: "Promptician desktop build",
+  author: "Promptician",
   updateRepository: "munimtechnologies/mtcode",
   protocolSchemes: ["mtcode", "mtcode-dev"],
-  protocolName: "T3 Code",
+  protocolName: "Promptician",
   linuxExecutableName: "mtcode",
   linuxStartupWmClass: "mtcode",
   linuxMaintainer: "Munim Technologies <support@munimtech.com>",
-  nsisShortcutName: "T3 Code",
+  nsisShortcutName: "Promptician",
   nsisInstallDirectoryName: "mtcode",
 };
 

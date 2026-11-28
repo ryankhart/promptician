@@ -42,7 +42,8 @@ export interface ApkUpdateEnvironment {
   readonly warn: (message: string, cause: unknown) => void;
 }
 
-const APK_NAME = /^T3-Code-Fork-(\d+)\.(\d+)\.(\d+)\.apk$/;
+// Releases named the file "T3-Code-Fork" before the app became Promptician.
+const APK_NAME = /^(?:Promptician|T3-Code-Fork)-(\d+)\.(\d+)\.(\d+)\.apk$/;
 const SHA256_DIGEST = /^sha256:([0-9a-f]{64})$/i;
 const RECHECK_AFTER_MS = 30 * 60 * 1000;
 
@@ -344,8 +345,8 @@ function createDefaultEnvironment(): ApkUpdateEnvironment | null {
     askForInstallPermission: (update) => {
       void import("../../components/ui/Dialog").then((Dialog) =>
         Dialog.alert(
-          "Let T3 Code Fork update itself",
-          `Version ${update.version} is downloaded. Allow "Install unknown apps" for T3 Code Fork once, and from then on new versions install by themselves when you leave the app.`,
+          "Let T3 Code update itself",
+          `Version ${update.version} is downloaded. Allow "Install unknown apps" for T3 Code once, and from then on new versions install by themselves when you leave the app.`,
           [
             { style: "cancel", text: "Not now" },
             { onPress: () => updater.openInstallPermissionSettings(), text: "Allow" },

@@ -101,7 +101,7 @@ class UpdatedReceiver : BroadcastReceiver() {
         builder
           .setSmallIcon(icon)
           .setContentTitle("Updated to $version")
-          .setContentText("Tap to open T3 Code Fork.")
+          .setContentText("Tap to open ${context.applicationInfo.loadLabel(context.packageManager)}.")
           .setContentIntent(open)
           .setAutoCancel(true)
           .build()

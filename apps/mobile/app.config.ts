@@ -11,7 +11,8 @@ Object.assign(process.env, repoEnv);
 process.env.EXPO_NO_TYPESCRIPT_SETUP = "1";
 
 const APP_VARIANT = resolveAppVariant(repoEnv.APP_VARIANT);
-const brandName = "T3 Code";
+// A fork build names itself; babel.config.js swaps the same name into the app's copy.
+const brandName = repoEnv.T3CODE_APP_NAME?.trim() || "T3 Code";
 const easProjectId = repoEnv.T3CODE_EAS_PROJECT_ID ?? "d763fcb8-d37c-41ea-a773-b54a0ab4a454";
 const isIosPersonalTeamBuild = repoEnv.T3CODE_IOS_PERSONAL_TEAM === "1";
 const runtimeVersionPolicy =

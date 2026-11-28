@@ -49,8 +49,8 @@ export function resolveRuntimeDesktopDistro(input: {
   if (id === "munim") {
     return {
       id,
-      // Shown as T3 Code; the data dirs and ids below stay MT.
-      baseName: "T3 Code",
+      // Shown as Promptician; the data dirs and ids below stay MT.
+      baseName: "Promptician",
       userDataDirName: input.isDevelopment ? "mt-dev" : "mt",
       legacyUserDataDirName: input.isDevelopment ? "MT Code (Dev)" : "MT Code (Alpha)",
       defaultHomeDirName: ".mt",

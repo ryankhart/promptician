@@ -16,6 +16,7 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 // MT names come first so a Munim install is found before any legacy T3 bundle
 // left on the same machine; the T3 entries stay for official installs.
 export const DESKTOP_APP_NAMES = [
+  "Promptician",
   "MT Code",
   "MT Code (Alpha)",
   "MT Code (Dev)",
