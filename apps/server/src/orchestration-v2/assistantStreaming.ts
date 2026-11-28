@@ -214,15 +214,19 @@ function withText(
   return event;
 }
 
+/** `as-written`, for talk mode: all the text so far, at most every 200ms, so speech starts sooner. */
+export type AssistantStreamingMode = ResponseStreamingMode | "as-written";
+
 /**
  * Paragraph mode delivers streamed text at Markdown boundaries, at most every 400ms. A snapshot
  * held back that way is delivered whole once its message has been idle for `idleFlushMs`, so a
  * provider that pauses mid-turn still shows everything it wrote.
  */
 export function makeAssistantStreamingFilter(
-  mode: ResponseStreamingMode,
+  mode: AssistantStreamingMode,
   idleFlushMs = ASSISTANT_IDLE_FLUSH_MS,
 ) {
+  const minGapMs = mode === "as-written" ? 200 : 400;
   const tracks = new Map<string, StreamTrack>();
   // Earliest deadline of any held snapshot, or earlier: a newer snapshot only pushes its own
   // deadline later, so the cache stays O(1) per event and is recomputed when it comes due.
@@ -263,9 +267,12 @@ export function makeAssistantStreamingFilter(
         });
         return null;
       };
-      if (previous && now - previous.at < 400) return hold();
-      const scan = advanceScan(previous?.scan ?? EMPTY_SCAN, message.text);
-      const boundary = readyBoundary(scan);
+      if (previous && now - previous.at < minGapMs) return hold();
+      const scan =
+        mode === "as-written"
+          ? EMPTY_SCAN
+          : advanceScan(previous?.scan ?? EMPTY_SCAN, message.text);
+      const boundary = mode === "as-written" ? message.text.length : readyBoundary(scan);
       const ready = boundary === -1 ? "" : message.text.slice(0, boundary);
       // An idle delivery may already show more than the next boundary; never shrink it. A
       // provider rewrite or truncation is not a prefix and replaces it.

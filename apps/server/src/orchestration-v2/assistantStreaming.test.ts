@@ -88,7 +88,11 @@ const snapshot = (id: string, text: string, streaming: boolean) =>
 const shown = (event: ProviderAdapter.ProviderAdapterV2Event | null) =>
   event?.type === "message.updated" ? event.message.text : null;
 
-it.each<{ readonly name: string; readonly mode?: "turn"; readonly steps: ReadonlyArray<Step> }>([
+it.each<{
+  readonly name: string;
+  readonly mode?: "turn" | "as-written";
+  readonly steps: ReadonlyArray<Step>;
+}>([
   {
     name: "an unfinished code fence",
     steps: [
@@ -231,6 +235,17 @@ it.each<{ readonly name: string; readonly mode?: "turn"; readonly steps: Readonl
     name: "turn mode",
     mode: "turn",
     steps: [{ at: 0, text: "A\n\nB", shows: null }, { dueAt: null }],
+  },
+  {
+    // Talk mode's one-paragraph answer arrives as it's written, not when it ends.
+    name: "as-written mode",
+    mode: "as-written",
+    steps: [
+      { at: 0, text: "One. Two", shows: "One. Two" },
+      { at: 100, text: "One. Two. Three", shows: null },
+      { at: 200, text: "One. Two. Three. Four", shows: "One. Two. Three. Four" },
+      { idle: 1_000, shows: [] },
+    ],
   },
 ])("paragraph streaming holds and idle-delivers $name", ({ mode, steps }) => {
   const filter = makeAssistantStreamingFilter(mode ?? "paragraph", 800);

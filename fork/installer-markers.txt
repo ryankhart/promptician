@@ -30,3 +30,4 @@ Open Promptician to view details.
 Promptician is shutting down.
 !MT Code Desktop Control
 !const GROUP_TITLE = "MT Code"
+as-written
