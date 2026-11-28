@@ -32,6 +32,7 @@ import { AndroidWorkspaceSidebar } from "./AndroidWorkspaceSidebar.android";
 import { workspaceUsesColumns, type WorkspaceTab } from "./workspace-tabs-state";
 import { useSelectWorkspaceTab } from "./useSelectWorkspaceTab";
 import { useHardwareBack } from "../../../lib/backHandler";
+import { PinnedThreadsDrawerScope } from "../../home/PinnedThreadsDrawer";
 
 const TABS: readonly WorkspaceTab[] = NAVIGATION_TAB_ORDER;
 
@@ -132,33 +133,35 @@ function WorkspaceRoot() {
   return (
     <WorkspaceTabsContext value={panes[tab].context}>
       <View className={layout.usesSplitView ? "flex-1 bg-screen" : "flex-1 bg-header"}>
-        {!layout.usesSplitView ? (
-          <NativeStackScreenOptions options={{ headerShown: false }} />
-        ) : null}
-        {enabled.length === 0 ? (
-          <SafeAreaInsetsContext value={panes[tab].insets}>
-            {layout.usesSplitView ? <View className="flex-1 bg-screen" /> : <WorkspaceNoTabs />}
-          </SafeAreaInsetsContext>
-        ) : (
-          <WorkspaceAppBarScope enabled={!layout.usesSplitView}>
-            <WorkspaceTabPanes
-              tabs={TABS}
-              selected={tab}
-              renderTab={(tab) => (
-                <WorkspaceTabsContext value={panes[tab].context}>
-                  <SafeAreaInsetsContext value={panes[tab].insets}>
-                    {renderPane(tab)}
-                  </SafeAreaInsetsContext>
-                </WorkspaceTabsContext>
-              )}
-            />
-          </WorkspaceAppBarScope>
-        )}
-        {layout.usesSplitView ? null : floatingTabsEnabled ? (
-          <FloatingWorkspaceTabs fillWidth onNewThread={startNewTask} />
-        ) : (
-          <AndroidWorkspaceNavigation onNewThread={startNewTask} />
-        )}
+        <PinnedThreadsDrawerScope enabled={!layout.usesSplitView && enabled.includes("threads")}>
+          {!layout.usesSplitView ? (
+            <NativeStackScreenOptions options={{ headerShown: false }} />
+          ) : null}
+          {enabled.length === 0 ? (
+            <SafeAreaInsetsContext value={panes[tab].insets}>
+              {layout.usesSplitView ? <View className="flex-1 bg-screen" /> : <WorkspaceNoTabs />}
+            </SafeAreaInsetsContext>
+          ) : (
+            <WorkspaceAppBarScope enabled={!layout.usesSplitView}>
+              <WorkspaceTabPanes
+                tabs={TABS}
+                selected={tab}
+                renderTab={(tab) => (
+                  <WorkspaceTabsContext value={panes[tab].context}>
+                    <SafeAreaInsetsContext value={panes[tab].insets}>
+                      {renderPane(tab)}
+                    </SafeAreaInsetsContext>
+                  </WorkspaceTabsContext>
+                )}
+              />
+            </WorkspaceAppBarScope>
+          )}
+          {layout.usesSplitView ? null : floatingTabsEnabled ? (
+            <FloatingWorkspaceTabs fillWidth onNewThread={startNewTask} />
+          ) : (
+            <AndroidWorkspaceNavigation onNewThread={startNewTask} />
+          )}
+        </PinnedThreadsDrawerScope>
       </View>
     </WorkspaceTabsContext>
   );
