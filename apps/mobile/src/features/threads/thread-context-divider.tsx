@@ -57,7 +57,7 @@ export interface ThreadStatusLineModel {
   readonly accessibilityLabel?: string;
   /** Tapping the label opens the state's detail. */
   readonly onOpen?: () => void;
-  readonly action: {
+  readonly action?: {
     readonly label: string;
     readonly accessibilityLabel: string;
     readonly disabled: boolean;
@@ -81,7 +81,8 @@ export function ThreadStatusLine(props: {
     </>
   );
   return (
-    <View className="mb-3 flex-row items-center gap-1.5 px-1 py-1">
+    // Right padding keeps a long line clear of the Previous prompt button over the feed's end.
+    <View className="mb-3 flex-row items-center gap-1.5 py-1 pl-1 pr-14">
       {line.onOpen ? (
         <Pressable
           accessibilityRole="button"
@@ -101,18 +102,22 @@ export function ThreadStatusLine(props: {
           {body}
         </View>
       )}
-      <Text className="text-xs text-foreground-muted">·</Text>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={action.accessibilityLabel}
-        accessibilityState={{ disabled: action.disabled }}
-        disabled={action.disabled}
-        onPress={action.onPress}
-        hitSlop={8}
-        className={`active:opacity-70 ${action.disabled ? "opacity-50" : ""}`}
-      >
-        <Text className="font-t3-medium text-xs text-foreground">{action.label}</Text>
-      </Pressable>
+      {action ? (
+        <>
+          <Text className="text-xs text-foreground-muted">·</Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={action.accessibilityLabel}
+            accessibilityState={{ disabled: action.disabled }}
+            disabled={action.disabled}
+            onPress={action.onPress}
+            hitSlop={8}
+            className={`active:opacity-70 ${action.disabled ? "opacity-50" : ""}`}
+          >
+            <Text className="font-t3-medium text-xs text-foreground">{action.label}</Text>
+          </Pressable>
+        </>
+      ) : null}
     </View>
   );
 }
