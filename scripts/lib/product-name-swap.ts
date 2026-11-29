@@ -1,39 +1,36 @@
 import { resolveDesktopDistroIdentity } from "./desktop-distro.ts";
+import kept from "./product-name-kept.json" with { type: "json" };
 
 const SOURCE_NAME = "T3 Code";
-
-// Text right after the name that makes it something code or another program reads, not a
-// sentence: the official channel builds, a peer's client label, a shortcut file, T3's own site.
-const KEPT_BEFORE = [
-  " (Alpha)",
-  " (Beta)",
-  " (Nightly)",
-  " (Dev)",
-  " · ",
-  " Server.lnk",
-  "](https://t3.codes",
-];
-// Text right before it: markers this app wrote into files it must still recognise, and
-// `key=value` fields (a desktop entry's Name=, a regex matching one).
-const KEPT_AFTER = ["Written by ", "Added by ", "=", "=\\s*"];
 const QUOTE = /["'`]/;
 
-function isKept(text: string, at: number): boolean {
+// product-name-kept.json lists what makes the name something code or another program reads, not
+// a sentence. followedBy: the official channel builds, the prefix a linked server labels its
+// session with (and the dialog that quotes it), a shortcut file, T3's own site. precededBy: markers this app wrote into files it must still recognise, and
+// `key=value` fields. apps/mobile/babel.config.js reads the same file.
+function isKept(text: string, at: number, keepBareName: boolean): boolean {
   const before = text.slice(Math.max(0, at - 12), at);
   const after = text.slice(at + SOURCE_NAME.length, at + SOURCE_NAME.length + 20);
-  // A literal that is only the name is handed to something else: a client name, a git author.
   const quote = before.slice(-1);
-  if (QUOTE.test(quote) && after.startsWith(quote)) return true;
+  if (keepBareName && QUOTE.test(quote) && after.startsWith(quote)) return true;
   return (
-    KEPT_BEFORE.some((suffix) => after.startsWith(suffix)) ||
-    KEPT_AFTER.some((prefix) => before.endsWith(prefix))
+    kept.followedBy.some((suffix) => after.startsWith(suffix)) ||
+    kept.precededBy.some((prefix) => before.endsWith(prefix))
   );
 }
 
-/** Swaps "T3 Code" for the build's name in sentences, leaving the names code depends on. */
-export function swapProductName(text: string, productName: string): string {
+/**
+ * Swaps "T3 Code" for the build's name, leaving the names code depends on. With `keepBareName`
+ * a literal that is only the name stays too: the server and the desktop shell hand those to
+ * other programs (a client name, a git author), where the web client only displays them.
+ */
+export function swapProductName(
+  text: string,
+  productName: string,
+  options: { readonly keepBareName: boolean },
+): string {
   return text.replaceAll(SOURCE_NAME, (match, at: number) =>
-    isKept(text, at) ? match : productName,
+    isKept(text, at, options.keepBareName) ? match : productName,
   );
 }
 
@@ -49,7 +46,7 @@ export function productNameSwapPlugin(
       name: "t3code:product-name",
       transform(code: string, id: string) {
         if (/[\\/]node_modules[\\/]/.test(id) || !code.includes(SOURCE_NAME)) return null;
-        const swapped = swapProductName(code, productName);
+        const swapped = swapProductName(code, productName, { keepBareName: true });
         return swapped === code ? null : { code: swapped, map: null };
       },
     },

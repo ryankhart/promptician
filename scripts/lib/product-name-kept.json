@@ -1,0 +1,13 @@
+{
+  "followedBy": [
+    " (Alpha)",
+    " (Beta)",
+    " (Nightly)",
+    " (Dev)",
+    " · \"",
+    " · …",
+    " Server.lnk",
+    "](https://t3.codes"
+  ],
+  "precededBy": ["Written by ", "Added by ", "=", "=\\s*"]
+}

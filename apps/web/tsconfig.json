@@ -42,6 +42,8 @@
     "../../scripts/lib/public-config.ts",
     "../../scripts/lib/connect-public-providers.ts",
     "../../scripts/lib/desktop-distro.ts",
+    "../../scripts/lib/product-name-swap.ts",
+    "../../scripts/lib/product-name-kept.json",
     "../../scripts/lib/tagged-source-version.ts",
     "../../scripts/lib/third-party-licenses.ts"
   ]

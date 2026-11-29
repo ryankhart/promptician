@@ -2,7 +2,7 @@ import { assert, describe, it } from "@effect/vitest";
 
 import { productNameSwapPlugin, swapProductName } from "./product-name-swap.ts";
 
-const swap = (text: string) => swapProductName(text, "Promptician");
+const swap = (text: string) => swapProductName(text, "Promptician", { keepBareName: true });
 
 describe("swapProductName", () => {
   it("renames the product in sentences the user or an agent reads", () => {
@@ -46,6 +46,28 @@ describe("swapProductName", () => {
     ]) {
       assert.strictEqual(swap(code), code);
     }
+  });
+});
+
+describe("swapProductName for the clients", () => {
+  const swapClient = (text: string) =>
+    swapProductName(text, "Promptician", { keepBareName: false });
+
+  it("also renames a literal that is only the name, which a client just displays", () => {
+    assert.strictEqual(swapClient('const AUTHOR = "T3 Code";'), 'const AUTHOR = "Promptician";');
+  });
+
+  // The server labels a linked session "T3 Code · <name>"; the unlink dialog must quote it as is.
+  it("still keeps the names another side matches on", () => {
+    const dialog = 'gt("Revoke \\"T3 Code · …\\" in {label}\'s Sharing & access.")';
+    assert.strictEqual(swapClient(dialog), dialog);
+  });
+
+  it("renames a sentence that merely has a dot after the name", () => {
+    assert.strictEqual(
+      swapClient('gt("Managed by T3 Code · v{version}.")'),
+      'gt("Managed by Promptician · v{version}.")',
+    );
   });
 });
 

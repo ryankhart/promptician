@@ -5,6 +5,7 @@ import * as NodePath from "node:path";
 import type { Plugin } from "vite-plus";
 
 import { resolveDesktopDistroIdentity } from "../../../scripts/lib/desktop-distro";
+import { swapProductName } from "../../../scripts/lib/product-name-swap";
 
 const SOURCE_NAME = "T3 Code";
 // Copied from public/ as-is, so it never passes through `transform`.
@@ -17,7 +18,7 @@ export function productNamePlugin(
   productName: string = resolveDesktopDistroIdentity().productName,
 ): Plugin | undefined {
   if (productName === SOURCE_NAME) return undefined;
-  const swap = (text: string) => text.replaceAll(SOURCE_NAME, productName);
+  const swap = (text: string) => swapProductName(text, productName, { keepBareName: false });
   return {
     name: "t3code:product-name",
     enforce: "pre",
