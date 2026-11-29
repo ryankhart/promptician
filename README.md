@@ -183,6 +183,8 @@ The desktop app updates itself from this repository's releases. It checks 15 sec
 
 Because it uses MT Code's app identity and data folder, it replaces MT Code rather than installing beside it. Your MT Code threads, settings and projects carry over. It does install beside official T3 Code, which uses `~/.t3`.
 
+Updating from a build before 0.1.6804, when the program file was still `T3 Code.exe`? A Windows Firewall rule that names the old file stops applying, so a phone can lose its connection, and a taskbar pin may need re-pinning: see [Upgrading from a build named T3 Code](./FORK.md#upgrading-from-a-build-named-t3-code).
+
 ## Before you start
 
 The app drives agents you already have. Install and sign in to at least one provider CLI:

@@ -29,4 +29,5 @@ Open Promptician to view details.
 Promptician is shutting down.
 Promptician Desktop Control
 !MT Code Desktop Control
-https://github.com/ryankhart/t3code/releases
+!const GROUP_TITLE = "MT Code"
+const GROUP_TITLE = "Promptician"

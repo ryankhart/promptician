@@ -1,7 +1,7 @@
 // Proves the built Windows installer contains the fork's features, by finding
 // one marker string per feature (fork/installer-markers.txt) in the packaged
-// app.asar / server.asar. A marker that starts with "!" must be absent instead:
-// wording the fork replaces. Needs 7-Zip (`7z` on PATH, preinstalled on GitHub's
+// app.asar / server.asar and the bundled Chrome extension. A marker that starts
+// with "!" must be absent instead: wording the fork replaces. Needs 7-Zip (`7z` on PATH, preinstalled on GitHub's
 // Windows runners).
 //
 // Usage: node fork/check-installer.mjs <release-dir>
@@ -21,6 +21,10 @@ const markers = readFileSync(new URL("./installer-markers.txt", import.meta.url)
   .map((s) => s.trim())
   .filter((s) => s && !s.startsWith("#"));
 
+// The copy of the extension Chrome loads; app.asar holds a second one.
+const EXTENSION_FILES = ["manifest.json", "background.js"].map(
+  (f) => `resources/munim-computer-use/chrome-extension/${f}`,
+);
 const tmp = mkdtempSync(join(tmpdir(), "fork-installer-"));
 function sevenZip(...args) {
   const r = spawnSync("7z", ["x", "-y", ...args], { encoding: "utf8" });
@@ -32,13 +36,14 @@ try {
     join(tmp, "$PLUGINSDIR", "app-64.7z"),
     "resources/app.asar",
     "resources/server.asar",
+    ...EXTENSION_FILES,
     `-o${tmp}`,
   );
   let missing = markers.filter((m) => !m.startsWith("!"));
   const banned = markers.filter((m) => m.startsWith("!")).map((m) => m.slice(1));
   const leftover = new Set();
-  for (const f of ["app.asar", "server.asar"]) {
-    const p = join(tmp, "resources", f);
+  for (const f of ["resources/app.asar", "resources/server.asar", ...EXTENSION_FILES]) {
+    const p = join(tmp, f);
     if (!existsSync(p)) continue;
     const text = readFileSync(p, "latin1");
     missing = missing.filter((m) => !text.includes(m));

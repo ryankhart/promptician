@@ -12,21 +12,24 @@ The app is named Promptician and wears its own icon, a flag-shaped P with a typi
 
 The source still says "T3 Code", so a new MT Code release rebases without conflicts in hundreds of files. The build swaps the name in instead:
 
-- **Web client:** [`apps/web/vite/productName.ts`](apps/web/vite/productName.ts) swaps every "T3 Code".
-- **Phone app:** [`apps/mobile/babel.config.js`](apps/mobile/babel.config.js) does the same when `T3CODE_APP_NAME` is set.
-- **Server and desktop shell:** [`scripts/lib/product-name-swap.ts`](scripts/lib/product-name-swap.ts) swaps it in sentences only. It keeps a string that is just the name (client names given to providers, the git author of checkpoints), the official builds' names, markers the app wrote to disk, and the link to T3's site, because code or another program matches on those.
-- **Logo:** `T3Wordmark` (web and phone) draws the Promptician mark in a build that isn't named T3 Code.
-- **Chrome extension:** [`scripts/lib/chrome-extension-brand.ts`](scripts/lib/chrome-extension-brand.ts) renames the bundled extension and its tab group; its key and native-messaging hosts stay.
+- **One rule set:** [`scripts/lib/product-name-swap.ts`](scripts/lib/product-name-swap.ts) swaps "T3 Code" and keeps what [`product-name-kept.json`](scripts/lib/product-name-kept.json) lists: the official builds' names, the label a linked server gives its session, markers the app wrote to disk, and the link to T3's site, because code or another program matches on those.
+- **Web client and phone app:** [`apps/web/vite/productName.ts`](apps/web/vite/productName.ts) and [`apps/mobile/babel.config.js`](apps/mobile/babel.config.js) (when `T3CODE_APP_NAME` is set) apply it to all their text. The phone's home-screen widget also calls the app just "T3", so its files get that swapped too.
+- **Server and desktop shell:** the same swap, in sentences only. A string that is just the name stays, because those are handed to other programs (client names given to providers, the git author of checkpoints).
+- **Logo:** `T3Wordmark` (web and phone), the phone's loading screens and its notifications draw the Promptician mark in a build that isn't named T3 Code.
+- **Chrome extension:** [`scripts/lib/chrome-extension-brand.ts`](scripts/lib/chrome-extension-brand.ts) gives the bundled extension this build's name, icon and tab-group title; its key and native-messaging hosts stay.
 
 So new code must not compare against the literal "T3 Code" inside a sentence, and a new sentence needs nothing: it is swapped with the rest.
 
 Kept on purpose, so existing installs keep their data, links and pairings: the repository address, the data folder `~/.mt`, the Windows app ID and install folder, the `mtcode://` link scheme, the Android package, the MCP server name `t3-code`, the `t3` command and `T3CODE_*` variables, and the name T3 Connect. Download, release, triage and issue links point at this repository.
 
-Still showing T3 or MT Code: sentences that say just "T3" (such as "Open T3 to refresh" on the phone's usage widget), other languages (a swapped sentence shows in English), the App icon setting's sky and artwork options, and the GitHub sign-in notice, which shows the T3 Code GitHub App's own icon because that is the app GitHub asks you to authorize.
+Still showing T3 or MT Code: sentences outside the phone widget that say just "T3" (such as "the T3 home folder"; "T3" also means T3's team and account, so there is no blanket swap), other languages (a swapped sentence shows in English), the App icon setting's sky and artwork options, and the GitHub sign-in notice, which shows the T3 Code GitHub App's own icon because that is the app GitHub asks you to authorize.
 
 ### Upgrading from a build named T3 Code
 
-The program file changed from `T3 Code.exe` to `Promptician.exe` in 0.1.6804. The installer renames the Start menu, desktop and taskbar shortcuts itself. A Windows Firewall rule that names the old program file does not carry over: if a phone connects over the network, add the same rule for `Promptician.exe` before updating, or the phone loses its connection until you do.
+The program file changed from `T3 Code.exe` to `Promptician.exe` in 0.1.6804. Two things can break, because Windows ties them to the program file's name:
+
+- **Firewall rules.** A Windows Firewall rule that names the old program file does not carry over. If a phone connects over the network, add the same rule for `Promptician.exe` before updating, or the phone loses its connection until you do.
+- **Taskbar pin.** On the one upgrade checked (0.1.6803 to 0.1.6804 on Windows 11) the Start menu, desktop and taskbar shortcuts all came out renamed and pointing at the new program. The installer has no step of its own for taskbar pins, so if yours stops working, unpin it and pin Promptician again.
 
 ## How updates work
 
