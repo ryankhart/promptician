@@ -1,0 +1,54 @@
+# Every "T3 Code" the built Windows app may still contain, by part (server, web, desktop).
+# fork/check-installer.mjs fails the release on anything not listed here, so a sentence a new
+# MT Code release adds in a spot the name swap keeps is seen before it ships.
+#
+# One entry per line: part <TAB> fragment. A fragment is the name with the prose around it, cut
+# at the first quote, brace or backslash. A fragment that is only the name carries <TAB> count,
+# because nothing else tells one such literal from another: when the count changes, find the new
+# or removed literal (search the source for a quoted "T3 Code"), decide whether a user reads it,
+# then update the number. The failed check prints the exact line to add or change.
+# FORK.md ("How the name gets in") explains the rules that keep these.
+
+# The official builds' names and data: used to find those apps, their folders and shortcuts.
+server	T3 Code (Alpha)
+server	T3 Code (Dev)
+server	T3 Code (Nightly)
+server	T3 Code Server.lnk
+server	T3 Code(?:
+desktop	T3 Code (Alpha)
+desktop	T3 Code (Dev)
+desktop	T3 Code SnapShots
+
+# Markers the app wrote to disk, which it must recognise later. The second begins with the
+# "n" of a line break, because a fragment starts after the backslash.
+desktop	Written by T3 Code: runs the desktop app
+desktop	n# Added by T3 Code
+
+# The label a linked server gives its session, and the dialog that quotes it.
+server	T3 Code ·
+web	T3 Code · …
+
+# The real name of T3's GitHub App, which GitHub asks the user to authorize.
+server	T3 Code for GitHub
+server	Signing in through the T3 Code for GitHub app lifts the per-user API rate limit to the app
+server	The public client ID of the T3 Code for GitHub app; unset turns its sign-in off.
+web	T3 Code for GitHub
+
+# The `t3 update` command, which installs T3 Code's own CLI release.
+server	Extracting T3 Code...
+server	Installed T3 Code
+server	Switching T3 Code
+server	Updating T3 Code
+
+# The pattern that recognises text an earlier build stored (packages/shared/src/storedProductName.ts).
+web	T3 Code (Desktop
+
+# The description of the Linux start-up service (apps/server/src/cloud/bootService.ts), kept by
+# the rule for "Name=T3 Code" markers. This fork ships no Linux build.
+server	T3 Code server
+
+# Literals that are only the name. Server: the default app name and comparisons against it,
+# the official build's name, client names given to provider programs (Codex, Antigravity, Muse)
+# and the git author of local checkpoints. Desktop: the default name and the run-time swap.
+server	T3 Code	15
+desktop	T3 Code	4

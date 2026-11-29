@@ -20,6 +20,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { oldNameFragments, unapprovedOldNames } from "./old-name-scan.mjs";
+
 const dir = process.argv[2] ?? "release";
 const OWN_ICONS =
   process.argv[3] ?? fileURLToPath(new URL("../assets/promptician/", import.meta.url));
@@ -60,6 +62,7 @@ const WEB_ICONS = {
   "icon-192x192.png": "promptician-web-icon-192x192.png",
   "icon-512x512.png": "promptician-web-icon-512x512.png",
 };
+const TEXT_FILE = /\.(?:[cm]?js|html|json|css|webmanifest)$/;
 const tmp = mkdtempSync(join(tmpdir(), "fork-installer-"));
 const fail = (message) => {
   throw new Error(`installer ${exe}: ${message}`);
@@ -88,7 +91,15 @@ function asarReader(path) {
   const sizes = read(16, 0);
   const index = JSON.parse(read(sizes.readUInt32LE(12), 16).toString("utf8"));
   const filesStart = 8 + sizes.readUInt32LE(4);
+  const paths = [];
+  (function walk(node, path) {
+    for (const [name, child] of Object.entries(node.files ?? {})) {
+      if (child.files) walk(child, `${path}${name}/`);
+      else if (child.offset !== undefined) paths.push(`${path}${name}`);
+    }
+  })(index, "");
   return {
+    paths,
     file(inner) {
       let node = index;
       for (const part of inner.split("/")) node = node?.files?.[part];
@@ -97,6 +108,21 @@ function asarReader(path) {
     },
     close: () => closeSync(fd),
   };
+}
+/** Adds the old-name fragments of an archive's own text files (not its dependencies') to `found`. */
+function collectOldNames(found, archivePath, partOf) {
+  const archive = asarReader(archivePath);
+  try {
+    for (const path of archive.paths) {
+      if (path.includes("node_modules/") || !TEXT_FILE.test(path)) continue;
+      const part = found.get(partOf(path)) ?? found.set(partOf(path), new Map()).get(partOf(path));
+      for (const [fragment, count] of oldNameFragments(archive.file(path).toString("utf8"))) {
+        part.set(fragment, (part.get(fragment) ?? 0) + count);
+      }
+    }
+  } finally {
+    archive.close();
+  }
 }
 const filesUnder = (root) =>
   readdirSync(root, { recursive: true, withFileTypes: true })
@@ -173,6 +199,19 @@ try {
   }
   if (missing.length) fail(`lacks: ${missing.join(", ")}`);
   if (leftover.size) fail(`still has: ${[...leftover].join(", ")}`);
+
+  // Everything else that still says "T3 Code" must be on the approved list, with its reason.
+  const oldNames = new Map();
+  collectOldNames(oldNames, join(tmp, "resources/server.asar"), (path) =>
+    path.startsWith(`${WEB_CLIENT}/`) ? "web" : "server",
+  );
+  collectOldNames(oldNames, join(tmp, "resources/app.asar"), () => "desktop");
+  const unapproved = unapprovedOldNames(oldNames);
+  if (unapproved.length) {
+    fail(
+      `says "T3 Code" where fork/old-name-allowlist.txt does not expect it. Fix the text or the swap's rules, or add the line with its reason:\n  ${unapproved.join("\n  ")}`,
+    );
+  }
 
   // Every icon that manifest names must be one of the fork's own renders, byte for byte.
   const ownIcons = readdirSync(OWN_ICONS)
