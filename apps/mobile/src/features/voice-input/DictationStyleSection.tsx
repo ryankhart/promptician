@@ -196,7 +196,7 @@ export function DictationStyleSection() {
             <View className="px-4 py-3">
               <TextInput
                 accessibilityLabel={gt("Extra cleanup instructions")}
-                placeholder={gt("Example: write T3 Code, not T3 code")}
+                placeholder={gt("Example: write GitHub, not Github")}
                 multiline
                 maxLength={DICTATION_EXTRA_INSTRUCTIONS_MAX}
                 value={instructions ?? style.extraInstructions}
