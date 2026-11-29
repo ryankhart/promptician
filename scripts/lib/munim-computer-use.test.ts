@@ -175,8 +175,11 @@ describe("munim-computer-use pin", () => {
         name: "MT Code Desktop Control",
         description: "Lets MT Code agents work in their own tab group.",
         key: "abc",
+        icons: { "16": "icons/icon-16.png" },
       }),
     );
+    NodeFS.mkdirSync(NodePath.join(extension, "icons"));
+    NodeFS.writeFileSync(NodePath.join(extension, "icons", "icon-16.png"), "MT Code's icon");
     NodeFS.writeFileSync(
       NodePath.join(extension, "background.js"),
       'const NATIVE_HOSTS = ["com.munim.mtcode.desktop"];\nconst GROUP_TITLE = "MT Code";\n',
@@ -202,7 +205,14 @@ describe("munim-computer-use pin", () => {
         name: "Promptician Desktop Control",
         description: "Lets Promptician agents work in their own tab group.",
         key: "abc",
+        icons: { "16": "icons/icon-16.png" },
       },
+    );
+    assert.deepStrictEqual(
+      NodeFS.readFileSync(NodePath.join(staged, "icons", "icon-16.png")),
+      NodeFS.readFileSync(
+        NodePath.join(repoRoot, "assets/promptician/promptician-web-favicon-16x16.png"),
+      ),
     );
     assert.strictEqual(
       NodeFS.readFileSync(NodePath.join(staged, "background.js"), "utf8"),

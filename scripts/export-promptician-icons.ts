@@ -69,6 +69,9 @@ write(P.prompticianWindowsIconIco, await ico(WINDOWS_ICON_SIZES));
 write(P.prompticianWebFaviconIco, await ico([16, 32, 48]));
 write(P.prompticianWebFavicon16Png, await render(defaultTile, 16));
 write(P.prompticianWebFavicon32Png, await render(defaultTile, 32));
+// With the 16 and 32 px favicons, the bundled Chrome extension's icon set.
+write(P.prompticianExtensionIcon48Png, await render(defaultTile, 48));
+write(P.prompticianExtensionIcon128Png, await render(defaultTile, 128));
 write(P.prompticianWebIcon192Png, await render(defaultTile, 192));
 write(P.prompticianWebIcon512Png, await render(defaultTile, 512));
 // Also the start-up splash's logo, which is drawn uncropped.

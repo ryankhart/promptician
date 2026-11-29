@@ -50,6 +50,8 @@ export const BRAND_ASSET_PATHS = {
   prompticianWebFaviconIco: "assets/promptician/promptician-web-favicon.ico",
   prompticianWebFavicon16Png: "assets/promptician/promptician-web-favicon-16x16.png",
   prompticianWebFavicon32Png: "assets/promptician/promptician-web-favicon-32x32.png",
+  prompticianExtensionIcon48Png: "assets/promptician/promptician-extension-48.png",
+  prompticianExtensionIcon128Png: "assets/promptician/promptician-extension-128.png",
   prompticianWebAppleTouchIconPng: "assets/promptician/promptician-web-apple-touch-180.png",
   prompticianWebIcon192Png: "assets/promptician/promptician-web-icon-192x192.png",
   prompticianWebIcon512Png: "assets/promptician/promptician-web-icon-512x512.png",

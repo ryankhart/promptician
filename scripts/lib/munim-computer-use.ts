@@ -230,10 +230,11 @@ export async function stageMunimComputerUse(options: StageOptions): Promise<stri
   );
   const distro = resolveDesktopDistroIdentity(options.environment.T3CODE_DESKTOP_DISTRO);
   if (distro.id === "munim") {
-    brandChromeExtension(
-      NodePath.join(options.destination, MUNIM_COMPUTER_USE_EXTENSION_DIR),
-      distro.productName,
-    );
+    brandChromeExtension({
+      extensionDir: NodePath.join(options.destination, MUNIM_COMPUTER_USE_EXTENSION_DIR),
+      productName: distro.productName,
+      repoRoot: options.repoRoot,
+    });
   }
   if (options.platform === "darwin") {
     await stageAgentCursorApp(stagedBinary, options.destination);
