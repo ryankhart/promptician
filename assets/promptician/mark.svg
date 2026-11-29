@@ -1,4 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" fill="none">
-  <path d="M168 392V120l176 88-176 88" fill="none" stroke="#ffffff" stroke-width="56" stroke-linecap="round" stroke-linejoin="round"/>
-  <rect x="232" y="358" width="116" height="38" rx="19" fill="#ffffff"/>
+  <!-- Moved right and down so the mark looks centred: its outline is centred without this, but the heavy stem pulls its weight left. -->
+  <g transform="translate(20 7)">
+    <path d="M168 392V120l176 88-176 88" fill="none" stroke="#ffffff" stroke-width="56" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="232" y="358" width="116" height="38" rx="19" fill="#ffffff"/>
+  </g>
 </svg>
