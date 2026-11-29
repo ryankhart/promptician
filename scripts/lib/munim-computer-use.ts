@@ -33,6 +33,9 @@ import {
   type MunimComputerUsePlatform,
 } from "@t3tools/shared/munimComputerUse";
 
+import { brandChromeExtension } from "./chrome-extension-brand.ts";
+import { resolveDesktopDistroIdentity } from "./desktop-distro.ts";
+
 const execFile = NodeUtil.promisify(NodeChildProcess.execFile);
 
 const MUNIM_COMPUTER_USE_MANIFEST_PATH = "native/munim-computer-use.json";
@@ -225,6 +228,13 @@ export async function stageMunimComputerUse(options: StageOptions): Promise<stri
       filter: (source) => NodePath.basename(source) !== VERIFIED_MARKER,
     },
   );
+  const distro = resolveDesktopDistroIdentity(options.environment.T3CODE_DESKTOP_DISTRO);
+  if (distro.id === "munim") {
+    brandChromeExtension(
+      NodePath.join(options.destination, MUNIM_COMPUTER_USE_EXTENSION_DIR),
+      distro.productName,
+    );
+  }
   if (options.platform === "darwin") {
     await stageAgentCursorApp(stagedBinary, options.destination);
   }

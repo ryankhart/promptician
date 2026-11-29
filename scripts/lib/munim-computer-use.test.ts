@@ -162,4 +162,51 @@ describe("munim-computer-use pin", () => {
       ),
     );
   });
+
+  it("names the Chrome extension after the munim build, keeping its identity", async () => {
+    const dir = scratch();
+    const binary = NodePath.join(dir, "munim-computer-use.exe");
+    NodeFS.writeFileSync(binary, "binary");
+    const extension = NodePath.join(dir, "extension");
+    NodeFS.mkdirSync(extension);
+    NodeFS.writeFileSync(
+      NodePath.join(extension, "manifest.json"),
+      JSON.stringify({
+        name: "MT Code Desktop Control",
+        description: "Lets MT Code agents work in their own tab group.",
+        key: "abc",
+      }),
+    );
+    NodeFS.writeFileSync(
+      NodePath.join(extension, "background.js"),
+      'const NATIVE_HOSTS = ["com.munim.mtcode.desktop"];\nconst GROUP_TITLE = "MT Code";\n',
+    );
+    const destination = NodePath.join(dir, "stage", "munim-computer-use");
+
+    await stageMunimComputerUse({
+      repoRoot,
+      platform: "win32",
+      arch: "x64",
+      destination,
+      environment: {
+        MTCODE_COMPUTER_USE_BINARY: binary,
+        MTCODE_COMPUTER_USE_EXTENSION_DIR: extension,
+        T3CODE_DESKTOP_DISTRO: "munim",
+      },
+    });
+
+    const staged = NodePath.join(destination, "chrome-extension");
+    assert.deepStrictEqual(
+      JSON.parse(NodeFS.readFileSync(NodePath.join(staged, "manifest.json"), "utf8")),
+      {
+        name: "Promptician Desktop Control",
+        description: "Lets Promptician agents work in their own tab group.",
+        key: "abc",
+      },
+    );
+    assert.strictEqual(
+      NodeFS.readFileSync(NodePath.join(staged, "background.js"), "utf8"),
+      'const NATIVE_HOSTS = ["com.munim.mtcode.desktop"];\nconst GROUP_TITLE = "Promptician";\n',
+    );
+  });
 });
