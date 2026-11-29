@@ -9,5 +9,6 @@
     " Server.lnk",
     "](https://t3.codes"
   ],
-  "precededBy": ["Written by ", "Added by ", "=", "=\\s*"]
+  "precededBy": ["Written by ", "Added by ", "=", "=\\s*"],
+  "files": ["apps/server/src/cli/update.ts", "apps/server/src/cli/updateProgress.ts"]
 }

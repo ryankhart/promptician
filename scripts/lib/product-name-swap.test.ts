@@ -88,4 +88,15 @@ describe("productNameSwapPlugin", () => {
     assert.isNull(plugin?.transform('"Restart T3 Code."', "/repo/node_modules/dep/index.js"));
     assert.isNull(plugin?.transform('const name = "T3 Code";', "/repo/apps/server/src/b.ts"));
   });
+
+  // `t3 update` downloads upstream's CLI release; calling that Promptician would be untrue.
+  it("leaves the upstream CLI updater's messages alone", () => {
+    const [plugin] = productNameSwapPlugin("Promptician");
+    assert.isNull(
+      plugin?.transform(
+        '"Extracting T3 Code..."',
+        "C:\\repo\\apps\\server\\src\\cli\\updateProgress.ts",
+      ),
+    );
+  });
 });

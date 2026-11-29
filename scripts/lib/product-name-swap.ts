@@ -7,7 +7,8 @@ const QUOTE = /["'`]/;
 // product-name-kept.json lists what makes the name something code or another program reads, not
 // a sentence. followedBy: the official channel builds, the prefix a linked server labels its
 // session with (and the dialog that quotes it), a shortcut file, T3's own site. precededBy: markers this app wrote into files it must still recognise, and
-// `key=value` fields. apps/mobile/babel.config.js reads the same file.
+// `key=value` fields. files: `t3 update` installs upstream's own CLI release, so its messages
+// keep upstream's name. apps/mobile/babel.config.js reads the same file.
 function isKept(text: string, at: number, keepBareName: boolean): boolean {
   const before = text.slice(Math.max(0, at - 12), at);
   const after = text.slice(at + SOURCE_NAME.length, at + SOURCE_NAME.length + 20);
@@ -46,6 +47,8 @@ export function productNameSwapPlugin(
       name: "t3code:product-name",
       transform(code: string, id: string) {
         if (/[\\/]node_modules[\\/]/.test(id) || !code.includes(SOURCE_NAME)) return null;
+        const path = id.replaceAll("\\", "/");
+        if (kept.files.some((file) => path.endsWith(`/${file}`))) return null;
         const swapped = swapProductName(code, productName, { keepBareName: true });
         return swapped === code ? null : { code: swapped, map: null };
       },
