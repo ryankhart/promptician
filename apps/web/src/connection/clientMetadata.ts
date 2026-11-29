@@ -69,15 +69,6 @@ function browserDeviceType(identity: BrowserIdentity): AuthClientMetadataDeviceT
   return "desktop";
 }
 
-// A device keeps the label it sent when it paired, so one paired before the build took its own
-// name still reads "T3 Code Mobile". Lists show it under the build's name; the stored session is
-// untouched. The name swap leaves this pattern alone (product-name-kept.json).
-const LABEL_FROM_BEFORE_THE_RENAME = /^T3 Code (Desktop|Web|Mobile)$/;
-
-export function currentClientLabel(label: string, appName: string): string {
-  return label.replace(LABEL_FROM_BEFORE_THE_RENAME, `${appName} $1`);
-}
-
 export function clientPresentationMetadata(input: {
   readonly appVersion: string;
   readonly hosted: boolean;

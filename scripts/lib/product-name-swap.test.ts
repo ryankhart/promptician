@@ -64,9 +64,9 @@ describe("swapProductName for the clients", () => {
     assert.strictEqual(swapClient(dialog), dialog);
   });
 
-  // The web client matches labels that devices stored before the rename.
+  // The clients match text an earlier build stored: a pairing's label, a restart notice.
   it("keeps a pattern anchored at the start of a stored value", () => {
-    const pattern = "const LABEL_FROM_BEFORE_THE_RENAME = /^T3 Code (Desktop|Web|Mobile)$/;";
+    const pattern = "const STORED_UNDER_THE_OLD_NAME = /^T3 Code (Desktop|Web|Mobile)$/;";
     assert.strictEqual(swapClient(pattern), pattern);
   });
 

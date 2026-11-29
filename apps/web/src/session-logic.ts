@@ -55,6 +55,8 @@ import {
   type TurnDiffSummary,
 } from "./types";
 import { m, type MessageResolver } from "./i18n/messages";
+import { APP_BASE_NAME } from "./branding";
+import { underCurrentName } from "@t3tools/shared/storedProductName";
 import * as DateTime from "effect/DateTime";
 import * as Equal from "effect/Equal";
 import { shallow } from "zustand/vanilla/shallow";
@@ -683,7 +685,7 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
           id: item.id,
           createdAt,
           runId: item.runId,
-          label: item.summary,
+          label: underCurrentName(item.summary, APP_BASE_NAME),
           tone: "info",
           itemType: item.type,
           structuredPayload: item,

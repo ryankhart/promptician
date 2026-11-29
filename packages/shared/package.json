@@ -219,6 +219,10 @@
       "types": "./src/String.ts",
       "import": "./src/String.ts"
     },
+    "./storedProductName": {
+      "types": "./src/storedProductName.ts",
+      "import": "./src/storedProductName.ts"
+    },
     "./projectScripts": {
       "types": "./src/projectScripts.ts",
       "import": "./src/projectScripts.ts"
