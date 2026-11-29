@@ -32,7 +32,7 @@ describe("swapProductName", () => {
     }
   });
 
-  it("keeps the official builds' names, markers on disk and T3's own link", () => {
+  it("keeps the official builds' names, markers on disk and the GitHub App's name", () => {
     for (const code of [
       'const names = ["T3 Code (Alpha)", "T3 Code (Nightly)"];',
       'export const LINK_CLIENT_NAME_PREFIX = "T3 Code · ";',
@@ -41,7 +41,7 @@ describe("swapProductName", () => {
       "`\\n# Added by T3 Code\\n${line}\\n`",
       '"Name=T3 Code SnapShots"',
       "/(?:^|\\n)\\s*Name\\s*=\\s*T3 Code(?:\\s|\\(|$)/im",
-      '"Created in [T3 Code](https://t3.codes)."',
+      'appName: "T3 Code for GitHub",',
       '"Sign in to T3 Connect"',
     ]) {
       assert.strictEqual(swap(code), code);

@@ -4,11 +4,9 @@ import kept from "./product-name-kept.json" with { type: "json" };
 const SOURCE_NAME = "T3 Code";
 const QUOTE = /["'`]/;
 
-// product-name-kept.json lists what makes the name something code or another program reads, not
-// a sentence. followedBy: the official channel builds, the prefix a linked server labels its
-// session with (and the dialog that quotes it), a shortcut file, T3's own site. precededBy: markers this app wrote into files it must still recognise, and
-// `key=value` fields. files: `t3 update` installs upstream's own CLI release, so its messages
-// keep upstream's name. apps/mobile/babel.config.js reads the same file.
+// product-name-kept.json lists where the name is something code, a file on disk or another
+// party reads rather than a sentence, and the files that speak about upstream's own releases.
+// FORK.md ("How the name gets in") gives the reason for each; the phone's Babel plugin reads it too.
 function isKept(text: string, at: number, keepBareName: boolean): boolean {
   const before = text.slice(Math.max(0, at - 12), at);
   const after = text.slice(at + SOURCE_NAME.length, at + SOURCE_NAME.length + 20);
