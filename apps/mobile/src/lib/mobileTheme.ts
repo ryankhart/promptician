@@ -27,7 +27,8 @@ export const MOBILE_THEME_OPTIONS: ReadonlyArray<{
   readonly id: MobileThemeId;
   readonly label: string;
 }> = [
-  { id: DEFAULT_MOBILE_THEME_ID, label: "T3 Code" },
+  // oxlint-disable-next-line t3code/no-untranslated-copy -- the stock palette's name, as on the web client
+  { id: DEFAULT_MOBILE_THEME_ID, label: "Standard" },
   { id: "material-you", label: "Material You" },
   // The MT Code palette ships to web and desktop only: mobile has no theme
   // classes for it, and normalizeMobileThemeId would discard the choice.
