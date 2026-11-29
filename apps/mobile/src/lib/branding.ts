@@ -53,6 +53,11 @@ export function getAppSchemePreview(): string {
   return readString(brandingExtra().schemePreview) ?? `${getAppScheme()}-preview`;
 }
 
+/** Whose account signs in to the connect service ("T3" for T3 Connect). */
+export function getConnectBrand(): string {
+  return getConnectName().split(" ")[0] ?? "T3";
+}
+
 /** First word of the product name for wordmark slots ("MT" / "T3"). */
 export function getBrandMark(): string {
   return getProductName().split(" ")[0] ?? "T3";

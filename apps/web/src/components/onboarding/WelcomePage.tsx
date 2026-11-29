@@ -1118,7 +1118,7 @@ function PhoneSection({ environmentId }: { readonly environmentId: EnvironmentId
             <ol className="min-w-0 flex-1 space-y-5">
               <PhoneStep step={1}>
                 <p className="text-sm text-foreground">
-                  <T>Scan with your Android phone and download the APK from the release.</T>
+                  <T>Scan with your Android phone and download the newest APK from the releases.</T>
                 </p>
               </PhoneStep>
               <PhoneStep step={2}>

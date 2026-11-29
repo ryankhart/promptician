@@ -6,6 +6,7 @@ import {
   WINDOWS_POLICY_VALUES,
 } from "@t3tools/shared/managedPolicyFile";
 
+import { resolveAppDisplayName } from "../appDisplayName.ts";
 import { knownDriverLabels } from "./managedProviders.ts";
 
 type ValueName = keyof typeof WINDOWS_POLICY_VALUES;
@@ -284,7 +285,7 @@ const presentationElement = (element: Element) => {
 /** The en-US strings and dialog layouts for `windowsAdmx`. */
 export function windowsAdml(): string {
   const strings: Array<readonly [string, string]> = [
-    ["T3Code", "T3 Code"],
+    ["T3Code", resolveAppDisplayName()],
     ["SUPPORTED_T3Code", "T3 Code with managed policy support"],
   ];
   const presentations: Array<string> = [];

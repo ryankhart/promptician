@@ -58,5 +58,6 @@ export const APP_DISPLAY_VERSION = formatDisplayedAppVersion({
 // This fork: the download link and the star prompt go to where this build is published.
 export const APP_GITHUB_REPOSITORY = "ryankhart/t3code";
 export const DESKTOP_DOWNLOAD_URL = `https://github.com/${APP_GITHUB_REPOSITORY}/releases/latest`;
-// This fork's phone app is an Android APK attached to its releases, not a store listing.
-export const MOBILE_APP_URL = `https://github.com/${APP_GITHUB_REPOSITORY}/releases/latest`;
+// This fork's phone app is an Android APK attached to its releases, not a store listing. The
+// list, not the latest release: a new release gets its APK about half an hour after it appears.
+export const MOBILE_APP_URL = `https://github.com/${APP_GITHUB_REPOSITORY}/releases`;

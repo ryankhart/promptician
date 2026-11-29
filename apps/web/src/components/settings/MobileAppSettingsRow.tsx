@@ -1,5 +1,6 @@
 import { msg, T, useGT, useMessages, Var } from "gt-react";
 
+import { APP_BASE_NAME, MOBILE_APP_URL } from "../../branding";
 import { AndroidIcon, AppleIcon } from "../Icons";
 import { Button } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTitle, PopoverTrigger } from "../ui/popover";
@@ -7,7 +8,7 @@ import { QRCodeSvg } from "../ui/qr-code";
 import { SettingsRow } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
 
-const stores = [
+const officialStores = [
   {
     label: msg("iPhone and iPad"),
     store: "App Store",
@@ -21,6 +22,11 @@ const stores = [
     Icon: AndroidIcon,
   },
 ];
+// A build under another name has no store listing: its phone app is the APK on its releases.
+const stores =
+  APP_BASE_NAME.split(" ")[0] === "T3"
+    ? officialStores
+    : [{ label: "Android", store: "GitHub releases", url: MOBILE_APP_URL, Icon: AndroidIcon }];
 
 export function MobileAppSettingsRow() {
   const searchableSetting = useSearchableSetting();

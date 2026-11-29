@@ -12,7 +12,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { reportAtomCommandResult, settlePromise } from "@t3tools/client-runtime/state/runtime";
 import { AppText as Text } from "../../components/ui/AppText";
-import { getBrandMark, getConnectName } from "../../lib/branding";
+import { getConnectBrand, getConnectName } from "../../lib/branding";
 import { useRemoteConnections } from "../../state/use-remote-environment-registry";
 import { CloudEnvironmentRows } from "../connection/CloudEnvironmentRows";
 import { splitEnvironmentSections } from "../connection/environmentSections";
@@ -99,7 +99,7 @@ function ConfiguredConnectOnboardingRouteScreen() {
         ) : (
           <View collapsable={false} className="rounded-[24px] bg-grouped-card p-5">
             <Text className="text-sm leading-normal text-foreground-muted">
-              {gt`Sign in to your ${{ brand: getBrandMark() }} account to set up ${{ product: getConnectName() }}.`}
+              {gt`Sign in to your ${{ brand: getConnectBrand() }} account to set up ${{ product: getConnectName() }}.`}
             </Text>
           </View>
         )}
