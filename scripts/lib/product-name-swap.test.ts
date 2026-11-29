@@ -1,0 +1,69 @@
+import { assert, describe, it } from "@effect/vitest";
+
+import { productNameSwapPlugin, swapProductName } from "./product-name-swap.ts";
+
+const swap = (text: string) => swapProductName(text, "Promptician");
+
+describe("swapProductName", () => {
+  it("renames the product in sentences the user or an agent reads", () => {
+    assert.strictEqual(
+      swap('const body = "Open T3 Code to view details.";'),
+      'const body = "Open Promptician to view details.";',
+    );
+    assert.strictEqual(
+      swap("`[T3 Code: scheduled task ${id} sent this prompt]`"),
+      "`[Promptician: scheduled task ${id} sent this prompt]`",
+    );
+    assert.strictEqual(swap('"Starting T3 Code…"'), '"Starting Promptician…"');
+    assert.strictEqual(
+      swap('"T3 Code\'s Pi extension did not answer."'),
+      '"Promptician\'s Pi extension did not answer."',
+    );
+    assert.strictEqual(swap("`T3 Code ${version} is ready`"), "`Promptician ${version} is ready`");
+  });
+
+  it("keeps a literal that is only the name: client names, git authors, comparisons", () => {
+    for (const code of [
+      'const CODEX_CLIENT_NAME = "T3 Code";',
+      'GIT_AUTHOR_NAME: "T3 Code",',
+      "return name === 'T3 Code' ? text : text.replaceAll(`T3 Code`, name);",
+    ]) {
+      assert.strictEqual(swap(code), code);
+    }
+  });
+
+  it("keeps the official builds' names, markers on disk and T3's own link", () => {
+    for (const code of [
+      'const names = ["T3 Code (Alpha)", "T3 Code (Nightly)"];',
+      'export const LINK_CLIENT_NAME_PREFIX = "T3 Code · ";',
+      'export const LEGACY_STARTUP_SHORTCUT_FILE = "T3 Code Server.lnk";',
+      'export const MARKER = "Written by T3 Code: runs the desktop app\'s bundled t3 CLI.";',
+      "`\\n# Added by T3 Code\\n${line}\\n`",
+      '"Name=T3 Code SnapShots"',
+      "/(?:^|\\n)\\s*Name\\s*=\\s*T3 Code(?:\\s|\\(|$)/im",
+      '"Created in [T3 Code](https://t3.codes)."',
+      '"Sign in to T3 Connect"',
+    ]) {
+      assert.strictEqual(swap(code), code);
+    }
+  });
+});
+
+describe("productNameSwapPlugin", () => {
+  it("adds nothing to a build that ships as T3 Code", () => {
+    assert.deepStrictEqual(productNameSwapPlugin("T3 Code"), []);
+  });
+
+  it("swaps app modules and leaves dependencies alone", () => {
+    const [plugin] = productNameSwapPlugin("Promptician");
+    assert.deepStrictEqual(
+      plugin?.transform('"Restart T3 Code."', "C:\\repo\\apps\\server\\src\\a.ts"),
+      {
+        code: '"Restart Promptician."',
+        map: null,
+      },
+    );
+    assert.isNull(plugin?.transform('"Restart T3 Code."', "/repo/node_modules/dep/index.js"));
+    assert.isNull(plugin?.transform('const name = "T3 Code";', "/repo/apps/server/src/b.ts"));
+  });
+});

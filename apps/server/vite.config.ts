@@ -4,6 +4,7 @@ import * as NodePath from "node:path";
 import { defineConfig, mergeConfig } from "vite-plus";
 
 import baseConfig from "../../vite.config.ts";
+import { productNameSwapPlugin } from "../../scripts/lib/product-name-swap.ts";
 import { loadRepoEnv } from "../../scripts/lib/public-config.ts";
 import { resolveTaggedSourceVersion } from "../../scripts/lib/tagged-source-version.ts";
 import rootPackageJson from "../../package.json" with { type: "json" };
@@ -109,6 +110,7 @@ export default mergeConfig(
             };
           },
         },
+        ...productNameSwapPlugin(),
       ],
       // SEA embeds one entry; expose the workers as hidden subcommands.
       entry: packBootstrap
