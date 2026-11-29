@@ -41,7 +41,11 @@ describe("the phone app's product-name swap", () => {
       transformSync: (code: string, options: object) => { code: string } | null;
     };
     const widgets = NodePath.resolve(import.meta.dirname, "../widgets");
-    for (const file of ["subscriptionUsageSnapshot.ts", "SubscriptionUsage.android.tsx"]) {
+    // The snapshot names the app; the Android layout's own fallback text names none.
+    for (const [file, namesTheApp] of [
+      ["subscriptionUsageSnapshot.ts", true],
+      ["SubscriptionUsage.android.tsx", false],
+    ] as const) {
       const filename = NodePath.join(widgets, file);
       const output = babel.transformSync(NodeFS.readFileSync(filename, "utf8"), {
         filename,
@@ -51,7 +55,7 @@ describe("the phone app's product-name swap", () => {
         parserOpts: { plugins: ["typescript", "jsx"] },
         generatorOpts: { comments: false },
       });
-      expect(output?.code).toContain("Promptician");
+      expect(output?.code.includes("Promptician")).toBe(namesTheApp);
       expect(output?.code).not.toMatch(/["'`][^"'`\n]*\bT3\b(?! Code| Connect)[^"'`\n]*["'`]/);
     }
   });
