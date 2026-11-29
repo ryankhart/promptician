@@ -24,3 +24,7 @@ opens an image from an expanded tool row
 # Added 2026-11-27: fails on unmodified munim-v0.1.67 (upstream made fast-forward a
 # supported merge method without updating the test).
 rejects unsupported project merge methods
+# Added 2026-11-29: fail on GitHub's Windows runners only (the `tar` on their PATH is GNU tar,
+# which reads the "C:" of a Windows path as a remote host); they pass on a local Windows PC.
+verifies the sha256, unpacks into the cache, and reuses a verified unpack
+rejects an archive whose sha256 does not match the pin
