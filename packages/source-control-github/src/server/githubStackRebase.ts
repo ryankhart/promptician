@@ -4,8 +4,24 @@ import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import * as Base64 from "effect/encoding/Base64";
 
+import {
+  DEFAULT_APP_DISPLAY_NAME,
+  resolveAppDisplayName,
+} from "@t3tools/provider-core/server/appDisplayName";
+
 import * as GitHubAppAccess from "./GitHubAppAccess.ts";
 import * as SourceControlHost from "@t3tools/source-control-core/server/SourceControlHost";
+
+/**
+ * Who git records as the committer of rebased layers, which are pushed to GitHub. A build under
+ * its own name must not sign them as T3 Code from T3's domain, so it uses its name and an
+ * address under `.invalid`, which can never belong to anyone (RFC 2606).
+ */
+export function stackRebaseCommitter(appName: string = resolveAppDisplayName()) {
+  return appName === DEFAULT_APP_DISPLAY_NAME
+    ? { name: appName, email: "noreply@t3.codes" }
+    : { name: appName, email: "noreply@unofficial-build.invalid" };
+}
 
 export interface CascadeLayer {
   readonly number: number;
@@ -65,15 +81,16 @@ export const cascadeRebaseStack = Effect.fn("cascadeRebaseStack")(function* (inp
   // Keep the token in this process's header, outside URLs, argv and git config.
   const remote = input.remote ?? remoteUrl(input.host, input.repository);
   const authorization = `AUTHORIZATION: basic ${Base64.encode(`x-access-token:${Redacted.value(token)}`)}`;
+  const committer = stackRebaseCommitter();
   const env = {
     GIT_TERMINAL_PROMPT: "0",
     GIT_CONFIG_COUNT: "3",
     GIT_CONFIG_KEY_0: `http.${remote}.extraheader`,
     GIT_CONFIG_VALUE_0: authorization,
     GIT_CONFIG_KEY_1: "user.name",
-    GIT_CONFIG_VALUE_1: "T3 Code",
+    GIT_CONFIG_VALUE_1: committer.name,
     GIT_CONFIG_KEY_2: "user.email",
-    GIT_CONFIG_VALUE_2: "noreply@t3.codes",
+    GIT_CONFIG_VALUE_2: committer.email,
   };
   const git = (args: ReadonlyArray<string>, allowNonZeroExit = false) =>
     process.run({
