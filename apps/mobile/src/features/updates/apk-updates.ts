@@ -57,7 +57,10 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
-/** Reads a GitHub "latest release" response; null unless it carries a newer, checksummed APK. */
+/**
+ * Reads a GitHub "latest release" response; null unless it carries a newer, checksummed APK.
+ * A release can hold the APK under both names, so one unusable file does not hide the other.
+ */
 export function pickApkUpdate(release: unknown, installedVersionCode: number): ApkUpdate | null {
   if (!isRecord(release) || release.draft === true || release.prerelease === true) return null;
   if (!Array.isArray(release.assets)) return null;
@@ -67,10 +70,10 @@ export function pickApkUpdate(release: unknown, installedVersionCode: number): A
     if (!name) continue;
     const sha256 = typeof asset.digest === "string" ? SHA256_DIGEST.exec(asset.digest)?.[1] : null;
     const url = asset.browser_download_url;
-    if (!sha256 || typeof url !== "string" || !url.startsWith("https://github.com/")) return null;
-    if (typeof asset.size !== "number" || asset.size <= 0) return null;
+    if (!sha256 || typeof url !== "string" || !url.startsWith("https://github.com/")) continue;
+    if (typeof asset.size !== "number" || asset.size <= 0) continue;
     const versionCode = apkVersionCode(Number(name[1]), Number(name[2]), Number(name[3]));
-    if (versionCode === null || versionCode <= installedVersionCode) return null;
+    if (versionCode === null || versionCode <= installedVersionCode) continue;
     return {
       version: `${name[1]}.${name[2]}.${name[3]}`,
       versionCode,

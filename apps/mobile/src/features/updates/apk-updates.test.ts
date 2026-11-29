@@ -64,6 +64,17 @@ describe("pickApkUpdate", () => {
     });
   });
 
+  it("skips an unusable APK and takes the usable one beside it", () => {
+    const latest = release([
+      apkAsset("T3-Code-Fork-0.1.6900.apk", { digest: null }),
+      apkAsset("Promptician-0.1.6900.apk"),
+    ]);
+    expect(pickApkUpdate(latest, installed)).toMatchObject({
+      version: "0.1.6900",
+      fileName: "Promptician-0.1.6900.apk",
+    });
+  });
+
   it.each([
     ["the same build", release([apkAsset("T3-Code-Fork-0.1.5906.apk")])],
     ["an older build", release([apkAsset("T3-Code-Fork-0.1.5800.apk")])],
