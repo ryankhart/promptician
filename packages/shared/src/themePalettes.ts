@@ -1070,7 +1070,7 @@ export const MT_CODE_LIGHT_THEME_COLORS: ThemeColors = {
 /**
  * MT Code's own look: the stock light palette plus the charcoal dark half.
  * The unthemed app still paints T3's pair, which the theme library offers as
- * the "T3 Code" card.
+ * the "Standard" card.
  */
 export const MT_CODE_THEME: ThemeDefinition = {
   id: MT_CODE_THEME_ID,

@@ -1,5 +1,9 @@
+// @effect-diagnostics nodeBuiltinImport:off - loads the phone app's CommonJS Babel config to compare it.
+import * as NodeModule from "node:module";
+
 import { assert, describe, it } from "@effect/vitest";
 
+import kept from "./product-name-kept.json" with { type: "json" };
 import { productNameSwapPlugin, swapProductName } from "./product-name-swap.ts";
 
 const swap = (text: string) => swapProductName(text, "Promptician", { keepBareName: true });
@@ -75,6 +79,32 @@ describe("swapProductName for the clients", () => {
       swapClient('gt("Managed by T3 Code · v{version}.")'),
       'gt("Managed by Promptician · v{version}.")',
     );
+  });
+});
+
+// Metro loads apps/mobile/babel.config.js as CommonJS, so it repeats the rule logic instead of
+// importing it. This holds the two copies together, for every rule in the shared list.
+describe("the phone app's copy of the swap", () => {
+  const { swapText } = NodeModule.createRequire(import.meta.url)(
+    "../../apps/mobile/babel.config.js",
+  ) as { swapText: (text: string, productName: string, filename: string) => string };
+
+  it("gives the clients' result for every kept rule and for plain sentences", () => {
+    const cases = [
+      ...kept.followedBy.map((suffix) => `Open T3 Code${suffix} and T3 Code again`),
+      ...kept.precededBy.map((prefix) => `${prefix}T3 Code, then T3 Code`),
+      "T3 Code",
+      "Update T3 Code on {host}.",
+      "Managed by T3 Code · v{version}.",
+      "Helps the T3 Code team. About T3 Code",
+    ];
+    for (const text of cases) {
+      assert.strictEqual(
+        swapText(text, "Promptician", "/repo/apps/mobile/src/App.tsx"),
+        swapProductName(text, "Promptician", { keepBareName: false }),
+        text,
+      );
+    }
   });
 });
 
