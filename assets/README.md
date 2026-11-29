@@ -68,4 +68,6 @@ Rerun the export after changing a layer SVG.
 
 ## Promptician (this fork)
 
-The fork ships the munim distro as Promptician, in its own icon. `promptician/mark.svg` is the only source; run `node scripts/export-promptician-icons.ts` to re-render the Windows, web, runtime and Android files from it.
+The fork ships the munim distro as Promptician, in its own icon. `promptician/mark.svg` is the source; run `node scripts/export-promptician-icons.ts` to re-render the Windows, web, runtime, Chrome extension and Android files from it.
+
+The export does not reach the two in-app copies of the mark, which are drawn as code so they take the text colour: `PrompticianMark` in `apps/web/src/components/T3Wordmark.tsx` and in `apps/mobile/src/components/T3Wordmark.tsx`. After changing the shapes in `mark.svg`, copy the stem-and-flag path into both, and redraw the cursor pill there as a round-capped line of the pill's height. `scripts/lib/brand-assets.test.ts` fails until both shapes match. The offset that centres the mark on its tile belongs to the tile and is not copied.

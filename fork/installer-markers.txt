@@ -27,7 +27,5 @@ Promptician restarted and resumed this turn
 Open Promptician to view details.
 !Open T3 Code to view details.
 Promptician is shutting down.
-Promptician Desktop Control
 !MT Code Desktop Control
 !const GROUP_TITLE = "MT Code"
-const GROUP_TITLE = "Promptician"

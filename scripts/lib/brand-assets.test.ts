@@ -98,16 +98,28 @@ describe("brand-assets", () => {
     expect(missing).toEqual([]);
   });
 
-  it("draws the in-app mark on web and phone with the icon's own stem and flag", () => {
+  it("draws the in-app mark on web and phone with the icon's own shapes", () => {
     const root = NodePath.resolve(import.meta.dirname, "../..");
     const read = (path: string) => NodeFS.readFileSync(NodePath.join(root, path), "utf8");
-    const shape = /d="(M168[^"]+)"/.exec(read("assets/promptician/mark.svg"))?.[1];
-    expect(shape).toBeDefined();
+    const mark = read("assets/promptician/mark.svg");
+    const flag = /d="(M168[^"]+)"/.exec(mark)?.[1];
+    const [x, y, width, height] = (
+      /<rect x="(\d+)" y="(\d+)" width="(\d+)" height="(\d+)"/.exec(mark) ?? []
+    )
+      .slice(1)
+      .map(Number);
+    expect(flag).toBeDefined();
+    expect(height).toBeGreaterThan(0);
+    // The components draw the cursor pill as a round-capped line of the pill's height.
+    const cursor = `M${x! + height! / 2} ${y! + height! / 2}h${width! - height!}`;
     for (const component of [
       "apps/web/src/components/T3Wordmark.tsx",
       "apps/mobile/src/components/T3Wordmark.tsx",
     ]) {
-      expect(read(component)).toContain(`d="${shape}"`);
+      const source = read(component);
+      expect(source).toContain(`d="${flag}"`);
+      expect(source).toContain(`d="${cursor}"`);
+      expect(source).toMatch(new RegExp(`strokeWidth=["{]"?${height}`));
     }
   });
 

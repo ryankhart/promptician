@@ -21,10 +21,15 @@ const markers = readFileSync(new URL("./installer-markers.txt", import.meta.url)
   .map((s) => s.trim())
   .filter((s) => s && !s.startsWith("#"));
 
-// The copy of the extension Chrome loads; app.asar holds a second one.
-const EXTENSION_FILES = ["manifest.json", "background.js"].map(
-  (f) => `resources/munim-computer-use/chrome-extension/${f}`,
-);
+// The copy of the extension Chrome loads, and what each file must say. app.asar holds a second
+// copy, so these are checked file by file and a missing file fails.
+const EXTENSION_MUST_SAY = {
+  "resources/munim-computer-use/chrome-extension/manifest.json":
+    '"name": "Promptician Desktop Control"',
+  "resources/munim-computer-use/chrome-extension/background.js":
+    'const GROUP_TITLE = "Promptician";',
+};
+const EXTENSION_FILES = Object.keys(EXTENSION_MUST_SAY);
 const tmp = mkdtempSync(join(tmpdir(), "fork-installer-"));
 function sevenZip(...args) {
   const r = spawnSync("7z", ["x", "-y", ...args], { encoding: "utf8" });
@@ -44,9 +49,16 @@ try {
   const leftover = new Set();
   for (const f of ["resources/app.asar", "resources/server.asar", ...EXTENSION_FILES]) {
     const p = join(tmp, f);
-    if (!existsSync(p)) continue;
+    const mustSay = EXTENSION_MUST_SAY[f];
+    if (!existsSync(p)) {
+      if (mustSay) throw new Error(`installer ${exe} lacks the file ${f}`);
+      continue;
+    }
     const text = readFileSync(p, "latin1");
-    missing = missing.filter((m) => !text.includes(m));
+    if (mustSay && !text.includes(mustSay)) {
+      throw new Error(`installer ${exe}: ${f} lacks ${mustSay}`);
+    }
+    if (!mustSay) missing = missing.filter((m) => !text.includes(m));
     for (const m of banned) if (text.includes(m)) leftover.add(m);
   }
   if (missing.length) throw new Error(`installer ${exe} lacks: ${missing.join(", ")}`);
