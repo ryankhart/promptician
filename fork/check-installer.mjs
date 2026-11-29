@@ -45,6 +45,12 @@ const EXTENSION_FILES = Object.keys(EXTENSION_MUST_SAY);
 // The tiles the App icon setting puts on the running window, and the web client's own icons
 // (the browser tab, an installed web app) with the fork's file each must be a copy of.
 const WINDOW_TILES = "resources/app-icons";
+// The files apps/desktop/src/appIcon/appIcon.ts reads for Default, Light and Dark.
+const WINDOW_TILE_FILES = [
+  "promptician-universal-1024.png",
+  "promptician-light-1024.png",
+  "promptician-dark-1024.png",
+];
 const WEB_CLIENT = "apps/server/dist/client";
 const WEB_ICONS = {
   "favicon.ico": "promptician-web-favicon.ico",
@@ -121,15 +127,11 @@ try {
     }
   }
 
-  // The window's own tiles: each one shipped must be a copy of the fork's file of that name.
-  const tiles = existsSync(join(tmp, WINDOW_TILES)) ? readdirSync(join(tmp, WINDOW_TILES)) : [];
-  if (tiles.length === 0) fail(`lacks ${WINDOW_TILES}`);
-  for (const tile of tiles) {
-    const own = join(OWN_ICONS, tile);
-    if (
-      !existsSync(own) ||
-      !readFileSync(own).equals(readFileSync(join(tmp, WINDOW_TILES, tile)))
-    ) {
+  // The window's own tiles: all three the App icon setting can pick, each a copy of the fork's.
+  for (const tile of WINDOW_TILE_FILES) {
+    const shipped = join(tmp, WINDOW_TILES, tile);
+    if (!existsSync(shipped)) fail(`lacks the window tile ${tile}`);
+    if (!readFileSync(shipped).equals(readFileSync(join(OWN_ICONS, tile)))) {
       fail(`window tile ${tile} is not a Promptician icon`);
     }
   }

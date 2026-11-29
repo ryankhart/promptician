@@ -1,7 +1,7 @@
-// Proves the phone APK is this fork's before it is attached to a release: its label, a
-// sentence the name swap rewrites, no first-run widget text naming T3, and the launcher,
-// themed, start-up and notification icons Android draws. The icons are compared as pictures,
-// because the Android build re-encodes them. Needs `unzip` and the Android SDK's `aapt2`.
+// Proves the phone APK is this fork's and can replace the installed app, before it is attached
+// to a release: package, version code, label, a sentence the name swap rewrites, the widget's
+// first-run text, and every size of the launcher, themed, start-up and notification icons,
+// compared as pictures because the build re-encodes them. Needs `unzip` and the SDK's `aapt2`.
 //
 // Usage: node fork/check-apk.mjs <apk> <path to aapt2>
 import { spawnSync } from "node:child_process";
@@ -11,6 +11,10 @@ import { fileURLToPath } from "node:url";
 
 const [apk, aapt2] = process.argv.slice(2);
 if (!apk || !aapt2) throw new Error("usage: check-apk.mjs <apk> <aapt2>");
+const PACKAGE = "com.t3tools.t3code.preview";
+// Of 255. A correct picture measures up to 1.6 (the 24px notification icon, after scaling);
+// the mark shifted on its tile, the smallest real difference seen, measures 3.2.
+const TOLERANCE = 2.4;
 const sharp = createRequire(new URL("../scripts/package.json", import.meta.url))("sharp");
 const fail = (message) => {
   throw new Error(`${apk}: ${message}`);
@@ -26,6 +30,17 @@ function run(command, args, okStatuses = [0]) {
 const unzip = (...members) => run("unzip", ["-p", apk, ...members], [0, 11]);
 
 const badging = run(aapt2, ["dump", "badging", apk]).toString();
+// Android only replaces an installed app with one of the same package, and the phone's updater
+// works the version code out from the file name (x.y.z -> x*10^7 + y*10^5 + z).
+const [, packageName, versionCode] =
+  /^package: name='([^']+)' versionCode='(\d+)'/m.exec(badging) ?? fail("has no package line");
+if (packageName !== PACKAGE) fail(`is the package ${packageName}, not ${PACKAGE}`);
+const [, major, minor, patch] =
+  /-(\d+)\.(\d+)\.(\d+)/.exec(apk.split(/[\\/]/).at(-1)) ?? fail("has no version in its name");
+const expectedCode = Number(major) * 10_000_000 + Number(minor) * 100_000 + Number(patch);
+if (Number(versionCode) !== expectedCode) {
+  fail(`has version code ${versionCode}; its file name needs ${expectedCode}`);
+}
 if (!/^application-label:'Promptician'\r?$/m.test(badging)) fail("the label is not Promptician");
 
 const bundle = unzip("assets/index.android.bundle");
@@ -33,22 +48,22 @@ if (!bundle.includes("Update Promptician on")) fail("the app's text was not rena
 if (bundle.includes("Update T3 Code on")) fail("the app's text still says T3 Code");
 // "resource … <type>/<name>" followed by one "(density) (file) path" line per density.
 const resources = run(aapt2, ["dump", "resources", apk]).toString().split(/\r?\n/);
-function largestFile(name) {
+function picturesOf(name) {
   const start = resources.findIndex((line) => new RegExp(`^\\s*resource \\S+ ${name}$`).test(line));
   if (start < 0) fail(`has no ${name}`);
   const files = [];
   for (let i = start + 1; i < resources.length && !/^\s*resource /.test(resources[i]); i++) {
-    const file = /\(file\) (\S+)/.exec(resources[i])?.[1];
-    if (file) files.push(file);
+    const [, density, file] = /\((\S*)\) \(file\) (\S+\.(?:png|webp))/.exec(resources[i]) ?? [];
+    if (file) files.push({ density, file });
   }
-  return files.at(-1) ?? fail(`${name} has no file`);
+  return files.length ? files : fail(`${name} has no picture`);
 }
 /** How far apart two pictures are, 0 to 255: colour weighed by opacity, and opacity itself. */
 async function distance(actual, expectedPath) {
-  const expected = sharp(readFileSync(expectedPath)).ensureAlpha();
-  const { width, height } = await expected.metadata();
-  const pixels = (image) => image.resize(width, height, { fit: "fill" }).raw().toBuffer();
-  const [a, b] = await Promise.all([pixels(sharp(actual).ensureAlpha()), pixels(expected)]);
+  const { width, height } = await sharp(actual).metadata();
+  const pixels = (image) =>
+    sharp(image).ensureAlpha().resize(width, height, { fit: "fill" }).raw().toBuffer();
+  const [a, b] = await Promise.all([pixels(actual), pixels(readFileSync(expectedPath))]);
   let sum = 0;
   for (let i = 0; i < a.length; i += 4) {
     const [opacityA, opacityB] = [a[i + 3], b[i + 3]];
@@ -65,14 +80,22 @@ for (const [name, asset] of [
   ["drawable/splashscreen_logo", "promptician-android-splash-icon.png"],
   ["drawable/notification_icon", "promptician-android-notification-icon.png"],
 ]) {
-  const off = await distance(unzip(largestFile(name)), `${assets}${asset}`);
-  // A re-encode moves a picture by under 0.1; another mark, or this one shifted, by 3 or more.
-  if (off > 1) wrongIcons.push(`${name} (differs by ${off.toFixed(1)} of 255)`);
-  else console.log(`${name}: matches ${asset} (differs by ${off.toFixed(2)} of 255)`);
+  // Every size Android can pick, each against the fork's picture scaled to that size.
+  const pictures = picturesOf(name);
+  const wrong = [];
+  let worst = 0;
+  for (const { density, file } of pictures) {
+    const off = await distance(unzip(file), `${assets}${asset}`);
+    worst = Math.max(worst, off);
+    if (off > TOLERANCE) wrong.push(density);
+  }
+  const summary = `${pictures.length} sizes, furthest from ${asset} is ${worst.toFixed(2)} of 255`;
+  if (wrong.length) wrongIcons.push(`${name} at ${wrong.join(", ")} (${summary})`);
+  else console.log(`${name}: ${summary}`);
 }
-if (wrongIcons.length) fail(`not the Promptician mark: ${wrongIcons.join(", ")}`);
+if (wrongIcons.length) fail(`not the Promptician mark: ${wrongIcons.join("; ")}`);
 // The home-screen widget's first-run layout is compiled apart from the app, into res/.
 if (/Open T3 to|connect in T3|more in T3/.test(unzip("res/*.json").toString("latin1"))) {
   fail("the widget's first-run text still says T3");
 }
-console.log(`${apk}: label, text, icons and widget are Promptician's`);
+console.log(`${apk}: package, version, label, text, icons and widget are Promptician's`);
