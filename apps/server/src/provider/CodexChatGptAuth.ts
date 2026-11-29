@@ -24,6 +24,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
+import { resolveAppDisplayName } from "@t3tools/provider-core/server/appDisplayName";
 import * as ProviderAuthFlow from "@t3tools/provider-core/server/providerAuthFlow";
 import type { ProviderAuthFlowContext } from "@t3tools/provider-core/server/providerAuthFlow";
 import { HttpClient, HttpClientRequest } from "effect/http";
@@ -599,7 +600,7 @@ export const makeCodexChatGptAuth = Effect.fn("makeCodexChatGptAuth")(function* 
               ? { prompt: "consent" }
               : {}),
           }
-        : { agent_name_hint: "T3 Code" }),
+        : { agent_name_hint: resolveAppDisplayName() }),
       ext_agent_host_id: hostId,
       response_type: "code",
       redirect_uri: redirectUri,
