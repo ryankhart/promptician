@@ -200,7 +200,7 @@ Your existing subscriptions are used directly. Nothing here sells anything, adds
 
 ## How it stays up to date
 
-Every four hours a GitHub Actions pipeline checks for a new MT Code release. When there is one, it re-applies this fork's commits on top, runs the tests for the files those commits touch, builds the Windows installer, checks each fork feature is inside it, and only then publishes a release. If anything fails, nothing is published and installed copies stay as they are. The Android APK is built next from the same commit and attached to that release about half an hour later. When MT Code or T3 Code ships its own version of a fork feature, the fork's copy is dropped.
+Every four hours a GitHub Actions pipeline checks for a new MT Code release. When there is one, it re-applies this fork's commits on top, runs the tests for the files those commits touch, builds the Windows installer, checks each fork feature is inside it, and only then publishes a release. If anything fails up to that point, nothing is published and installed copies stay as they are. The Android APK is built next from the same commit and attached to that release about half an hour later. If the Android build or its checks fail, the Windows release stays and has no APK; the phone app keeps the version it has, and the newest APK is on the last release that lists one. When MT Code or T3 Code ships its own version of a fork feature, the fork's copy is dropped.
 
 The full explanation, including branches and version numbers, is in [FORK.md](./FORK.md).
 
