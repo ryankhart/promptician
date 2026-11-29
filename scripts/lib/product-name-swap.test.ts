@@ -64,6 +64,12 @@ describe("swapProductName for the clients", () => {
     assert.strictEqual(swapClient(dialog), dialog);
   });
 
+  // The web client matches labels that devices stored before the rename.
+  it("keeps a pattern anchored at the start of a stored value", () => {
+    const pattern = "const LABEL_FROM_BEFORE_THE_RENAME = /^T3 Code (Desktop|Web|Mobile)$/;";
+    assert.strictEqual(swapClient(pattern), pattern);
+  });
+
   it("renames a sentence that merely has a dot after the name", () => {
     assert.strictEqual(
       swapClient('gt("Managed by T3 Code · v{version}.")'),

@@ -37,6 +37,8 @@ import {
   togglePairingScopeSelection,
 } from "./ConnectionsSettings.logic";
 import { useNowSecond } from "../../hooks/useNowSecond";
+import { APP_BASE_NAME } from "../../branding";
+import { currentClientLabel } from "../../connection/clientMetadata";
 import { Input } from "../ui/input";
 import { Checkbox } from "../ui/checkbox";
 import {
@@ -530,7 +532,7 @@ const ConnectedClientListRow = memo(function ConnectedClientListRow({
     clientSession.client.ipAddress ?? null,
   ].filter((value): value is string => value !== null);
   const primaryLabel =
-    clientSession.client.label ??
+    (clientSession.client.label && currentClientLabel(clientSession.client.label, APP_BASE_NAME)) ??
     ([clientSession.client.os, clientSession.client.browser].filter(Boolean).join(" · ") ||
       clientSession.subject);
 
