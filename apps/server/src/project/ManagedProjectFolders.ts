@@ -24,6 +24,7 @@ import * as PlatformError from "effect/PlatformError";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 
+import { DEFAULT_APP_DISPLAY_NAME, resolveAppDisplayName } from "../appDisplayName.ts";
 import * as ServerConfig from "../config.ts";
 import * as GitWorkflow from "../git/GitWorkflowService.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
@@ -198,13 +199,17 @@ function namedProjectIconSvg(name: string): string {
   ].join("\n");
 }
 
+// Where a build under another name sends the credit in a new project's README.
+const FORK_URL = "https://github.com/ryankhart/t3code";
+
 function namedProjectReadme(name: string): string {
+  const appName = resolveAppDisplayName();
   return [
     `<img src="assets/icon.svg" width="64" height="64" alt="">`,
     "",
     `# ${name}`,
     "",
-    "Created in [T3 Code](https://t3.codes).",
+    `Created in [${appName}](${appName === DEFAULT_APP_DISPLAY_NAME ? "https://t3.codes" : FORK_URL}).`,
     "",
   ].join("\n");
 }

@@ -1,3 +1,5 @@
+import { DEFAULT_APP_DISPLAY_NAME, resolveAppDisplayName } from "../appDisplayName.ts";
+
 export type LoopbackAuthorizationStage = "dev" | "nightly" | "latest";
 
 declare const __T3CODE_BUILD_CHANNEL__: "nightly" | "latest" | undefined;
@@ -15,7 +17,9 @@ const stageBrands = {
 export function renderLoopbackAuthorizationCompleteHtml(
   stage: LoopbackAuthorizationStage = resolveLoopbackAuthorizationStage(),
 ): string {
-  const stageBrand = stageBrands[stage];
+  // A build under another name has no channels of its own; it shows its name.
+  const appName = resolveAppDisplayName();
+  const stageBrand = appName === DEFAULT_APP_DISPLAY_NAME ? stageBrands[stage] : appName;
 
   return `<!doctype html>
 <html lang="en">
