@@ -58,8 +58,7 @@ export function getBrandMark(): string {
   return getProductName().split(" ")[0] ?? "T3";
 }
 
-/** Remaining words after the mark ("Code"). */
+/** Remaining words after the mark ("Code"); empty for a one-word name such as Promptician. */
 export function getBrandLabel(): string {
-  const parts = getProductName().split(" ");
-  return parts.slice(1).join(" ") || "Code";
+  return getProductName().split(" ").slice(1).join(" ");
 }

@@ -40,4 +40,15 @@ describe("mobile branding helpers", () => {
     expect(branding.getBrandMark()).toBe("T3");
     expect(branding.getBrandLabel()).toBe("Code");
   });
+
+  it("gives a one-word name no second word, so the header does not read Promptician Code", async () => {
+    vi.doMock("expo-constants", () => ({
+      default: {
+        expoConfig: { name: "Promptician", extra: { branding: { productName: "Promptician" } } },
+      },
+    }));
+    const branding = await import("./branding.ts");
+    expect(branding.getBrandMark()).toBe("Promptician");
+    expect(branding.getBrandLabel()).toBe("");
+  });
 });

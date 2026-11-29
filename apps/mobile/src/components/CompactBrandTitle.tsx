@@ -56,16 +56,19 @@ export function CompactBrandTitle(
         props.fit && { flexShrink: 0 },
       ]}
     >
-      <BrandWordmark color={iconColor} height={Math.round(15 * scale)} />
+      {/* A one-word name is the whole title, so it takes the title's size instead of the mark's. */}
+      <BrandWordmark color={iconColor} height={Math.round((brandLabel === "" ? 20 : 15) * scale)} />
       {/* A logo beside a fixed-size wordmark: it may grow with Dynamic Type, not crowd the bar. */}
-      <Text
-        allowFontScaling={props.allowFontScaling}
-        maxFontSizeMultiplier={BRAND_MAX_FONT_SCALE}
-        className="font-t3-medium text-foreground-muted"
-        style={{ fontSize: 21 * scale, letterSpacing: -0.5 * scale }}
-      >
-        {brandLabel}
-      </Text>
+      {brandLabel === "" ? null : (
+        <Text
+          allowFontScaling={props.allowFontScaling}
+          maxFontSizeMultiplier={BRAND_MAX_FONT_SCALE}
+          className="font-t3-medium text-foreground-muted"
+          style={{ fontSize: 21 * scale, letterSpacing: -0.5 * scale }}
+        >
+          {brandLabel}
+        </Text>
+      )}
       {showStage ? (
         <View
           className="rounded-full bg-subtle px-1.5 py-0.5"

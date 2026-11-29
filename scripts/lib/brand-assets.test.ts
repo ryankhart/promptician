@@ -98,6 +98,19 @@ describe("brand-assets", () => {
     expect(missing).toEqual([]);
   });
 
+  it("draws the in-app mark on web and phone with the icon's own stem and flag", () => {
+    const root = NodePath.resolve(import.meta.dirname, "../..");
+    const read = (path: string) => NodeFS.readFileSync(NodePath.join(root, path), "utf8");
+    const shape = /d="(M168[^"]+)"/.exec(read("assets/promptician/mark.svg"))?.[1];
+    expect(shape).toBeDefined();
+    for (const component of [
+      "apps/web/src/components/T3Wordmark.tsx",
+      "apps/mobile/src/components/T3Wordmark.tsx",
+    ]) {
+      expect(read(component)).toContain(`d="${shape}"`);
+    }
+  });
+
   it("maps hosted release channels to web asset brands", () => {
     expect(resolveWebAssetBrandForChannel("latest")).toBe("production");
     expect(resolveWebAssetBrandForChannel("nightly")).toBe("nightly");

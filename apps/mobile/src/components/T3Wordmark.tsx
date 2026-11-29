@@ -2,13 +2,44 @@ import type { ColorValue } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import { withUniwind } from "uniwind";
 
+import { getBrandMark } from "../lib/branding";
+
 const ThemedPath = withUniwind(Path);
 
-export function T3Wordmark(props: {
+type MarkProps = {
   readonly height: number;
   readonly color?: ColorValue;
   readonly colorClassName?: string;
-}) {
+};
+
+// A build under its own name must not show T3's mark (TRADEMARK.md), so it draws its own
+// wherever the app's logo stands for the app. Same shapes as assets/promptician/mark.svg.
+function PrompticianMark(props: MarkProps) {
+  // Callers size for T3's wide wordmark; this mark is tall, so it gets the icon row's height.
+  const height = props.height * 1.4;
+  const stroke = {
+    color: props.color,
+    colorClassName: props.colorClassName,
+    fill: "none",
+    stroke: "currentColor",
+    strokeLinecap: "round",
+    strokeLinejoin: "round",
+  } as const;
+  return (
+    <Svg
+      accessibilityLabel={getBrandMark()}
+      height={height}
+      width={(height * 240) / 336}
+      viewBox="136 88 240 336"
+    >
+      <ThemedPath d="M168 392V120l176 88-176 88" strokeWidth={56} {...stroke} />
+      <ThemedPath d="M251 377h78" strokeWidth={38} {...stroke} />
+    </Svg>
+  );
+}
+
+export function T3Wordmark(props: MarkProps) {
+  if (getBrandMark() !== "T3") return <PrompticianMark {...props} />;
   const aspectRatio = 94.3941 / 56.96;
   return (
     <Svg
