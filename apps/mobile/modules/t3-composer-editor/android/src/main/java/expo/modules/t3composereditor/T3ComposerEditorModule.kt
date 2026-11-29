@@ -77,17 +77,19 @@ internal object T3ComposerClipboard {
   @Synchronized
   fun write(context: Context, text: String, fragment: String) {
     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+    // The clip is labelled with the app's own name, which a build may have changed.
+    val label = context.applicationInfo.loadLabel(context.packageManager)
     val filtered = filterFragment(text, fragment)
     if (filtered == null) {
       copiedContext = null
-      clipboard.setPrimaryClip(ClipData.newPlainText("T3 Code", text))
+      clipboard.setPrimaryClip(ClipData.newPlainText(label, text))
       return
     }
     val (serialized, encoded) = filtered
     copiedContext = text to serialized
     clipboard.setPrimaryClip(
       ClipData.newHtmlText(
-        "T3 Code",
+        label,
         text,
         htmlWithFragment(null, text, encoded)
       )
@@ -98,6 +100,7 @@ internal object T3ComposerClipboard {
   fun attach(context: Context, text: String, fragment: String, expectedText: String? = null) {
     val filtered = filterFragment(text, fragment) ?: return
     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+    val label = context.applicationInfo.loadLabel(context.packageManager)
     val clip = clipboard.primaryClip
     val item = if (clip != null && clip.itemCount > 0) clip.getItemAt(0) else null
     if (item?.text?.toString() != (expectedText ?: text)) return
@@ -105,7 +108,7 @@ internal object T3ComposerClipboard {
     copiedContext = text to serialized
     clipboard.setPrimaryClip(
       ClipData.newHtmlText(
-        "T3 Code",
+        label,
         text,
         htmlWithFragment(item.htmlText, text, encoded)
       )
