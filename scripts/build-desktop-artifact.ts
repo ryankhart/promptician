@@ -4299,7 +4299,7 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
     // keeps the original T3 Code notice).
     license: "Apache-2.0",
     // Required by the .deb control file.
-    homepage: "https://github.com/munimtechnologies/mtcode",
+    homepage: "https://github.com/ryankhart/t3code",
     author: distro.author,
     main: "apps/desktop/dist-electron/boot.cjs",
     build: yield* createBuildConfig(

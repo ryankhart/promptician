@@ -55,7 +55,8 @@ export const APP_DISPLAY_VERSION = formatDisplayedAppVersion({
   version: APP_VERSION,
   stripNightlyPrerelease: !APP_HAS_UPDATE_TRACKS,
 });
-export const APP_GITHUB_REPOSITORY = "munimtechnologies/mtcode";
+// This fork: the download link and the star prompt go to where this build is published.
+export const APP_GITHUB_REPOSITORY = "ryankhart/t3code";
 export const DESKTOP_DOWNLOAD_URL = `https://github.com/${APP_GITHUB_REPOSITORY}/releases/latest`;
 // Redirects to the App Store or Google Play to match the phone that opens it.
 export const MOBILE_APP_URL = "https://t3.codes/mobile";

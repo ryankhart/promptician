@@ -59,7 +59,8 @@ const MUNIM: DesktopDistroIdentity = {
   artifactName: "Promptician-${version}-${arch}.${ext}",
   description: "Promptician desktop build",
   author: "Promptician",
-  updateRepository: "munimtechnologies/mtcode",
+  // This fork publishes its own releases; a build must never update itself from MT Code's.
+  updateRepository: "ryankhart/t3code",
   protocolSchemes: ["mtcode", "mtcode-dev"],
   protocolName: "Promptician",
   linuxExecutableName: "mtcode",
