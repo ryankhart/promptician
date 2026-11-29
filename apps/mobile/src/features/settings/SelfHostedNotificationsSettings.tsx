@@ -39,7 +39,7 @@ const REMINDER_OPTIONS: ReadonlyArray<{ readonly minutes: number | null; readonl
 const TEST_OUTCOME_MESSAGES: Record<SelfHostedTestOutcome["result"], string> = {
   sent: msg("Sent. It should arrive within a few seconds."),
   not_configured: msg("This computer has no Firebase key yet, so it cannot send notifications."),
-  not_registered: msg("This phone is not registered there. Turn Device Notifications off and on."),
+  not_registered: msg("This computer did not accept this phone's registration. Try again later."),
   failed: msg("Firebase refused the notification. The computer's log has the reason."),
   unreachable: msg("Could not reach this computer, or its app is too old to send notifications."),
 };

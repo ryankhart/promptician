@@ -36,18 +36,23 @@ export type SelfHostedRegistrationOutcome =
   | "no-push-token";
 
 const REQUEST_TIMEOUT_MS = 10_000;
+// Also bounds the wait before the HTTP request starts, so a registration never stays in flight.
+const COMMAND_TIMEOUT_MS = 20_000;
 // A failed registration retries after a minute, then backs off; an environment too old to
 // accept it keeps failing.
 const FIRST_RETRY_MS = 60_000;
 const MAX_RETRY_MS = 30 * 60_000;
+// The computer can drop this phone (Firebase rejected its token, or its data was reset), so an
+// accepted registration is sent again when the app opens after this long.
+const REFRESH_AFTER_MS = 60 * 60_000;
 
 const connections = new Map<EnvironmentId, SavedRemoteConnection>();
 const listeners = new Set<() => void>();
 let status: SelfHostedNotificationStatus = "checking";
 let subscribed = false;
 let pushToken: string | null = null;
-/** What each environment last accepted, so an unchanged registration is not sent again. */
-const registered = new Map<EnvironmentId, string>();
+/** What each environment last accepted, and when, so an unchanged registration is not resent. */
+const registered = new Map<EnvironmentId, { readonly signature: string; readonly atMs: number }>();
 const failures = new Map<EnvironmentId, { readonly count: number; readonly retryAtMs: number }>();
 const inFlight = new Set<EnvironmentId>();
 
@@ -127,16 +132,25 @@ async function registerWith(
 ): Promise<void> {
   const signature = JSON.stringify(registration);
   if (inFlight.has(environmentId)) return;
-  if (!force && registered.get(environmentId) === signature) return;
+  const accepted = registered.get(environmentId);
+  if (
+    !force &&
+    accepted?.signature === signature &&
+    Date.now() - accepted.atMs < REFRESH_AFTER_MS
+  ) {
+    return;
+  }
   const failure = failures.get(environmentId);
   if (!force && failure !== undefined && Date.now() < failure.retryAtMs) return;
   inFlight.add(environmentId);
   const exit = await Effect.runPromiseExit(
-    registerDevice.run(appAtomRegistry, { environmentId, input: registration }),
+    registerDevice
+      .run(appAtomRegistry, { environmentId, input: registration })
+      .pipe(Effect.timeout(COMMAND_TIMEOUT_MS)),
   );
   inFlight.delete(environmentId);
   if (Exit.isSuccess(exit)) {
-    registered.set(environmentId, signature);
+    registered.set(environmentId, { signature, atMs: Date.now() });
     failures.delete(environmentId);
     return;
   }
@@ -149,11 +163,10 @@ async function registerWith(
   console.error("Self-hosted notification registration failed", environmentId, exit.cause);
 }
 
-/**
- * Registers this phone with every directly connected environment that does not yet have its
- * current registration. `force` sends it again everywhere, as after a settings change.
- */
-async function register(force: boolean): Promise<SelfHostedRegistrationOutcome> {
+/** This phone's registration, or why it has none. */
+async function currentRegistration(): Promise<
+  SelfHostedPushDeviceRegistration | Exclude<SelfHostedRegistrationOutcome, "registered">
+> {
   if (!supported()) {
     setStatus("unsupported");
     return "unsupported";
@@ -174,7 +187,8 @@ async function register(force: boolean): Promise<SelfHostedRegistrationOutcome> 
   }
   // The native handler shows only pushes addressed to this device and this stand-in user.
   configureAndroidAgentNotifications(deviceId, SELF_HOSTED_PUSH_USER_ID, false);
-  const registration = {
+  setStatus("enabled");
+  return {
     deviceId,
     pushToken: token,
     label: Constants.deviceName?.trim() || m(msg("Android device")),
@@ -183,7 +197,15 @@ async function register(force: boolean): Promise<SelfHostedRegistrationOutcome> 
         ? DEFAULT_WAITING_REMINDER_MINUTES
         : preferences.waitingReminderMinutes,
   };
-  setStatus("enabled");
+}
+
+/**
+ * Registers this phone with every directly connected environment that does not yet have its
+ * current registration. `force` sends it again everywhere, as after a settings change.
+ */
+async function register(force: boolean): Promise<SelfHostedRegistrationOutcome> {
+  const registration = await currentRegistration();
+  if (typeof registration === "string") return registration;
   await Promise.all(
     directEnvironmentIds().map((environmentId) => registerWith(environmentId, registration, force)),
   );
@@ -209,7 +231,22 @@ export interface SelfHostedTestOutcome {
   readonly result: SelfHostedPushTestResult["result"] | "unreachable";
 }
 
-/** Asks every directly connected environment to push one notification to this phone. */
+async function testWith(
+  environmentId: EnvironmentId,
+  deviceId: string,
+): Promise<SelfHostedTestOutcome["result"]> {
+  const exit = await Effect.runPromiseExit(
+    testDevice
+      .run(appAtomRegistry, { environmentId, input: deviceId })
+      .pipe(Effect.timeout(COMMAND_TIMEOUT_MS)),
+  );
+  return Exit.isSuccess(exit) ? exit.value.result : "unreachable";
+}
+
+/**
+ * Asks every directly connected environment to push one notification to this phone. One that
+ * no longer knows this phone is sent its registration again first.
+ */
 export async function sendSelfHostedTestNotification(): Promise<
   ReadonlyArray<SelfHostedTestOutcome>
 > {
@@ -217,10 +254,12 @@ export async function sendSelfHostedTestNotification(): Promise<
   return Promise.all(
     directEnvironmentIds().map(async (environmentId): Promise<SelfHostedTestOutcome> => {
       const environmentLabel = connections.get(environmentId)?.environmentLabel ?? environmentId;
-      const exit = await Effect.runPromiseExit(
-        testDevice.run(appAtomRegistry, { environmentId, input: deviceId }),
-      );
-      return { environmentLabel, result: Exit.isSuccess(exit) ? exit.value.result : "unreachable" };
+      const result = await testWith(environmentId, deviceId);
+      if (result !== "not_registered") return { environmentLabel, result };
+      const registration = await currentRegistration();
+      if (typeof registration === "string") return { environmentLabel, result };
+      await registerWith(environmentId, registration, true);
+      return { environmentLabel, result: await testWith(environmentId, deviceId) };
     }),
   );
 }
