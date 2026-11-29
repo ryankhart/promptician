@@ -338,9 +338,9 @@ jobs:
           "$apksigner" sign --ks "$RUNNER_TEMP/release.jks" --ks-key-alias t3codefork \
             --ks-pass env:ANDROID_KEYSTORE_PASSWORD --out "Promptician-$VERSION.apk" "$unsigned"
           "$apksigner" verify --print-certs "Promptician-$VERSION.apk" | head -2
-          # It must install over the last build and wear the name: package, version code, label, text, widget, icons.
+          # It must install over the last build and wear the name: package, signing key, version code, label, text, widget, icons.
           aapt2=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
-          node fork/check-apk.mjs "Promptician-$VERSION.apk" "$aapt2"
+          node fork/check-apk.mjs "Promptician-$VERSION.apk" "$aapt2" "$apksigner"
           # Phones still on a build from before the rename only look for the old file name.
           cp "Promptician-$VERSION.apk" "T3-Code-Fork-$VERSION.apk"
 

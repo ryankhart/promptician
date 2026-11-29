@@ -1,17 +1,20 @@
 // Proves the phone APK is this fork's and can replace the installed app, before it is attached
-// to a release: package, version code, label, a sentence the name swap rewrites, the widget's
-// first-run text, and every size of the launcher, themed, start-up and notification icons,
-// compared as pictures because the build re-encodes them. Needs `unzip` and the SDK's `aapt2`.
+// to a release: package, signing key, version code, label, a sentence the name swap rewrites,
+// the widget's first-run text, and every size of the launcher, themed, start-up and notification
+// icons, compared as pictures because the build re-encodes them. Needs `unzip` and the SDK.
 //
-// Usage: node fork/check-apk.mjs <apk> <path to aapt2>
+// Usage: node fork/check-apk.mjs <apk> <path to aapt2> <path to apksigner>
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 
-const [apk, aapt2] = process.argv.slice(2);
-if (!apk || !aapt2) throw new Error("usage: check-apk.mjs <apk> <aapt2>");
+const [apk, aapt2, apksigner] = process.argv.slice(2);
+if (!apk || !aapt2 || !apksigner) throw new Error("usage: check-apk.mjs <apk> <aapt2> <apksigner>");
 const PACKAGE = "com.t3tools.t3code.preview";
+// The certificate every released APK of this fork is signed with (public: it is inside each
+// one). Android refuses an update signed with any other, so a replaced keystore must fail here.
+const SIGNER_SHA256 = "5fd028aae7e7a832e956382a1b268705f3386e4cf2597c269a20ae261aa943cb";
 // Of 255. A correct picture measures up to 1.6 (the 24px notification icon, after scaling);
 // the mark shifted on its tile, the smallest real difference seen, measures 3.2.
 const TOLERANCE = 2.4;
@@ -20,7 +23,8 @@ const fail = (message) => {
   throw new Error(`${apk}: ${message}`);
 };
 function run(command, args, okStatuses = [0]) {
-  const r = spawnSync(command, args, { maxBuffer: 1 << 30 });
+  // On Windows the SDK's apksigner is a .bat, which only a shell can start.
+  const r = spawnSync(command, args, { maxBuffer: 1 << 30, shell: command.endsWith(".bat") });
   if (!okStatuses.includes(r.status)) {
     throw new Error(`${command} ${args.join(" ")} failed: ${r.error ?? r.stderr}`);
   }
@@ -35,6 +39,14 @@ const badging = run(aapt2, ["dump", "badging", apk]).toString();
 const [, packageName, versionCode] =
   /^package: name='([^']+)' versionCode='(\d+)'/m.exec(badging) ?? fail("has no package line");
 if (packageName !== PACKAGE) fail(`is the package ${packageName}, not ${PACKAGE}`);
+const signers = [
+  ...run(apksigner, ["verify", "--print-certs", apk])
+    .toString()
+    .matchAll(/certificate SHA-256 digest: ([0-9a-f]{64})/g),
+].map((match) => match[1]);
+if (signers.length === 0 || signers.some((signer) => signer !== SIGNER_SHA256)) {
+  fail(`is signed with ${signers.join(", ") || "no key"}, not the fork's key`);
+}
 const [, major, minor, patch] =
   /-(\d+)\.(\d+)\.(\d+)/.exec(apk.split(/[\\/]/).at(-1)) ?? fail("has no version in its name");
 const expectedCode = Number(major) * 10_000_000 + Number(minor) * 100_000 + Number(patch);
@@ -98,4 +110,4 @@ if (wrongIcons.length) fail(`not the Promptician mark: ${wrongIcons.join("; ")}`
 if (/Open T3 to|connect in T3|more in T3/.test(unzip("res/*.json").toString("latin1"))) {
   fail("the widget's first-run text still says T3");
 }
-console.log(`${apk}: package, version, label, text, icons and widget are Promptician's`);
+console.log(`${apk}: package, key, version, label, text, icons and widget are Promptician's`);
