@@ -387,7 +387,7 @@ function SidebarControl({ showSidebar }: { readonly showSidebar: boolean }) {
     <div
       ref={appShellCommandsRef}
       className={cn(
-        "pointer-events-none fixed left-[var(--workspace-controls-left)] top-[var(--workspace-controls-top)] z-50 ml-px flex h-[var(--workspace-topbar-height)] items-center",
+        "pointer-events-none fixed left-[var(--workspace-controls-left)] top-[calc(var(--workspace-controls-top)+var(--stacked-panel-top,0px))] z-50 ml-px flex h-[var(--workspace-topbar-height)] items-center",
         mobileSidebarSheetMounted && "hidden",
       )}
       data-sidebar-control=""
@@ -482,6 +482,8 @@ export function AppSidebarLayout({
               {...sidebarArea}
               role="navigation"
               aria-label={gt`Threads`}
+              // A right panel stacked above or below the app sets these insets (useStackedPanelSize).
+              className="md:top-(--stacked-panel-top,0px) md:bottom-(--stacked-panel-bottom,0px) md:h-auto"
               resizable={{
                 collapseOnResize: true,
                 maxWidth: sidebarMaximumWidth,

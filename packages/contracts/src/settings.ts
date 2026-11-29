@@ -466,6 +466,21 @@ const DEFAULT_CHAT_CUSTOM_WIDTH_REM: ChatCustomWidthRem = 46;
 export const ChatAlignment = Schema.Literals(["center", "start"]);
 export type ChatAlignment = typeof ChatAlignment.Type;
 
+/** Where the right panel goes in windows at most `rightPanelNarrowMaxWidthPx` wide: "right" keeps it beside the chat. */
+export const RightPanelNarrowPosition = Schema.Literals(["top", "bottom", "right"]);
+export type RightPanelNarrowPosition = typeof RightPanelNarrowPosition.Type;
+
+export const MIN_RIGHT_PANEL_NARROW_MAX_WIDTH_PX = 800;
+export const MAX_RIGHT_PANEL_NARROW_MAX_WIDTH_PX = 2400;
+export const RightPanelNarrowMaxWidthPx = Schema.Int.check(
+  Schema.isBetween({
+    minimum: MIN_RIGHT_PANEL_NARROW_MAX_WIDTH_PX,
+    maximum: MAX_RIGHT_PANEL_NARROW_MAX_WIDTH_PX,
+  }),
+);
+export type RightPanelNarrowMaxWidthPx = typeof RightPanelNarrowMaxWidthPx.Type;
+export const DEFAULT_RIGHT_PANEL_NARROW_MAX_WIDTH_PX: RightPanelNarrowMaxWidthPx = 1200;
+
 /** How wide inline HTML previews grow: "chat" keeps them in the chat column. */
 export const HtmlPreviewWidth = Schema.Literals(["chat", "wide", "full"]);
 export type HtmlPreviewWidth = typeof HtmlPreviewWidth.Type;
@@ -545,6 +560,12 @@ export const ClientSettingsSchema = Schema.Struct({
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_CHAT_CUSTOM_WIDTH_REM)),
   ),
   chatAlignment: ChatAlignment.pipe(Schema.withDecodingDefault(Effect.succeed("center" as const))),
+  rightPanelNarrowPosition: RightPanelNarrowPosition.pipe(
+    Schema.withDecodingDefault(Effect.succeed("top" as const)),
+  ),
+  rightPanelNarrowMaxWidthPx: RightPanelNarrowMaxWidthPx.pipe(
+    Schema.withDecodingDefault(Effect.succeed(DEFAULT_RIGHT_PANEL_NARROW_MAX_WIDTH_PX)),
+  ),
   htmlPreviewWidth: HtmlPreviewWidth.pipe(
     Schema.withDecodingDefault(Effect.succeed("chat" as const)),
   ),
@@ -2500,6 +2521,8 @@ export const ClientSettingsPatch = Schema.Struct({
   chatWidth: Schema.optionalKey(ChatWidth),
   chatCustomWidthRem: Schema.optionalKey(ChatCustomWidthRem),
   chatAlignment: Schema.optionalKey(ChatAlignment),
+  rightPanelNarrowPosition: Schema.optionalKey(RightPanelNarrowPosition),
+  rightPanelNarrowMaxWidthPx: Schema.optionalKey(RightPanelNarrowMaxWidthPx),
   htmlPreviewWidth: Schema.optionalKey(HtmlPreviewWidth),
   effortDisplay: Schema.optionalKey(EffortDisplay),
   loadBalancingEnabled: Schema.optionalKey(Schema.Boolean),

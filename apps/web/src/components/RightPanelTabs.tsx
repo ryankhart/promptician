@@ -62,6 +62,7 @@ import {
   WorkflowIcon,
 } from "lucide-react";
 import {
+  type ComponentProps,
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
   type ReactElement,
@@ -143,6 +144,7 @@ export interface RightPanelTabsProps {
   widthStorageKey?: string;
   defaultWidth?: number;
   inlineSize?: PreviewPanelInlineSize;
+  stacked?: ComponentProps<typeof PreviewPanelShell>["stacked"];
   layoutControls?: ReactNode;
   selectionScope?: string | null;
   surfaces: readonly RightPanelSurface[];
@@ -1207,7 +1209,9 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
   const gt = useGT();
   const messages = useMessages();
   const focusedSurface = props.surfaces.find((surface) => surface.id === props.activeSurfaceId);
-  const ownsDesktopTitleBar = isElectron && props.mode === "inline";
+  // A panel stacked below the chat leaves the title bar to the chat header.
+  const stackedBelowChat = props.stacked?.position === "bottom" && props.maximized !== true;
+  const ownsDesktopTitleBar = isElectron && props.mode === "inline" && !stackedBelowChat;
   const browserProfiles = useBrowserDefaults().profiles;
   // Controlled so the submenu trigger's own action can dismiss the menu; a
   // submenu trigger does not close it the way a plain item does.
@@ -1616,6 +1620,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
       {...(props.widthStorageKey !== undefined ? { widthStorageKey: props.widthStorageKey } : {})}
       {...(props.defaultWidth !== undefined ? { defaultWidth: props.defaultWidth } : {})}
       {...(props.inlineSize ? { inlineSize: props.inlineSize } : {})}
+      {...(props.stacked ? { stacked: props.stacked } : {})}
       onMouseDown={preventThumbButtonFocus}
       onMouseUp={(event) =>
         takeThumbButtonNavigation(
@@ -1627,7 +1632,8 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
       <div
         className={cn(
           "flex h-[var(--workspace-topbar-height)] min-h-[var(--workspace-topbar-height)] shrink-0 items-center gap-1 pl-2",
-          props.mode === "inline" && !props.layoutControls ? "pr-28" : "pr-3",
+          props.mode === "inline" && !props.layoutControls && !stackedBelowChat ? "pr-28" : "pr-3",
+          props.stacked && !stackedBelowChat && "pl-(--workspace-controls-left)",
           ownsDesktopTitleBar && "drag-region",
           ownsDesktopTitleBar && "wco:pr-(--workspace-native-controls-inset)",
           props.mode === "inline" && props.maximized && COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS,

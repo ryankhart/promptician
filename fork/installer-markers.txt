@@ -19,3 +19,4 @@ Talk mode: I said this out loud
 Start at my last prompt
 --chat-custom-max-width
 threads are waiting on you
+data-preview-panel-stacked

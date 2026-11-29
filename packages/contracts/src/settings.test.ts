@@ -512,6 +512,36 @@ describe("ClientSettings chat alignment", () => {
   });
 });
 
+describe("ClientSettings right panel in narrow windows", () => {
+  it("stacks the panel on top in windows up to 1200 px wide by default", () => {
+    const settings = decodeClientSettings({});
+    expect(settings.rightPanelNarrowPosition).toBe("top");
+    expect(settings.rightPanelNarrowMaxWidthPx).toBe(1200);
+  });
+
+  it.each(["top", "bottom", "right"])("round-trips the %s position", (position) => {
+    const settings = decodeClientSettings({ rightPanelNarrowPosition: position });
+    expect(encodeClientSettings(settings).rightPanelNarrowPosition).toBe(position);
+    expect(
+      decodeClientSettingsPatch({ rightPanelNarrowPosition: position }).rightPanelNarrowPosition,
+    ).toBe(position);
+  });
+
+  it("keeps a saved cut-off width", () => {
+    const settings = decodeClientSettings({ rightPanelNarrowMaxWidthPx: 1500 });
+    expect(encodeClientSettings(settings).rightPanelNarrowMaxWidthPx).toBe(1500);
+  });
+
+  it.each([799, 2401, 1200.5])("rejects a cut-off width of %s px", (width) => {
+    expect(() => decodeClientSettings({ rightPanelNarrowMaxWidthPx: width })).toThrow();
+    expect(() => decodeClientSettingsPatch({ rightPanelNarrowMaxWidthPx: width })).toThrow();
+  });
+
+  it("rejects unsupported positions", () => {
+    expect(() => decodeClientSettings({ rightPanelNarrowPosition: "left" })).toThrow();
+  });
+});
+
 describe("ClientSettings load balancing", () => {
   it("requires opt-in when settings are new or omit load balancing", () => {
     expect(decodeClientSettings({}).loadBalancingEnabled).toBe(false);

@@ -404,6 +404,14 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("left center centered align column layout side panel browser shift")],
   },
   {
+    id: "right-panel-narrow-layout",
+    title: msg("Side panel in narrow windows"),
+    to: "/settings/appearance",
+    searchTerms: [
+      msg("vertical portrait monitor top bottom stack right panel browser files narrow window"),
+    ],
+  },
+  {
     id: "html-preview-width",
     title: msg("HTML preview width"),
     to: "/settings/appearance",

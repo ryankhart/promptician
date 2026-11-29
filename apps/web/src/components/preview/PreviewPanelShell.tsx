@@ -12,7 +12,12 @@ import {
   type PreviewPanelInlineSize,
   usePreviewPanelInlineSize,
 } from "~/hooks/usePreviewPanelInlineSize";
-import { RESIZABLE_WIDTH_PROPERTY } from "~/hooks/useResizableWidth";
+import { type ResizableWidthHandlers, RESIZABLE_WIDTH_PROPERTY } from "~/hooks/useResizableWidth";
+import {
+  STACKED_PANEL_BOTTOM_PROPERTY,
+  STACKED_PANEL_TOP_PROPERTY,
+} from "~/hooks/useStackedPanelSize";
+import type { StackedRightPanelPosition } from "~/rightPanelLayout";
 import { canReturnFocusTo, workspaceAreaProps } from "../../lib/workspaceFocus";
 import { cn } from "~/lib/utils";
 
@@ -27,6 +32,11 @@ interface PreviewPanelShellProps {
   mode: PreviewPanelMode;
   maximized?: boolean;
   inlineSize?: PreviewPanelInlineSize;
+  /** Spans the window above or below the sidebar and chat instead of sitting beside the chat. */
+  stacked?: {
+    readonly position: StackedRightPanelPosition;
+    readonly handlers: ResizableWidthHandlers;
+  };
   open?: boolean;
   /** Resolve the return target after unmount, when controls hidden by the panel are visible again. */
   restoreFocusOnUnmount?: (origin: HTMLElement | null) => HTMLElement | null;
@@ -84,8 +94,10 @@ function PreviewPanelShellFrame(
   const gt = useGT();
   const panelArea = workspaceAreaProps("panel", 4, props.workspaceLabel ?? gt`Workspace panel`);
   const isInline = props.mode === "inline";
+  const stacked = isInline ? props.stacked : undefined;
   const collapsible = isInline && props.open !== undefined;
   const restoreFocusOnUnmount = props.restoreFocusOnUnmount ?? collapsible;
+  const widthCollapsible = collapsible && stacked === undefined;
   const open = props.open ?? true;
   const maximized = props.maximized ?? false;
   const hostRef = useRef<HTMLDivElement | null>(null);
@@ -116,7 +128,7 @@ function PreviewPanelShellFrame(
       enabled: widthTransition.open !== open,
     });
   }
-  const suppressWidthTransition = collapsible && !widthTransition.enabled;
+  const suppressWidthTransition = widthCollapsible && !widthTransition.enabled;
   const attachHost = (host: HTMLDivElement) => {
     hostRef.current = host;
     const stopObservingRow = observeRow(host);
@@ -188,35 +200,60 @@ function PreviewPanelShellFrame(
       onMouseDown={props.onMouseDown}
       onMouseUp={props.onMouseUp}
       className={cn(
-        "relative flex h-full min-h-0 min-w-0 max-w-full flex-col self-stretch bg-background",
-        isInline
-          ? maximized
-            ? // Maximizing meets the sidebar border or window edge; omit the duplicate border.
-              "flex-1"
-            : "shrink-0 border-l border-border"
-          : "w-full",
-        collapsible &&
+        stacked
+          ? cn(
+              "fixed inset-x-0 z-20 flex min-h-0 min-w-0 flex-col overflow-hidden bg-background",
+              maximized
+                ? "inset-y-0"
+                : stacked.position === "top"
+                  ? "top-0 border-b border-border"
+                  : "bottom-0 border-t border-border",
+              !open && "border-0",
+            )
+          : "relative flex h-full min-h-0 min-w-0 max-w-full flex-col self-stretch bg-background",
+        !stacked &&
+          (isInline
+            ? maximized
+              ? // Maximizing meets the sidebar border or window edge; omit the duplicate border.
+                "flex-1"
+              : "shrink-0 border-l border-border"
+            : "w-full"),
+        widthCollapsible &&
           "[[data-panel-animations=true]_&]:transition-[width] [[data-panel-animations=true]_&]:duration-(--panel-animation-duration) [[data-panel-animations=true]_&]:ease-out",
-        collapsible && open && "[[data-panel-animations=true]_&]:starting:w-0!",
+        widthCollapsible && open && "[[data-panel-animations=true]_&]:starting:w-0!",
         collapsible && !open && "pointer-events-none",
       )}
       style={
-        isInline
-          ? ({
-              [RESIZABLE_WIDTH_PROPERTY]: `${width}px`,
-              width: maximized
-                ? "100%"
-                : collapsible && !open
-                  ? "0px"
-                  : `var(${RESIZABLE_WIDTH_PROPERTY})`,
-              transitionDuration: suppressWidthTransition ? "0ms" : undefined,
-            } as CSSProperties)
-          : undefined
+        stacked
+          ? maximized
+            ? undefined
+            : {
+                height: `var(${stacked.position === "top" ? STACKED_PANEL_TOP_PROPERTY : STACKED_PANEL_BOTTOM_PROPERTY}, 0px)`,
+              }
+          : isInline
+            ? ({
+                [RESIZABLE_WIDTH_PROPERTY]: `${width}px`,
+                width: maximized
+                  ? "100%"
+                  : collapsible && !open
+                    ? "0px"
+                    : `var(${RESIZABLE_WIDTH_PROPERTY})`,
+                transitionDuration: suppressWidthTransition ? "0ms" : undefined,
+              } as CSSProperties)
+            : undefined
       }
       data-preview-panel-mode={props.mode}
       data-preview-panel-maximized={maximized ? "true" : "false"}
+      data-preview-panel-stacked={stacked?.position}
     >
-      {isInline && !maximized ? <RightPanelResizeHandle handlers={handlers} /> : null}
+      {stacked && !maximized ? (
+        <RightPanelResizeHandle
+          edge={stacked.position === "top" ? "bottom" : "top"}
+          handlers={stacked.handlers}
+        />
+      ) : isInline && !maximized ? (
+        <RightPanelResizeHandle handlers={handlers} />
+      ) : null}
       {/* Content stays pinned to the right edge, so closing uncovers the chat
           instead of sliding the tab bar under the title bar controls. The width
           is passed through explicitly because the property does not inherit. */}
@@ -224,16 +261,16 @@ function PreviewPanelShellFrame(
         className={cn(
           "h-full min-h-0 w-full",
           collapsible && "overflow-clip",
-          collapsible && !maximized && "flex justify-end [--resizable-width:inherit]",
+          widthCollapsible && !maximized && "flex justify-end [--resizable-width:inherit]",
         )}
       >
         <div
           className={cn(
             "flex h-full min-h-0 min-w-0 flex-col",
-            collapsible && !maximized && "shrink-0 [--resizable-width:inherit]",
+            widthCollapsible && !maximized && "shrink-0 [--resizable-width:inherit]",
           )}
           style={
-            collapsible && !maximized
+            widthCollapsible && !maximized
               ? { width: `calc(var(${RESIZABLE_WIDTH_PROPERTY}) - 1px)` }
               : undefined
           }
