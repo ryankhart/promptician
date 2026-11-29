@@ -153,6 +153,8 @@ describe("alerts", () => {
       yield* push.publishThread(THREAD_ID);
       thread = { ...finished, title: "Fix the build on Windows" };
       yield* push.publishThread(THREAD_ID);
+      expect(sent).toEqual([]);
+      yield* TestClock.adjust("5 seconds");
 
       expect(sent).toHaveLength(1);
       expect(sent[0]).toMatchObject({
@@ -161,6 +163,48 @@ describe("alerts", () => {
         alert_path: "/threads/env/waiting-thread",
         alert_channel: "agent-finished",
       });
+    });
+    return atNow({ sent, threads: () => [thread] }, body);
+  });
+
+  it.effect("stays quiet when the agent settles its thread as the run ends", () => {
+    const sent: Array<Readonly<Record<string, string>>> = [];
+    let thread: AgentAwarenessThread = {
+      ...finishedThread(NOW),
+      status: "running",
+      activeRunId: RunId.make("run-1"),
+      latestRunCompletedAt: null,
+    };
+    const body = Effect.gen(function* () {
+      const push = yield* SelfHostedPushNotifications.SelfHostedPushNotifications;
+      yield* push.register(DEVICE);
+      yield* push.publishThread(THREAD_ID);
+      thread = finishedThread("2026-11-27T12:05:00.000Z");
+      yield* push.publishThread(THREAD_ID);
+      // A scheduled check that found nothing settles itself a moment after finishing.
+      thread = { ...thread, settledOverride: "settled" };
+      yield* TestClock.adjust("5 seconds");
+      expect(sent).toEqual([]);
+    });
+    return atNow({ sent, threads: () => [thread] }, body);
+  });
+
+  it.effect("still alerts at once when a settled thread's run fails", () => {
+    const sent: Array<Readonly<Record<string, string>>> = [];
+    let thread: AgentAwarenessThread = {
+      ...finishedThread(NOW),
+      status: "running",
+      activeRunId: RunId.make("run-1"),
+      latestRunCompletedAt: null,
+    };
+    const body = Effect.gen(function* () {
+      const push = yield* SelfHostedPushNotifications.SelfHostedPushNotifications;
+      yield* push.register(DEVICE);
+      yield* push.publishThread(THREAD_ID);
+      thread = { ...finishedThread("2026-11-27T12:05:00.000Z"), status: "failed" };
+      yield* push.publishThread(THREAD_ID);
+      expect(sent).toHaveLength(1);
+      expect(sent[0]).toMatchObject({ alert_channel: "agent-alerts" });
     });
     return atNow({ sent, threads: () => [thread] }, body);
   });
@@ -215,6 +259,21 @@ describe("waiting-thread reminders", () => {
       expect(sent).toHaveLength(2);
     });
     return atNow(options, body);
+  });
+
+  it.effect("does not remind about a settled thread", () => {
+    const sent: Array<Readonly<Record<string, string>>> = [];
+    const settled: AgentAwarenessThread = {
+      ...finishedThread("2026-11-27T09:00:00.000Z"),
+      settledOverride: "settled",
+    };
+    const body = Effect.gen(function* () {
+      const push = yield* SelfHostedPushNotifications.SelfHostedPushNotifications;
+      yield* push.register({ ...DEVICE, remindAfterMinutes: 60 });
+      yield* push.sendDueReminders();
+      expect(sent).toEqual([]);
+    });
+    return atNow({ sent, threads: () => [settled] }, body);
   });
 
   it.effect("sends no reminders to a device that turned them off", () => {

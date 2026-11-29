@@ -39,6 +39,7 @@ import {
 } from "./selfHostedPushPayloads.ts";
 
 const REMINDER_CHECK_INTERVAL = "5 minutes";
+const SETTLE_GRACE = "5 seconds";
 
 const PushDeviceRow = Schema.Struct({
   deviceId: Schema.String,
@@ -112,6 +113,7 @@ export const make = Effect.gen(function* () {
   const projects = yield* ProjectService.ProjectService;
   const fcm = yield* FcmSender.FcmSender;
   const startedAt = (yield* DateTime.now).epochMilliseconds;
+  const scope = yield* Effect.scope;
   const lastStateByThread = yield* Ref.make(new Map<ThreadId, string>());
 
   // Not numbered migrations: MT Code renumbers upstream's into the next free id on every
@@ -287,10 +289,26 @@ export const make = Effect.gen(function* () {
     const latest = threadShell.latestVisibleMessage;
     const alert = alertForState(state, latest?.role === "assistant" ? latest.text : null);
     if (alert === null) return;
-    // Read last: states are tracked with no phone registered, so one that registers later
-    // is not alerted about what happened before it did.
-    const devices = yield* listDevices({});
-    yield* Effect.forEach(devices, (device) => deliver(device, alert), { discard: true });
+    const deliverToDevices = Effect.gen(function* () {
+      // Read last: states are tracked with no phone registered, so one that registers later
+      // is not alerted about what happened before it did.
+      const devices = yield* listDevices({});
+      yield* Effect.forEach(devices, (device) => deliver(device, alert), { discard: true });
+    });
+    if (state.phase !== "completed") return yield* deliverToDevices;
+    // An agent that settles its own thread, as a scheduled check that found nothing does,
+    // settles it just after the run ends. A run that leaves its thread settled is not worth an
+    // alert. Forked so other threads' alerts do not wait out the grace period.
+    yield* Effect.sleep(SETTLE_GRACE).pipe(
+      Effect.andThen(threads.getThreadShell(threadId)),
+      Effect.flatMap((latestShell) =>
+        latestShell?.settledOverride === "settled" ? Effect.void : deliverToDevices,
+      ),
+      Effect.catchCause((cause) =>
+        Effect.logWarning("self-hosted push delivery failed", { cause }),
+      ),
+      Effect.forkIn(scope),
+    );
   });
 
   const sendTest: SelfHostedPushNotifications["Service"]["sendTest"] = Effect.fn(
@@ -326,7 +344,9 @@ export const make = Effect.gen(function* () {
       const waiting = snapshot.threads.flatMap((thread): ReadonlyArray<WaitingThread> => {
         const snoozed =
           thread.snoozedUntil != null && DateTime.toEpochMillis(thread.snoozedUntil) > now;
-        if (thread.archivedAt !== null || snoozed) return [];
+        if (thread.archivedAt !== null || thread.settledOverride === "settled" || snoozed) {
+          return [];
+        }
         // Reminders name threads only, so the project title is never read.
         const state = projectThreadAwarenessV2({ environmentId, project: { title: "" }, thread });
         if (!shouldNotify(state)) return [];
