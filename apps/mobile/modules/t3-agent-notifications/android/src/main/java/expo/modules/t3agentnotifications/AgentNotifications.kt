@@ -425,6 +425,12 @@ object AgentNotifications {
     }
   }
 
+  // The app's own notification icon (expo-notifications writes it as notification_icon), so a
+  // build under another name shows its mark; the bundled T3 mark is the fallback.
+  private fun smallIcon(context: Context): Int =
+    context.resources.getIdentifier("notification_icon", "drawable", context.packageName)
+      .takeIf { it != 0 } ?: R.drawable.agent_activity_mark
+
   private fun base(context: Context, channel: String): NotificationCompat.Builder =
     NotificationCompat.Builder(context, channel)
       .setPriority(
@@ -435,7 +441,7 @@ object AgentNotifications {
         }
       )
       .setDefaults(if (channel == ACTIVITY_CHANNEL) 0 else Notification.DEFAULT_ALL)
-      .setSmallIcon(R.drawable.agent_activity_mark)
+      .setSmallIcon(smallIcon(context))
       .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
       .setShowWhen(false)
 
