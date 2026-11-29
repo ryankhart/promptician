@@ -42,6 +42,7 @@ describe("swapProductName", () => {
       '"Name=T3 Code SnapShots"',
       "/(?:^|\\n)\\s*Name\\s*=\\s*T3 Code(?:\\s|\\(|$)/im",
       'appName: "T3 Code for GitHub",',
+      '"Helps the T3 Code team fix connection problems."',
       '"Sign in to T3 Connect"',
     ]) {
       assert.strictEqual(swap(code), code);

@@ -17,6 +17,7 @@ The source still says "T3 Code", so a new MT Code release rebases without confli
   - **The label a linked server gives its session** ("T3 Code · …") and the dialog that quotes it: the other side lists the session under that label.
   - **Markers the app wrote to disk** ("Written by T3 Code", "Added by T3 Code", `Name=T3 Code`): how it recognises its own `t3` command and shell lines later.
   - **"T3 Code for GitHub":** the real name of the GitHub App that GitHub asks you to authorize.
+  - **"the T3 Code team":** who receives connection traces and diagnostics when those are turned on. The account that signs in to T3 Connect is likewise called a T3 account.
   - **The `t3 update` command's messages:** that command installs T3 Code's own CLI release, so saying Promptician there would be untrue.
 - **Web client and phone app:** [`apps/web/vite/productName.ts`](apps/web/vite/productName.ts) and [`apps/mobile/babel.config.js`](apps/mobile/babel.config.js) (when `T3CODE_APP_NAME` is set) apply it to all their text. The phone's home-screen widget also calls the app just "T3", so its files get that swapped too.
 - **Server and desktop shell:** the same swap, in sentences only. A string that is just the name stays, because those are handed to other programs (client names given to providers, the git author of checkpoints).
