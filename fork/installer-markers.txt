@@ -1,5 +1,6 @@
 # One string per fork feature that must appear in the packaged app.
 # If a feature's wording changes, update its marker here in the same commit.
+# A line that starts with "!" must NOT appear: wording the fork replaces.
 New thread button
 Search Google for
 suggested next messages, including skills and commands
@@ -21,3 +22,11 @@ Start at my last prompt
 --chat-custom-max-width
 threads are waiting on you
 data-preview-panel-stacked
+Promptician restarted and resumed this turn
+!T3 Code restarted and resumed this turn
+Open Promptician to view details.
+!Open T3 Code to view details.
+Promptician is shutting down.
+Promptician Desktop Control
+!MT Code Desktop Control
+https://github.com/ryankhart/t3code/releases

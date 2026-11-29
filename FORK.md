@@ -8,13 +8,33 @@ Promptician is a personal, unofficial build of [T3 Code](https://github.com/ping
 
 The app is named Promptician and wears its own icon, a flag-shaped P with a typing cursor (until November 2026 it showed the name "T3 Code" and T3's icon). The icon's one source is [`assets/promptician/mark.svg`](assets/promptician/mark.svg). Internally it's MT Code's "munim" build, so it shares MT Code's settings folder (`~/.mt`) and Windows app identity, and an existing MT Code install upgrades in place.
 
+### How the name gets in
+
+The source still says "T3 Code", so a new MT Code release rebases without conflicts in hundreds of files. The build swaps the name in instead:
+
+- **Web client:** [`apps/web/vite/productName.ts`](apps/web/vite/productName.ts) swaps every "T3 Code".
+- **Phone app:** [`apps/mobile/babel.config.js`](apps/mobile/babel.config.js) does the same when `T3CODE_APP_NAME` is set.
+- **Server and desktop shell:** [`scripts/lib/product-name-swap.ts`](scripts/lib/product-name-swap.ts) swaps it in sentences only. It keeps a string that is just the name (client names given to providers, the git author of checkpoints), the official builds' names, markers the app wrote to disk, and the link to T3's site, because code or another program matches on those.
+- **Logo:** `T3Wordmark` (web and phone) draws the Promptician mark in a build that isn't named T3 Code.
+- **Chrome extension:** [`scripts/lib/chrome-extension-brand.ts`](scripts/lib/chrome-extension-brand.ts) renames the bundled extension and its tab group; its key and native-messaging hosts stay.
+
+So new code must not compare against the literal "T3 Code" inside a sentence, and a new sentence needs nothing: it is swapped with the rest.
+
+Kept on purpose, so existing installs keep their data, links and pairings: the repository address, the data folder `~/.mt`, the Windows app ID and install folder, the `mtcode://` link scheme, the Android package, the MCP server name `t3-code`, the `t3` command and `T3CODE_*` variables, and the name T3 Connect. Download, release, triage and issue links point at this repository.
+
+Still showing T3 or MT Code: sentences that say just "T3" (such as "Open T3 to refresh" on the phone's usage widget), other languages (a swapped sentence shows in English), the App icon setting's sky and artwork options, and the GitHub sign-in notice, which shows the T3 Code GitHub App's own icon because that is the app GitHub asks you to authorize.
+
+### Upgrading from a build named T3 Code
+
+The program file changed from `T3 Code.exe` to `Promptician.exe` in 0.1.6804. The installer renames the Start menu, desktop and taskbar shortcuts itself. A Windows Firewall rule that names the old program file does not carry over: if a phone connects over the network, add the same rule for `Promptician.exe` before updating, or the phone loses its connection until you do.
+
 ## How updates work
 
 The [Fork sync and build](.github/workflows/fork-build.yml) workflow runs every four hours:
 
 1. If MT Code published a new `munim-v*` release, it re-applies this fork's commits on top of it. Commits listed in [`fork/now-in-mtcode.txt`](fork/now-in-mtcode.txt) are left out once the release contains the upstream commit that replaces them. A conflict in `README.md` always keeps this fork's version. Any other conflict is resolved by Claude Code (see [`fork/resolve-conflicts-prompt.md`](fork/resolve-conflicts-prompt.md)); if it can't, the run stops.
 2. On a Windows runner it installs dependencies, runs the tests and typechecks for every file the fork's commits touch, and builds the installer.
-3. It checks that each fork feature is inside the installer ([`fork/installer-markers.txt`](fork/installer-markers.txt)), then publishes a GitHub release with the installer and `latest.yml`. Its notes ([`fork/release-notes.mjs`](fork/release-notes.mjs)) list one line per `feat`, `fix` or `perf` commit that is new since the previous release, taken from the commit subject, so write subjects a user would understand. When the MT Code base moved, they also list MT Code's own changes from its release notes.
+3. It checks that each fork feature is inside the installer, and that wording the fork replaces is not ([`fork/installer-markers.txt`](fork/installer-markers.txt)), then publishes a GitHub release with the installer and `latest.yml`. Its notes ([`fork/release-notes.mjs`](fork/release-notes.mjs)) list one line per `feat`, `fix` or `perf` commit that is new since the previous release, taken from the commit subject, so write subjects a user would understand. When the MT Code base moved, they also list MT Code's own changes from its release notes.
 4. Only then does the rebased branch replace `main`.
 5. On a Linux runner it builds the phone app from the same commit and attaches `Promptician-<version>.apk` to that release, plus a copy under the old name `T3-Code-Fork-<version>.apk` so phones on a build from before the rename still update. If this step fails, the desktop release stays and the failure issue says the APK is missing.
 
