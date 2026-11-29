@@ -23,6 +23,7 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { fromYaml } from "@t3tools/shared/schemaYaml";
 
 import {
+  ALTERNATE_APP_ICON_FILES,
   buildDesktopBundles,
   copyDesktopBuildArtifacts,
   DesktopBuildManifestRestoreError,
@@ -2103,6 +2104,15 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
       "assets/prod/t3-black-windows.ico",
     );
     assert.strictEqual(resolveDesktopWebAssetBrand("0.1.6900", "default"), "production");
+  });
+
+  it("ships only the three Promptician tiles as loose app icons", () => {
+    // Seven loose tiles put the 0.1.6804 installer at 127 files, over the limit of 125.
+    assert.deepStrictEqual(ALTERNATE_APP_ICON_FILES, [
+      "assets/promptician/promptician-universal-1024.png",
+      "assets/promptician/promptician-light-1024.png",
+      "assets/promptician/promptician-dark-1024.png",
+    ]);
   });
 
   it("stages the resource monitor, the desktop MCP, and the alternate app icons", () => {

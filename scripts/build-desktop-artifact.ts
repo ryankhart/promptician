@@ -1133,11 +1133,8 @@ export const WSL_RUNTIME_EXTRA_RESOURCES = [
   WSL_RUNTIME_ARCHIVE_HASH_EXTRA_RESOURCE,
 ] as const;
 /** Icon files the App icon setting can switch the running app to. */
+// Only the tiles appIcon.ts reads: each one counts against the Windows payload file limit.
 export const ALTERNATE_APP_ICON_FILES = [
-  "assets/prod/black-macos-1024.png",
-  "assets/prod/light-macos-1024.png",
-  "assets/munim/munim-icon-light-1024.png",
-  "assets/munim/munim-icon-dark-1024.png",
   "assets/promptician/promptician-universal-1024.png",
   "assets/promptician/promptician-light-1024.png",
   "assets/promptician/promptician-dark-1024.png",
