@@ -513,10 +513,10 @@ describe("ClientSettings chat alignment", () => {
 });
 
 describe("ClientSettings right panel in narrow windows", () => {
-  it("stacks the panel on top in windows up to 1200 px wide by default", () => {
+  it("stacks the panel on top in windows taller than wide by default", () => {
     const settings = decodeClientSettings({});
     expect(settings.rightPanelNarrowPosition).toBe("top");
-    expect(settings.rightPanelNarrowMaxWidthPx).toBe(1200);
+    expect(settings.rightPanelNarrowMaxAspectPercent).toBe(100);
   });
 
   it.each(["top", "bottom", "right"])("round-trips the %s position", (position) => {
@@ -527,14 +527,21 @@ describe("ClientSettings right panel in narrow windows", () => {
     ).toBe(position);
   });
 
-  it("keeps a saved cut-off width", () => {
-    const settings = decodeClientSettings({ rightPanelNarrowMaxWidthPx: 1500 });
-    expect(encodeClientSettings(settings).rightPanelNarrowMaxWidthPx).toBe(1500);
+  it("keeps a saved cut-off shape", () => {
+    const settings = decodeClientSettings({ rightPanelNarrowMaxAspectPercent: 120 });
+    expect(encodeClientSettings(settings).rightPanelNarrowMaxAspectPercent).toBe(120);
   });
 
-  it.each([799, 2401, 1200.5])("rejects a cut-off width of %s px", (width) => {
-    expect(() => decodeClientSettings({ rightPanelNarrowMaxWidthPx: width })).toThrow();
-    expect(() => decodeClientSettingsPatch({ rightPanelNarrowMaxWidthPx: width })).toThrow();
+  it("ignores the old width cut-off saved by 0.1.6803", () => {
+    const settings = decodeClientSettings({ rightPanelNarrowMaxWidthPx: 1500 });
+    expect(settings.rightPanelNarrowMaxAspectPercent).toBe(100);
+  });
+
+  it.each([49, 151, 100.5])("rejects a cut-off shape of %s%%", (percent) => {
+    expect(() => decodeClientSettings({ rightPanelNarrowMaxAspectPercent: percent })).toThrow();
+    expect(() =>
+      decodeClientSettingsPatch({ rightPanelNarrowMaxAspectPercent: percent }),
+    ).toThrow();
   });
 
   it("rejects unsupported positions", () => {

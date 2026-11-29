@@ -405,10 +405,12 @@ export const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "right-panel-narrow-layout",
-    title: msg("Side panel in narrow windows"),
+    title: msg("Side panel in tall windows"),
     to: "/settings/appearance",
     searchTerms: [
-      msg("vertical portrait monitor top bottom stack right panel browser files narrow window"),
+      msg(
+        "vertical portrait monitor top bottom stack right panel browser files narrow tall window shape aspect ratio",
+      ),
     ],
   },
   {

@@ -22,6 +22,7 @@ Start at my last prompt
 --chat-custom-max-width
 threads are waiting on you
 data-preview-panel-stacked
+rightPanelNarrowMaxAspectPercent
 Promptician restarted and resumed this turn
 !T3 Code restarted and resumed this turn
 Open Promptician to view details.

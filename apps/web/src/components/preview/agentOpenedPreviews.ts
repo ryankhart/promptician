@@ -32,7 +32,7 @@ import {
 } from "../../rightPanelStore";
 import {
   RIGHT_PANEL_INLINE_LAYOUT_MEDIA_QUERY,
-  resolveStackedRightPanelPosition,
+  stackedRightPanelMediaQuery,
 } from "../../rightPanelLayout";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { deviceEnvironment } from "../../state/device";
@@ -288,11 +288,9 @@ function watchEnvironmentDevices(environmentId: EnvironmentId): () => void {
       const settings = getClientSettings();
       // A stacked panel shares the window with the chat, like the inline one.
       const stacked =
-        resolveStackedRightPanelPosition({
-          windowWidth: window.innerWidth,
-          position: settings.rightPanelNarrowPosition,
-          maxWidthPx: settings.rightPanelNarrowMaxWidthPx,
-        }) !== null;
+        settings.rightPanelNarrowPosition !== "right" &&
+        window.matchMedia(stackedRightPanelMediaQuery(settings.rightPanelNarrowMaxAspectPercent))
+          .matches;
       applyDeviceSnapshot(environmentId, state, {
         sheetLayout: !stacked && window.matchMedia(RIGHT_PANEL_INLINE_LAYOUT_MEDIA_QUERY).matches,
         autoShowFloatingPreview: settings.browserAutoShowFloatingPreview,

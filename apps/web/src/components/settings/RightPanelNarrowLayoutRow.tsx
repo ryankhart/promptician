@@ -1,21 +1,29 @@
 import {
   DEFAULT_UNIFIED_SETTINGS,
-  MAX_RIGHT_PANEL_NARROW_MAX_WIDTH_PX,
-  MIN_RIGHT_PANEL_NARROW_MAX_WIDTH_PX,
+  MAX_RIGHT_PANEL_NARROW_MAX_ASPECT_PERCENT,
+  MIN_RIGHT_PANEL_NARROW_MAX_ASPECT_PERCENT,
   type RightPanelNarrowPosition,
 } from "@t3tools/contracts/settings";
 import { useGT } from "gt-react";
 import { type CSSProperties, useSyncExternalStore } from "react";
 
+import { useMediaQuery } from "~/hooks/useMediaQuery";
 import { cn } from "~/lib/utils";
-import { resolveStackedRightPanelPosition } from "~/rightPanelLayout";
+import {
+  RIGHT_PANEL_INLINE_LAYOUT_MEDIA_QUERY,
+  STACKED_RIGHT_PANEL_MIN_WIDTH_MEDIA_QUERY,
+  STACKED_RIGHT_PANEL_MIN_WINDOW_WIDTH_PX,
+  stackedRightPanelMediaQuery,
+  windowAspectPercent,
+} from "~/rightPanelLayout";
 import { SettingResetButton, SettingsRow } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
 import { useScopedSettings, useUpdateScopedSettings } from "./useScopedSettings";
 
-const SLIDER_RANGE = MAX_RIGHT_PANEL_NARROW_MAX_WIDTH_PX - MIN_RIGHT_PANEL_NARROW_MAX_WIDTH_PX;
+const SLIDER_RANGE =
+  MAX_RIGHT_PANEL_NARROW_MAX_ASPECT_PERCENT - MIN_RIGHT_PANEL_NARROW_MAX_ASPECT_PERCENT;
 
-function subscribeToWindowWidth(onChange: () => void): () => void {
+function subscribeToWindowSize(onChange: () => void): () => void {
   window.addEventListener("resize", onChange);
   return () => window.removeEventListener("resize", onChange);
 }
@@ -24,12 +32,16 @@ function readWindowWidth(): number {
   return window.innerWidth;
 }
 
-function sliderRatio(widthPx: number): number {
+function readWindowHeight(): number {
+  return window.innerHeight;
+}
+
+function sliderRatio(percent: number): number {
   const clamped = Math.max(
-    MIN_RIGHT_PANEL_NARROW_MAX_WIDTH_PX,
-    Math.min(MAX_RIGHT_PANEL_NARROW_MAX_WIDTH_PX, widthPx),
+    MIN_RIGHT_PANEL_NARROW_MAX_ASPECT_PERCENT,
+    Math.min(MAX_RIGHT_PANEL_NARROW_MAX_ASPECT_PERCENT, percent),
   );
-  return (clamped - MIN_RIGHT_PANEL_NARROW_MAX_WIDTH_PX) / SLIDER_RANGE;
+  return (clamped - MIN_RIGHT_PANEL_NARROW_MAX_ASPECT_PERCENT) / SLIDER_RANGE;
 }
 
 function LayoutThumbnail(props: { readonly position: RightPanelNarrowPosition }) {
@@ -58,58 +70,87 @@ function LayoutThumbnail(props: { readonly position: RightPanelNarrowPosition })
   );
 }
 
-/** Where the right panel opens in narrow windows, and how narrow a window has to be. */
+/** Where the right panel opens in windows narrow for their height, and how narrow they have to be. */
 export function RightPanelNarrowLayoutRow() {
   const gt = useGT();
   const searchableSetting = useSearchableSetting();
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
-  const windowWidth = useSyncExternalStore(subscribeToWindowWidth, readWindowWidth);
+  const windowWidth = useSyncExternalStore(subscribeToWindowSize, readWindowWidth);
+  const windowHeight = useSyncExternalStore(subscribeToWindowSize, readWindowHeight);
   const position = settings.rightPanelNarrowPosition;
-  const maxWidthPx = settings.rightPanelNarrowMaxWidthPx;
-  const stackedNow = resolveStackedRightPanelPosition({ windowWidth, position, maxWidthPx });
-  const thresholdRatio = sliderRatio(maxWidthPx);
-  const windowRatio = sliderRatio(windowWidth);
+  const maxAspectPercent = settings.rightPanelNarrowMaxAspectPercent;
+  // The same queries Chat uses, so this row never disagrees with the layout at the cut-off.
+  const wideEnoughToStack = useMediaQuery(STACKED_RIGHT_PANEL_MIN_WIDTH_MEDIA_QUERY);
+  const shapeStacks = useMediaQuery(stackedRightPanelMediaQuery(maxAspectPercent));
+  const sheetWidth = useMediaQuery(RIGHT_PANEL_INLINE_LAYOUT_MEDIA_QUERY);
+  const windowPercent = windowAspectPercent(windowWidth, windowHeight);
+  const thresholdRatio = sliderRatio(maxAspectPercent);
+  const windowRatio = sliderRatio(windowPercent);
   const windowOnScale =
-    windowWidth >= MIN_RIGHT_PANEL_NARROW_MAX_WIDTH_PX &&
-    windowWidth <= MAX_RIGHT_PANEL_NARROW_MAX_WIDTH_PX;
+    windowPercent >= MIN_RIGHT_PANEL_NARROW_MAX_ASPECT_PERCENT &&
+    windowPercent <= MAX_RIGHT_PANEL_NARROW_MAX_ASPECT_PERCENT;
   const customized =
     position !== DEFAULT_UNIFIED_SETTINGS.rightPanelNarrowPosition ||
-    maxWidthPx !== DEFAULT_UNIFIED_SETTINGS.rightPanelNarrowMaxWidthPx;
+    maxAspectPercent !== DEFAULT_UNIFIED_SETTINGS.rightPanelNarrowMaxAspectPercent;
+  const windowSize = { width: windowWidth, height: windowHeight, percent: windowPercent };
   const options: readonly { value: RightPanelNarrowPosition; label: string }[] = [
     { value: "top", label: gt("Top (default)", { $context: "side panel position" }) },
     { value: "bottom", label: gt("Bottom", { $context: "side panel position" }) },
     { value: "right", label: gt("Keep on right", { $context: "side panel position" }) },
   ];
-  const status =
-    position === "right"
-      ? gt("The side panel always stays beside the chat.")
-      : stackedNow === "top"
-        ? gt("This window is {width} px wide, so the side panel is on top now.", {
-            width: windowWidth,
-          })
-        : stackedNow === "bottom"
-          ? gt("This window is {width} px wide, so the side panel is at the bottom now.", {
-              width: windowWidth,
-            })
-          : gt("This window is {width} px wide, so the side panel is beside the chat now.", {
-              width: windowWidth,
-            });
+  const describePlacement = (): string => {
+    if (!wideEnoughToStack) {
+      return gt(
+        "This window is {width} × {height} px, under {minWidth} px wide, so the side panel slides over the chat now.",
+        { ...windowSize, minWidth: STACKED_RIGHT_PANEL_MIN_WINDOW_WIDTH_PX },
+      );
+    }
+    if (position === "right") {
+      return sheetWidth
+        ? gt(
+            "The side panel never stacks. This window is {width} × {height} px, so it slides over the chat now.",
+            windowSize,
+          )
+        : gt("The side panel never stacks, so it is beside the chat now.");
+    }
+    if (shapeStacks) {
+      return position === "top"
+        ? gt(
+            "This window is {width} × {height} px, {percent}% as wide as it is tall, so the side panel is on top now.",
+            windowSize,
+          )
+        : gt(
+            "This window is {width} × {height} px, {percent}% as wide as it is tall, so the side panel is at the bottom now.",
+            windowSize,
+          );
+    }
+    return sheetWidth
+      ? gt(
+          "This window is {width} × {height} px, {percent}% as wide as it is tall, so the side panel slides over the chat now.",
+          windowSize,
+        )
+      : gt(
+          "This window is {width} × {height} px, {percent}% as wide as it is tall, so the side panel is beside the chat now.",
+          windowSize,
+        );
+  };
 
   return (
     <SettingsRow
       {...searchableSetting("right-panel-narrow-layout")}
       description={gt(
-        "Where the browser, files and other side panel tabs open when the window is narrow, such as on a vertical monitor. Top and bottom span the whole window and push the thread list and chat out of the way.",
+        "Where the browser, files and other side panel tabs open when the window is tall and narrow, such as on a vertical monitor. Top and bottom span the whole window and push the thread list and chat out of the way.",
       )}
       resetAction={
         customized ? (
           <SettingResetButton
-            ariaLabel={gt("Reset side panel in narrow windows to default")}
+            ariaLabel={gt("Reset side panel in tall windows to default")}
             onClick={() =>
               updateSettings({
                 rightPanelNarrowPosition: DEFAULT_UNIFIED_SETTINGS.rightPanelNarrowPosition,
-                rightPanelNarrowMaxWidthPx: DEFAULT_UNIFIED_SETTINGS.rightPanelNarrowMaxWidthPx,
+                rightPanelNarrowMaxAspectPercent:
+                  DEFAULT_UNIFIED_SETTINGS.rightPanelNarrowMaxAspectPercent,
               })
             }
           />
@@ -119,7 +160,7 @@ export function RightPanelNarrowLayoutRow() {
       <div className="flex flex-col gap-4 pt-3 pb-2">
         <div
           role="radiogroup"
-          aria-label={gt("Side panel position in narrow windows")}
+          aria-label={gt("Side panel position in tall windows")}
           className="flex flex-wrap gap-3"
         >
           {options.map((option) => {
@@ -151,10 +192,12 @@ export function RightPanelNarrowLayoutRow() {
         </div>
         <div className={cn("flex flex-col gap-1", position === "right" && "opacity-50")}>
           <label
-            htmlFor="right-panel-narrow-max-width"
+            htmlFor="right-panel-narrow-max-aspect"
             className="text-sm font-medium text-foreground"
           >
-            {gt("Switch when the window is {width} px wide or narrower", { width: maxWidthPx })}
+            {gt("Switch when the window is {percent}% as wide as it is tall, or narrower", {
+              percent: maxAspectPercent,
+            })}
           </label>
           <div className="relative pt-4">
             {windowOnScale ? (
@@ -170,15 +213,15 @@ export function RightPanelNarrowLayoutRow() {
               </span>
             ) : null}
             <input
-              id="right-panel-narrow-max-width"
+              id="right-panel-narrow-max-aspect"
               type="range"
               className="settings-slider relative w-full"
-              min={MIN_RIGHT_PANEL_NARROW_MAX_WIDTH_PX}
-              max={MAX_RIGHT_PANEL_NARROW_MAX_WIDTH_PX}
-              step={10}
-              value={maxWidthPx}
+              min={MIN_RIGHT_PANEL_NARROW_MAX_ASPECT_PERCENT}
+              max={MAX_RIGHT_PANEL_NARROW_MAX_ASPECT_PERCENT}
+              step={5}
+              value={maxAspectPercent}
               disabled={position === "right"}
-              aria-valuetext={gt("{width} px", { width: maxWidthPx })}
+              aria-valuetext={gt("{percent}% as wide as tall", { percent: maxAspectPercent })}
               style={
                 {
                   "--settings-slider-progress": `${thresholdRatio * 100}%`,
@@ -189,20 +232,25 @@ export function RightPanelNarrowLayoutRow() {
                 const next = Number(event.currentTarget.value);
                 if (
                   Number.isInteger(next) &&
-                  next >= MIN_RIGHT_PANEL_NARROW_MAX_WIDTH_PX &&
-                  next <= MAX_RIGHT_PANEL_NARROW_MAX_WIDTH_PX
+                  next >= MIN_RIGHT_PANEL_NARROW_MAX_ASPECT_PERCENT &&
+                  next <= MAX_RIGHT_PANEL_NARROW_MAX_ASPECT_PERCENT
                 ) {
-                  updateSettings({ rightPanelNarrowMaxWidthPx: next });
+                  updateSettings({ rightPanelNarrowMaxAspectPercent: next });
                 }
               }}
             />
           </div>
-          <div className="flex justify-between text-2xs text-muted-foreground tabular-nums">
-            <span>{gt("{width} px", { width: MIN_RIGHT_PANEL_NARROW_MAX_WIDTH_PX })}</span>
-            <span>{gt("{width} px", { width: MAX_RIGHT_PANEL_NARROW_MAX_WIDTH_PX })}</span>
+          <div className="relative flex justify-between text-2xs text-muted-foreground tabular-nums">
+            <span>
+              {gt("{percent}% · tall", { percent: MIN_RIGHT_PANEL_NARROW_MAX_ASPECT_PERCENT })}
+            </span>
+            <span className="absolute left-1/2 -translate-x-1/2">{gt("100% · square")}</span>
+            <span>
+              {gt("{percent}% · wide", { percent: MAX_RIGHT_PANEL_NARROW_MAX_ASPECT_PERCENT })}
+            </span>
           </div>
           <p className="text-xs text-muted-foreground" data-right-panel-narrow-status>
-            {status}
+            {describePlacement()}
           </p>
         </div>
       </div>

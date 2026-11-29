@@ -466,20 +466,21 @@ const DEFAULT_CHAT_CUSTOM_WIDTH_REM: ChatCustomWidthRem = 46;
 export const ChatAlignment = Schema.Literals(["center", "start"]);
 export type ChatAlignment = typeof ChatAlignment.Type;
 
-/** Where the right panel goes in windows at most `rightPanelNarrowMaxWidthPx` wide: "right" keeps it beside the chat. */
+/** Where the right panel goes in windows narrow for their height (see `rightPanelNarrowMaxAspectPercent`): "right" keeps it beside the chat. */
 export const RightPanelNarrowPosition = Schema.Literals(["top", "bottom", "right"]);
 export type RightPanelNarrowPosition = typeof RightPanelNarrowPosition.Type;
 
-export const MIN_RIGHT_PANEL_NARROW_MAX_WIDTH_PX = 800;
-export const MAX_RIGHT_PANEL_NARROW_MAX_WIDTH_PX = 2400;
-export const RightPanelNarrowMaxWidthPx = Schema.Int.check(
+/** The widest a window can be, as a percent of its height, and still stack the right panel: 100 means taller than wide. */
+export const MIN_RIGHT_PANEL_NARROW_MAX_ASPECT_PERCENT = 50;
+export const MAX_RIGHT_PANEL_NARROW_MAX_ASPECT_PERCENT = 150;
+export const RightPanelNarrowMaxAspectPercent = Schema.Int.check(
   Schema.isBetween({
-    minimum: MIN_RIGHT_PANEL_NARROW_MAX_WIDTH_PX,
-    maximum: MAX_RIGHT_PANEL_NARROW_MAX_WIDTH_PX,
+    minimum: MIN_RIGHT_PANEL_NARROW_MAX_ASPECT_PERCENT,
+    maximum: MAX_RIGHT_PANEL_NARROW_MAX_ASPECT_PERCENT,
   }),
 );
-export type RightPanelNarrowMaxWidthPx = typeof RightPanelNarrowMaxWidthPx.Type;
-export const DEFAULT_RIGHT_PANEL_NARROW_MAX_WIDTH_PX: RightPanelNarrowMaxWidthPx = 1200;
+export type RightPanelNarrowMaxAspectPercent = typeof RightPanelNarrowMaxAspectPercent.Type;
+export const DEFAULT_RIGHT_PANEL_NARROW_MAX_ASPECT_PERCENT: RightPanelNarrowMaxAspectPercent = 100;
 
 /** How wide inline HTML previews grow: "chat" keeps them in the chat column. */
 export const HtmlPreviewWidth = Schema.Literals(["chat", "wide", "full"]);
@@ -563,8 +564,8 @@ export const ClientSettingsSchema = Schema.Struct({
   rightPanelNarrowPosition: RightPanelNarrowPosition.pipe(
     Schema.withDecodingDefault(Effect.succeed("top" as const)),
   ),
-  rightPanelNarrowMaxWidthPx: RightPanelNarrowMaxWidthPx.pipe(
-    Schema.withDecodingDefault(Effect.succeed(DEFAULT_RIGHT_PANEL_NARROW_MAX_WIDTH_PX)),
+  rightPanelNarrowMaxAspectPercent: RightPanelNarrowMaxAspectPercent.pipe(
+    Schema.withDecodingDefault(Effect.succeed(DEFAULT_RIGHT_PANEL_NARROW_MAX_ASPECT_PERCENT)),
   ),
   htmlPreviewWidth: HtmlPreviewWidth.pipe(
     Schema.withDecodingDefault(Effect.succeed("chat" as const)),
@@ -2522,7 +2523,7 @@ export const ClientSettingsPatch = Schema.Struct({
   chatCustomWidthRem: Schema.optionalKey(ChatCustomWidthRem),
   chatAlignment: Schema.optionalKey(ChatAlignment),
   rightPanelNarrowPosition: Schema.optionalKey(RightPanelNarrowPosition),
-  rightPanelNarrowMaxWidthPx: Schema.optionalKey(RightPanelNarrowMaxWidthPx),
+  rightPanelNarrowMaxAspectPercent: Schema.optionalKey(RightPanelNarrowMaxAspectPercent),
   htmlPreviewWidth: Schema.optionalKey(HtmlPreviewWidth),
   effortDisplay: Schema.optionalKey(EffortDisplay),
   loadBalancingEnabled: Schema.optionalKey(Schema.Boolean),

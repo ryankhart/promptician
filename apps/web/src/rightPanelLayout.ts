@@ -11,26 +11,28 @@ export type ThreadPanelPresentation = "inline" | "popover";
 export type StackedRightPanelPosition = Exclude<RightPanelNarrowPosition, "right">;
 
 /** Below this the sidebar is a slide-over sheet, so the right panel stays one too. */
-const STACKED_RIGHT_PANEL_MIN_WINDOW_WIDTH_PX = 768;
+export const STACKED_RIGHT_PANEL_MIN_WINDOW_WIDTH_PX = 768;
+export const STACKED_RIGHT_PANEL_MIN_WIDTH_MEDIA_QUERY = `(min-width: ${STACKED_RIGHT_PANEL_MIN_WINDOW_WIDTH_PX}px)`;
 
-export function stackedRightPanelMediaQuery(maxWidthPx: number): string {
-  return `(min-width: ${STACKED_RIGHT_PANEL_MIN_WINDOW_WIDTH_PX}px) and (max-width: ${maxWidthPx}px)`;
+/**
+ * Matches windows at least 768 px wide whose width is at most `maxAspectPercent`% of their height.
+ * Every caller decides with this query so they agree on fractional sizes from display scaling.
+ */
+export function stackedRightPanelMediaQuery(maxAspectPercent: number): string {
+  return `${STACKED_RIGHT_PANEL_MIN_WIDTH_MEDIA_QUERY} and (max-aspect-ratio: ${maxAspectPercent}/100)`;
 }
 
-export function resolveStackedRightPanelPosition(input: {
-  readonly windowWidth: number;
-  readonly position: RightPanelNarrowPosition;
-  readonly maxWidthPx: number;
-}): StackedRightPanelPosition | null {
-  if (input.position === "right") return null;
-  if (input.windowWidth < STACKED_RIGHT_PANEL_MIN_WINDOW_WIDTH_PX) return null;
-  return input.windowWidth <= input.maxWidthPx ? input.position : null;
+/** The window's width as a percent of its height, rounded up, for display; the media query decides stacking. */
+export function windowAspectPercent(width: number, height: number): number {
+  return height > 0 ? Math.ceil((width * 100) / height) : Number.POSITIVE_INFINITY;
 }
 
 /** Where the right panel stacks in this window, or null while it sits beside the chat. */
 export function useStackedRightPanelPosition(): StackedRightPanelPosition | null {
   const position = useClientSettings((settings) => settings.rightPanelNarrowPosition);
-  const maxWidthPx = useClientSettings((settings) => settings.rightPanelNarrowMaxWidthPx);
-  const narrow = useMediaQuery(stackedRightPanelMediaQuery(maxWidthPx));
+  const maxAspectPercent = useClientSettings(
+    (settings) => settings.rightPanelNarrowMaxAspectPercent,
+  );
+  const narrow = useMediaQuery(stackedRightPanelMediaQuery(maxAspectPercent));
   return narrow && position !== "right" ? position : null;
 }
