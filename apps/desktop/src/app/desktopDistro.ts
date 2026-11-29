@@ -13,6 +13,15 @@ export interface RuntimeDesktopDistro {
   readonly appUserModelId: string;
   readonly linuxDesktopEntryName: string;
   readonly linuxWmClass: string;
+  /** Where this build's installers are published, for "download it again" links. */
+  readonly releasesUrl: string;
+}
+
+// Packaged Electron keeps the app at resources/app.asar. Callers that only want a name pass
+// no app path, and without this they would get the default distro's "T3 Code".
+function packagedAppPath(): string | undefined {
+  const resourcesPath = (process as { resourcesPath?: string }).resourcesPath;
+  return resourcesPath ? join(resourcesPath, "app.asar") : undefined;
 }
 
 function readPackagedDistro(appPath: string | undefined): DesktopDistroId | null {
@@ -57,6 +66,7 @@ export function resolveRuntimeDesktopDistro(input: {
       appUserModelId: input.isDevelopment ? "com.munim.mtcode.dev" : "com.munim.mtcode",
       linuxDesktopEntryName: input.isDevelopment ? "mtcode-dev.desktop" : "mtcode.desktop",
       linuxWmClass: input.isDevelopment ? "mtcode-dev" : "mtcode",
+      releasesUrl: "https://github.com/ryankhart/t3code/releases",
     };
   }
   return {
@@ -68,7 +78,21 @@ export function resolveRuntimeDesktopDistro(input: {
     appUserModelId: input.isDevelopment ? "com.t3tools.t3code.dev" : "com.t3tools.t3code",
     linuxDesktopEntryName: input.isDevelopment ? "t3code-dev.desktop" : "t3code.desktop",
     linuxWmClass: input.isDevelopment ? "t3code-dev" : "t3code",
+    releasesUrl: "https://github.com/pingdotgg/t3code/releases",
   };
+}
+
+function packagedDistro(env: NodeJS.ProcessEnv, appPath: string | undefined): RuntimeDesktopDistro {
+  return resolveRuntimeDesktopDistro({
+    env,
+    appPath: appPath ?? packagedAppPath(),
+    isDevelopment: false,
+  });
+}
+
+/** The releases page of the running build. */
+export function desktopReleasesUrl(env: NodeJS.ProcessEnv = process.env, appPath?: string): string {
+  return packagedDistro(env, appPath).releasesUrl;
 }
 
 /**
@@ -80,9 +104,5 @@ export function desktopAppDisplayName(
   env: NodeJS.ProcessEnv = process.env,
   appPath?: string,
 ): string {
-  return resolveRuntimeDesktopDistro({
-    env,
-    ...(appPath === undefined ? {} : { appPath }),
-    isDevelopment: false,
-  }).baseName;
+  return packagedDistro(env, appPath).baseName;
 }
