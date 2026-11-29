@@ -2071,6 +2071,7 @@ function renderFeedEntry(
       rowKey: string,
       measure: HtmlRenderFieldMeasure | null,
     ) => void;
+    readonly onHtmlRenderPageTouch: () => void;
     readonly onPressPreview: (source: FilePreviewSource) => void;
     readonly onPlaybackStart: () => void;
     readonly markdownLinkHandlers: MarkdownLinkHandlers;
@@ -2191,6 +2192,7 @@ function renderFeedEntry(
         iconColor={iconSubtleColor}
         onResize={(previousRowHeight) => props.onHtmlRenderResize(entry.id, previousRowHeight)}
         onFieldFocus={(measure) => props.onHtmlRenderFieldFocus(entry.id, measure)}
+        onPageTouch={props.onHtmlRenderPageTouch}
       />
     );
   }
@@ -3227,14 +3229,28 @@ function PerfContentMark(props: { readonly probe: PerfProbe; readonly thread: st
 
 const HTML_RENDER_FIELD_GAP = 16;
 
+// A finger on a page counts as the start of a field tap for this long: the keyboard can start
+// opening before the page's focus message crosses the bridge.
+const HTML_RENDER_PAGE_TOUCH_MS = 1000;
+
 // isVisible() is already true while the keyboard opens and still true while it closes; scrolling
 // mid-animation would fight the list's own keyboard scroll.
-let keyboardMoving = false;
-KeyboardEvents.addListener("keyboardWillShow", () => (keyboardMoving = true));
-KeyboardEvents.addListener("keyboardWillHide", () => (keyboardMoving = true));
-KeyboardEvents.addListener("keyboardDidShow", () => (keyboardMoving = false));
-KeyboardEvents.addListener("keyboardDidHide", () => (keyboardMoving = false));
-const keyboardSettledOpen = () => KeyboardController.isVisible() && !keyboardMoving;
+let keyboardOpening = false;
+let keyboardClosing = false;
+KeyboardEvents.addListener("keyboardWillShow", () => {
+  keyboardOpening = true;
+  keyboardClosing = false;
+});
+KeyboardEvents.addListener("keyboardWillHide", () => {
+  keyboardClosing = true;
+  keyboardOpening = false;
+});
+KeyboardEvents.addListener("keyboardDidShow", () => (keyboardOpening = keyboardClosing = false));
+KeyboardEvents.addListener("keyboardDidHide", () => (keyboardOpening = keyboardClosing = false));
+const keyboardSettledOpen = () =>
+  KeyboardController.isVisible() && !keyboardOpening && !keyboardClosing;
+const keyboardSettledClosed = () =>
+  !KeyboardController.isVisible() && !keyboardOpening && !keyboardClosing;
 
 export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   const gt = useGT();
@@ -3261,14 +3277,18 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   const { themeAppearance } = useAppearancePreferences();
   const copyFeedbackTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const fieldReveal = useRef<{ rowKey: string; cancel: () => void } | null>(null);
+  // The focused text field in a page, kept until the page reports it blurred, so a keyboard that
+  // hides and shows again while it stays focused (voice input, Back) doesn't lift the feed.
+  // `tapScroll` is the feed's scroll when it was tapped, until the first reveal puts it back.
+  const htmlRenderField = useRef<{
+    rowKey: string;
+    measure: HtmlRenderFieldMeasure;
+    tapScroll: number | null;
+  } | null>(null);
+  // The feed's scroll when a finger last went down on a page, kept for a moment.
+  const htmlRenderPageTouch = useRef<number | null>(null);
+  const htmlRenderPageTouchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [htmlRenderFieldFocused, setHtmlRenderFieldFocused] = useState(false);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the keyboard a page field opened has closed, so the composer lifts the feed again (a new tap on the field re-reports it)
-  useEffect(() => {
-    const hidden = KeyboardEvents.addListener("keyboardDidHide", () =>
-      setHtmlRenderFieldFocused(false),
-    );
-    return () => hidden.remove();
-  }, []);
   const viewportRef = useRef<ViewInstance>(null);
   const headerMaterialVisibleRef = useRef(false);
   const { width: windowWidth, height: windowHeight, fontScale } = useWindowDimensions();
@@ -4191,6 +4211,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     () => () => {
       if (copyFeedbackTimeoutRef.current) clearTimeout(copyFeedbackTimeoutRef.current);
       fieldReveal.current?.cancel();
+      if (htmlRenderPageTouchTimer.current !== null) clearTimeout(htmlRenderPageTouchTimer.current);
       if (disclosureMotionTimer.current !== null) clearTimeout(disclosureMotionTimer.current);
       if (disclosureSettleFrameRef.current !== null) {
         cancelAnimationFrame(disclosureSettleFrameRef.current);
@@ -4248,25 +4269,22 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   };
 
   // The keyboard covers the feed without resizing pages, so a note field in a ballot would sit
-  // under it. Once the keyboard is up, scroll just enough to show the field above the composer.
-  const onHtmlRenderFieldFocus = (rowKey: string, measure: HtmlRenderFieldMeasure | null) => {
-    // Only the latest focused field counts; an earlier one may be off screen by now. A blur
-    // cancels only its own page's reveal, since another page's blur can arrive after a new focus.
-    if (measure === null && fieldReveal.current?.rowKey !== rowKey) return;
+  // under it. The feed doesn't lift for a page's keyboard (that's for the composer): once the
+  // keyboard is up, the feed goes back to where it was when the field was tapped, scrolled only
+  // as far as needed to show the field above the composer.
+  const revealHtmlRenderField = () => {
+    const target = htmlRenderField.current;
     fieldReveal.current?.cancel();
     fieldReveal.current = null;
-    // A keyboard opened without a lift must also close without one, or the feed jumps up by the
-    // keyboard's height as it closes; keyboardDidHide ends it then.
-    if (measure !== null) setHtmlRenderFieldFocused(true);
-    else if (!KeyboardController.isVisible() && !keyboardMoving) setHtmlRenderFieldFocused(false);
-    if (measure === null) return;
+    if (target === null) return;
     let cancelled = false;
-    const reveal = async () => {
+    fieldReveal.current = { rowKey: target.rowKey, cancel: () => (cancelled = true) };
+    void (async () => {
       const keyboardHeight = KeyboardController.state().height;
       const list = listRef.current;
       const viewport = viewportRef.current;
       if (cancelled || !list || !viewport || keyboardHeight <= 0) return;
-      const field = await measure();
+      const field = await target.measure();
       if (cancelled || field === null) return;
       // The field's rect is in window coordinates, so the feed's edges are read the same way.
       viewport.measureInWindow((_x, viewportTop) => {
@@ -4278,35 +4296,76 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
           contentInsetEndAdjustment.get() +
           FLOATING_WORKING_CONTROL_COVERAGE;
         const visibleBottom = windowHeight - covered - HTML_RENDER_FIELD_GAP;
+        const scroll = list.getState().scroll;
+        // Anything that moved the feed since the tap (a lift that started before the page's focus
+        // message arrived) is undone: the field is placed from where it sat when tapped.
+        const base = target.tapScroll ?? scroll;
+        target.tapScroll = null;
+        const top = field.top + scroll - base;
+        const bottom = field.bottom + scroll - base;
         // A field taller than the space above the keyboard keeps its top, where typing starts, in
-        // view, and a field above the feed's top (say the list lifted anyway) comes back down.
-        const room = field.top - viewportTop - anchorTopInset - HTML_RENDER_FIELD_GAP;
-        const shift = Math.min(Math.max(0, field.bottom - visibleBottom), room);
-        if (shift === 0) return;
-        list.scrollToOffset({
-          offset: Math.max(0, list.getState().scroll + shift),
-          animated: true,
-        });
+        // view, and a field above the feed's top comes back down.
+        const room = top - viewportTop - anchorTopInset - HTML_RENDER_FIELD_GAP;
+        const offset = Math.max(0, base + Math.min(Math.max(0, bottom - visibleBottom), room));
+        if (Math.abs(offset - scroll) < 1) return;
+        list.scrollToOffset({ offset, animated: true });
       });
+    })();
+  };
+  const onKeyboardShown = useEffectEvent(() => {
+    if (htmlRenderField.current !== null) revealHtmlRenderField();
+  });
+  const onKeyboardHidden = useEffectEvent(() => {
+    if (htmlRenderField.current === null) setHtmlRenderFieldFocused(false);
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the keyboard a page field opened has closed (the composer lifts the feed again unless that field still has focus), or it is up and the field must sit above it
+  useEffect(() => {
+    // No time limit: a cold keyboard can take seconds to open.
+    const shown = KeyboardEvents.addListener("keyboardDidShow", () => onKeyboardShown());
+    const hidden = KeyboardEvents.addListener("keyboardDidHide", () => onKeyboardHidden());
+    return () => {
+      shown.remove();
+      hidden.remove();
     };
-    if (keyboardSettledOpen()) {
-      fieldReveal.current = { rowKey, cancel: () => (cancelled = true) };
-      void reveal();
+  }, []);
+
+  // A tap on a page may focus one of its fields. Treat the keyboard that may follow as the page's
+  // right away, so the feed can't lift for it before the field's focus message arrives.
+  const onHtmlRenderPageTouch = () => {
+    htmlRenderPageTouch.current = listRef.current?.getState().scroll ?? null;
+    const claim = htmlRenderField.current === null && keyboardSettledClosed();
+    if (claim) setHtmlRenderFieldFocused(true);
+    if (htmlRenderPageTouchTimer.current !== null) clearTimeout(htmlRenderPageTouchTimer.current);
+    htmlRenderPageTouchTimer.current = setTimeout(() => {
+      htmlRenderPageTouchTimer.current = null;
+      htmlRenderPageTouch.current = null;
+      // The tap didn't focus a field (a pick, a video): the composer lifts the feed again.
+      if (claim && htmlRenderField.current === null && keyboardSettledClosed()) {
+        setHtmlRenderFieldFocused(false);
+      }
+    }, HTML_RENDER_PAGE_TOUCH_MS);
+  };
+
+  const onHtmlRenderFieldFocus = (rowKey: string, measure: HtmlRenderFieldMeasure | null) => {
+    if (measure === null) {
+      // A blur ends only its own page's field, since another page's blur can arrive after a new
+      // focus.
+      if (htmlRenderField.current?.rowKey !== rowKey) return;
+      htmlRenderField.current = null;
+      fieldReveal.current?.cancel();
+      fieldReveal.current = null;
+      // A keyboard opened without a lift must also close without one, or the feed jumps up by the
+      // keyboard's height as it closes; keyboardDidHide ends it then. One opening now is the
+      // composer's (it took focus from the page), so it lifts the feed as usual.
+      if (keyboardSettledClosed() || keyboardOpening) setHtmlRenderFieldFocused(false);
       return;
     }
-    // No time limit: a cold keyboard can take seconds to open. A blur, a newer focus or the
-    // feed unmounting cancels this.
-    const shown = KeyboardEvents.addListener("keyboardDidShow", () => {
-      shown.remove();
-      void reveal();
-    });
-    fieldReveal.current = {
-      rowKey,
-      cancel: () => {
-        cancelled = true;
-        shown.remove();
-      },
-    };
+    const tapScroll = htmlRenderPageTouch.current ?? listRef.current?.getState().scroll ?? null;
+    htmlRenderPageTouch.current = null;
+    htmlRenderField.current = { rowKey, measure, tapScroll };
+    setHtmlRenderFieldFocused(true);
+    // Otherwise keyboardDidShow reveals it.
+    if (keyboardSettledOpen()) revealHtmlRenderField();
   };
 
   const preserveDisclosurePosition = (anchorKey: string, pauseLiveFollow = false) => {
@@ -4581,6 +4640,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             onToggleTurnFold,
             onHtmlRenderResize,
             onHtmlRenderFieldFocus,
+            onHtmlRenderPageTouch,
             onPressPreview,
             onPlaybackStart: onInlinePlaybackStart,
             markdownLinkHandlers,

@@ -82,7 +82,8 @@ const FIELD_FOCUS_MESSAGE_TYPE = "t3-html-render-field-focus";
 
 // Also reports the document's height (as the desktop bootstrap measures it) so the frame can fit
 // it, and the focused text field's rect, re-read on request since the page may move it, so the
-// thread can lift it above the keyboard, which doesn't resize the page.
+// thread can lift it above the keyboard, which doesn't resize the page. The page losing focus to a
+// native view (the message box) counts as a blur too.
 const FIELD_REPORT_FUNCTION = "__t3HtmlRenderReportField";
 // An animating page resizes every frame; reporting once it settles keeps feed updates to one,
 // and a page that never settles still reports every HEIGHT_SETTLE_MAX_MS.
@@ -90,7 +91,7 @@ const HEIGHT_SETTLE_MS = 80;
 const HEIGHT_SETTLE_MAX_MS = 250;
 // Android widens the viewport of a page wider than its frame, so innerHeight outgrows the frame.
 // Against clientHeight, the frame would chase its own viewport up to the fit cap.
-const OVERFLOW_SCRIPT = `(function(){var last;function post(m){window.ReactNativeWebView.postMessage(JSON.stringify(m));}function report(){var d=document.documentElement,b=document.body;var x=Math.max(d.scrollWidth,b?b.scrollWidth:0)>window.innerWidth+1,y=Math.max(d.scrollHeight,b?b.scrollHeight:0)>window.innerHeight+1,h=Math.ceil(d.scrollHeight>window.innerHeight?d.scrollHeight:d.getBoundingClientRect().height),o=x+","+y+","+h+","+window.innerWidth;if(o===last)return;last=o;post({type:${JSON.stringify(OVERFLOW_MESSAGE_TYPE)},x:x,y:y,h:h});}var timer,first=0;function flush(){first=0;report();}function settle(){clearTimeout(timer);var now=Date.now();if(!first)first=now;if(now-first>=${HEIGHT_SETTLE_MAX_MS}){flush();return;}timer=setTimeout(flush,${HEIGHT_SETTLE_MS});}report();if(window.ResizeObserver){var r=new ResizeObserver(settle);r.observe(document.documentElement);if(document.body)r.observe(document.body);}window.addEventListener("resize",settle);window.addEventListener("load",report);function isField(t){return !!t&&(t.isContentEditable||t.tagName==="TEXTAREA"||t.tagName==="INPUT"&&/^(text|search|email|url|tel|number|password)$/.test(t.type));}window.${FIELD_REPORT_FUNCTION}=function(reply){var t=document.activeElement;if(!isField(t)||!document.hasFocus()){post({type:${JSON.stringify(FIELD_FOCUS_MESSAGE_TYPE)},blur:true,reply:reply});return;}var f=t.getBoundingClientRect();post({type:${JSON.stringify(FIELD_FOCUS_MESSAGE_TYPE)},top:f.top,bottom:f.bottom,reply:reply});};document.addEventListener("focusin",function(e){if(isField(e.target))window.${FIELD_REPORT_FUNCTION}(false);},true);document.addEventListener("click",function(e){if(isField(e.target)&&e.target===document.activeElement)window.${FIELD_REPORT_FUNCTION}(false);},true);document.addEventListener("focusout",function(){post({type:${JSON.stringify(FIELD_FOCUS_MESSAGE_TYPE)},blur:true,reply:false});},true);})();true;`;
+const OVERFLOW_SCRIPT = `(function(){var last;function post(m){window.ReactNativeWebView.postMessage(JSON.stringify(m));}function report(){var d=document.documentElement,b=document.body;var x=Math.max(d.scrollWidth,b?b.scrollWidth:0)>window.innerWidth+1,y=Math.max(d.scrollHeight,b?b.scrollHeight:0)>window.innerHeight+1,h=Math.ceil(d.scrollHeight>window.innerHeight?d.scrollHeight:d.getBoundingClientRect().height),o=x+","+y+","+h+","+window.innerWidth;if(o===last)return;last=o;post({type:${JSON.stringify(OVERFLOW_MESSAGE_TYPE)},x:x,y:y,h:h});}var timer,first=0;function flush(){first=0;report();}function settle(){clearTimeout(timer);var now=Date.now();if(!first)first=now;if(now-first>=${HEIGHT_SETTLE_MAX_MS}){flush();return;}timer=setTimeout(flush,${HEIGHT_SETTLE_MS});}report();if(window.ResizeObserver){var r=new ResizeObserver(settle);r.observe(document.documentElement);if(document.body)r.observe(document.body);}window.addEventListener("resize",settle);window.addEventListener("load",report);function isField(t){return !!t&&(t.isContentEditable||t.tagName==="TEXTAREA"||t.tagName==="INPUT"&&/^(text|search|email|url|tel|number|password)$/.test(t.type));}window.${FIELD_REPORT_FUNCTION}=function(reply){var t=document.activeElement;if(!isField(t)||!document.hasFocus()){post({type:${JSON.stringify(FIELD_FOCUS_MESSAGE_TYPE)},blur:true,reply:reply});return;}var f=t.getBoundingClientRect();post({type:${JSON.stringify(FIELD_FOCUS_MESSAGE_TYPE)},top:f.top,bottom:f.bottom,reply:reply});};document.addEventListener("focusin",function(e){if(isField(e.target))window.${FIELD_REPORT_FUNCTION}(false);},true);document.addEventListener("click",function(e){if(isField(e.target)&&e.target===document.activeElement)window.${FIELD_REPORT_FUNCTION}(false);},true);document.addEventListener("focusout",function(){post({type:${JSON.stringify(FIELD_FOCUS_MESSAGE_TYPE)},blur:true,reply:false});},true);window.addEventListener("blur",function(){post({type:${JSON.stringify(FIELD_FOCUS_MESSAGE_TYPE)},blur:true,reply:false});});})();true;`;
 
 type Overflow = { readonly x: boolean; readonly y: boolean };
 
@@ -247,6 +248,23 @@ export function HtmlRenderWebView(props: {
     null,
   );
   const crashes = useRef(0);
+  // Who heard about the focused field, told when it goes away without a blur (the row unmounts or
+  // the page's renderer dies), so the thread doesn't keep treating the keyboard as the page's.
+  const focusReportedTo = useRef<((measure: null) => void) | null>(null);
+  const dropFieldFocus = () => {
+    const report = focusReportedTo.current;
+    focusReportedTo.current = null;
+    report?.(null);
+  };
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- tells the thread a focused field went away with its page
+  useEffect(
+    () => () => {
+      const report = focusReportedTo.current;
+      focusReportedTo.current = null;
+      report?.(null);
+    },
+    [],
+  );
   const shownTheme = useRef<HtmlRenderTheme | null>(null);
   const source = { uri: props.uri + htmlRenderThemeFragment(initialTheme) };
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- posts theme changes into the already loaded WebView
@@ -262,6 +280,7 @@ export function HtmlRenderWebView(props: {
       return;
     }
     shownTheme.current = null;
+    dropFieldFocus();
     pendingField.current?.(null);
     pendingField.current = null;
     setLoaded(false);
@@ -378,7 +397,10 @@ export function HtmlRenderWebView(props: {
             if (field.reply || "blur" in field) pendingField.current = null;
             if ("blur" in field) {
               pending?.(null);
-              if (!field.reply) props.onFieldFocus?.(null);
+              if (!field.reply) {
+                focusReportedTo.current = null;
+                props.onFieldFocus?.(null);
+              }
             } else if (field.reply) {
               const view = frame.current;
               if (!view) pending?.(null);
@@ -388,6 +410,7 @@ export function HtmlRenderWebView(props: {
                 );
               }
             } else {
+              focusReportedTo.current = props.onFieldFocus ?? null;
               props.onFieldFocus?.(
                 () =>
                   new Promise((resolve) => {
@@ -426,6 +449,8 @@ export function ThreadHtmlRender(props: {
   /** Called with the old row height just before the reader's tap resizes the frame. */
   readonly onResize?: (previousRowHeight: number) => void;
   readonly onFieldFocus?: (measure: HtmlRenderFieldMeasure | null) => void;
+  /** A finger went down on the page, before any field it focuses reports in. */
+  readonly onPageTouch?: () => void;
 }) {
   const gt = useGT();
   const navigation = useNavigation();
@@ -500,7 +525,7 @@ export function ThreadHtmlRender(props: {
           </Pressable>
         ) : null}
       </View>
-      <View style={{ height }}>
+      <View style={{ height }} onTouchStart={props.onPageTouch}>
         {uri !== null && !failed ? (
           <HtmlRenderWebView
             key={`${uri}:${attempt}`}
