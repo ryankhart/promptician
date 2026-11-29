@@ -175,11 +175,12 @@ describe("munim-computer-use pin", () => {
         name: "MT Code Desktop Control",
         description: "Lets MT Code agents work in their own tab group.",
         key: "abc",
-        icons: { "16": "icons/icon-16.png" },
+        icons: { "16": "icons/icon-16.png", "64": "icons/icon-64.png" },
       }),
     );
     NodeFS.mkdirSync(NodePath.join(extension, "icons"));
     NodeFS.writeFileSync(NodePath.join(extension, "icons", "icon-16.png"), "MT Code's icon");
+    NodeFS.writeFileSync(NodePath.join(extension, "icons", "icon-64.png"), "MT Code's icon");
     NodeFS.writeFileSync(
       NodePath.join(extension, "background.js"),
       'const NATIVE_HOSTS = ["com.munim.mtcode.desktop"];\nconst GROUP_TITLE = "MT Code";\n',
@@ -205,15 +206,19 @@ describe("munim-computer-use pin", () => {
         name: "Promptician Desktop Control",
         description: "Lets Promptician agents work in their own tab group.",
         key: "abc",
-        icons: { "16": "icons/icon-16.png" },
+        icons: { "16": "icons/icon-16.png", "64": "icons/icon-64.png" },
       },
     );
-    assert.deepStrictEqual(
-      NodeFS.readFileSync(NodePath.join(staged, "icons", "icon-16.png")),
-      NodeFS.readFileSync(
-        NodePath.join(repoRoot, "assets/promptician/promptician-web-favicon-16x16.png"),
-      ),
-    );
+    // A size the fork has no render of takes the next larger one, never the upstream icon.
+    for (const [file, asset] of [
+      ["icon-16.png", "promptician-web-favicon-16x16.png"],
+      ["icon-64.png", "promptician-extension-128.png"],
+    ] as const) {
+      assert.deepStrictEqual(
+        NodeFS.readFileSync(NodePath.join(staged, "icons", file)),
+        NodeFS.readFileSync(NodePath.join(repoRoot, "assets/promptician", asset)),
+      );
+    }
     assert.strictEqual(
       NodeFS.readFileSync(NodePath.join(staged, "background.js"), "utf8"),
       'const NATIVE_HOSTS = ["com.munim.mtcode.desktop"];\nconst GROUP_TITLE = "Promptician";\n',

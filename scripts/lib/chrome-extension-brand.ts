@@ -33,11 +33,18 @@ export function brandChromeExtension(input: {
   NodeFS.writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
 
   // The icon files keep their names, so the manifest and anything else that points at them holds.
+  // Chrome scales an icon down, so a size without a render of its own takes the next larger one.
+  const rendered = Object.keys(ICONS_BY_SIZE)
+    .map(Number)
+    .toSorted((a, b) => a - b);
   const icons = typeof manifest.icons === "object" && manifest.icons !== null ? manifest.icons : {};
   for (const [size, file] of Object.entries(icons)) {
-    const source = ICONS_BY_SIZE[size];
-    if (source === undefined || typeof file !== "string") continue;
-    NodeFS.copyFileSync(NodePath.join(input.repoRoot, source), NodePath.join(extensionDir, file));
+    if (typeof file !== "string") continue;
+    const nearest = rendered.find((candidate) => candidate >= Number(size)) ?? rendered.at(-1)!;
+    NodeFS.copyFileSync(
+      NodePath.join(input.repoRoot, ICONS_BY_SIZE[String(nearest)]!),
+      NodePath.join(extensionDir, file),
+    );
   }
 
   const backgroundPath = NodePath.join(extensionDir, "background.js");

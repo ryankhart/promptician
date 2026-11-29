@@ -12,7 +12,12 @@ The app is named Promptician and wears its own icon, a flag-shaped P with a typi
 
 The source still says "T3 Code", so a new MT Code release rebases without conflicts in hundreds of files. The build swaps the name in instead:
 
-- **One rule set:** [`scripts/lib/product-name-swap.ts`](scripts/lib/product-name-swap.ts) swaps "T3 Code" and keeps what [`product-name-kept.json`](scripts/lib/product-name-kept.json) lists: the official builds' names, the label a linked server gives its session, markers the app wrote to disk, and the link to T3's site, because code or another program matches on those. It also leaves the `t3 update` command's messages alone: that command installs T3 Code's own CLI release, so saying Promptician there would be untrue.
+- **One rule set:** [`scripts/lib/product-name-swap.ts`](scripts/lib/product-name-swap.ts) swaps "T3 Code" and keeps what [`product-name-kept.json`](scripts/lib/product-name-kept.json) lists, each for a reason:
+  - **The official builds' names** ("T3 Code (Alpha)", "(Nightly)" and so on): used to find those apps and their old data folders.
+  - **The label a linked server gives its session** ("T3 Code · …") and the dialog that quotes it: the other side lists the session under that label.
+  - **Markers the app wrote to disk** ("Written by T3 Code", "Added by T3 Code", `Name=T3 Code`): how it recognises its own `t3` command and shell lines later.
+  - **"T3 Code for GitHub":** the real name of the GitHub App that GitHub asks you to authorize.
+  - **The `t3 update` command's messages:** that command installs T3 Code's own CLI release, so saying Promptician there would be untrue.
 - **Web client and phone app:** [`apps/web/vite/productName.ts`](apps/web/vite/productName.ts) and [`apps/mobile/babel.config.js`](apps/mobile/babel.config.js) (when `T3CODE_APP_NAME` is set) apply it to all their text. The phone's home-screen widget also calls the app just "T3", so its files get that swapped too.
 - **Server and desktop shell:** the same swap, in sentences only. A string that is just the name stays, because those are handed to other programs (client names given to providers, the git author of checkpoints).
 - **Logo:** `T3Wordmark` (web and phone), the phone's loading screens and its notifications draw the Promptician mark in a build that isn't named T3 Code.
@@ -22,7 +27,9 @@ So new code must not compare against the literal "T3 Code" inside a sentence, an
 
 Kept on purpose, so existing installs keep their data, links and pairings: the repository address, the data folder `~/.mt`, the Windows app ID and install folder, the `mtcode://` link scheme, the Android package, the MCP server name `t3-code`, the `t3` command and `T3CODE_*` variables, and the name T3 Connect. Download, release, triage and issue links point at this repository.
 
-Still showing T3 or MT Code: sentences outside the phone widget that say just "T3" (such as "the T3 home folder"; "T3" also means T3's team and account, so there is no blanket swap), other languages (a swapped sentence shows in English), the App icon setting's sky and artwork options, and the GitHub sign-in notice, which shows the T3 Code GitHub App's own icon because that is the app GitHub asks you to authorize.
+Still showing T3 or MT Code: sentences outside the phone widget that say just "T3" (such as "the T3 home folder"; "T3" also means T3's team and account, so there is no blanket swap), other languages (a swapped sentence shows in English), the App icon setting's sky and artwork options, and the GitHub sign-in notice, which shows the T3 Code GitHub App's own name and icon because that is the app GitHub asks you to authorize. The Computer Use helper program (`munim-computer-use.exe`) is MT Code's own program, shipped as MT Code built it, so two of its messages name MT Code: a hint in one error, and the description of the optional Windows service for administrator prompts.
+
+What an MCP client connects to keeps its identity (`t3-code`); only the name shown on a consent screen (`resource_name`, which the OAuth standard defines as text for display) follows the app's name.
 
 ### Upgrading from a build named T3 Code
 
