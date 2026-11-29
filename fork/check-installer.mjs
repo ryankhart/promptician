@@ -1,11 +1,21 @@
-// Proves the built Windows installer is this fork's: the program wears the fork's icon, each
-// feature's marker string (fork/installer-markers.txt) is in app.asar / server.asar, wording
-// the fork replaces is not (a marker that starts with "!"), and the bundled Chrome extension
-// carries the fork's name and icons. Needs 7-Zip (`7z`, preinstalled on GitHub's Windows runners).
+// Proves the built Windows installer is this fork's: the program, its window and the browser
+// tab wear the fork's icons, each marker (fork/installer-markers.txt) is in app.asar or
+// server.asar, wording the fork replaces is not (a marker that starts with "!"), and the Chrome
+// extension has the fork's name and icons. Needs `7z` (preinstalled on GitHub's Windows runners).
 //
 // Usage: node fork/check-installer.mjs <release-dir> [icons-dir, default assets/promptician]
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import {
+  closeSync,
+  existsSync,
+  mkdtempSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  readSync,
+  rmSync,
+  statSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -32,6 +42,18 @@ const EXTENSION_MUST_SAY = {
   [`${EXTENSION_DIR}/background.js`]: 'const GROUP_TITLE = "Promptician";',
 };
 const EXTENSION_FILES = Object.keys(EXTENSION_MUST_SAY);
+// The tiles the App icon setting puts on the running window, and the web client's own icons
+// (the browser tab, an installed web app) with the fork's file each must be a copy of.
+const WINDOW_TILES = "resources/app-icons";
+const WEB_CLIENT = "apps/server/dist/client";
+const WEB_ICONS = {
+  "favicon.ico": "promptician-web-favicon.ico",
+  "favicon-16x16.png": "promptician-web-favicon-16x16.png",
+  "favicon-32x32.png": "promptician-web-favicon-32x32.png",
+  "apple-touch-icon.png": "promptician-web-apple-touch-180.png",
+  "icon-192x192.png": "promptician-web-icon-192x192.png",
+  "icon-512x512.png": "promptician-web-icon-512x512.png",
+};
 const tmp = mkdtempSync(join(tmpdir(), "fork-installer-"));
 const fail = (message) => {
   throw new Error(`installer ${exe}: ${message}`);
@@ -49,6 +71,27 @@ function icoImages(path) {
     return ico.subarray(offset, offset + ico.readUInt32LE(entry + 8));
   });
 }
+/** Reads one file out of an asar archive: a JSON index of sizes and offsets, then the files. */
+function asarReader(path) {
+  const fd = openSync(path, "r");
+  const read = (length, position) => {
+    const buffer = Buffer.alloc(length);
+    readSync(fd, buffer, 0, length, position);
+    return buffer;
+  };
+  const sizes = read(16, 0);
+  const index = JSON.parse(read(sizes.readUInt32LE(12), 16).toString("utf8"));
+  const filesStart = 8 + sizes.readUInt32LE(4);
+  return {
+    file(inner) {
+      let node = index;
+      for (const part of inner.split("/")) node = node?.files?.[part];
+      if (node?.offset === undefined) return null;
+      return read(node.size, filesStart + Number(node.offset));
+    },
+    close: () => closeSync(fd),
+  };
+}
 const filesUnder = (root) =>
   readdirSync(root, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile())
@@ -61,6 +104,7 @@ try {
     "resources/app.asar",
     "resources/server.asar",
     EXTENSION_DIR,
+    WINDOW_TILES,
     `-o${tmp}`,
   );
 
@@ -75,6 +119,39 @@ try {
     if (!ownProgramIcons.some((own) => own.equals(readFileSync(icon)))) {
       fail(`${PROGRAM} wears an icon that is not Promptician's`);
     }
+  }
+
+  // The window's own tiles: each one shipped must be a copy of the fork's file of that name.
+  const tiles = existsSync(join(tmp, WINDOW_TILES)) ? readdirSync(join(tmp, WINDOW_TILES)) : [];
+  if (tiles.length === 0) fail(`lacks ${WINDOW_TILES}`);
+  for (const tile of tiles) {
+    const own = join(OWN_ICONS, tile);
+    if (
+      !existsSync(own) ||
+      !readFileSync(own).equals(readFileSync(join(tmp, WINDOW_TILES, tile)))
+    ) {
+      fail(`window tile ${tile} is not a Promptician icon`);
+    }
+  }
+
+  // The web client inside server.asar: its tab and web-app icons, and the name it installs under.
+  const server = asarReader(join(tmp, "resources/server.asar"));
+  try {
+    for (const [name, own] of Object.entries(WEB_ICONS)) {
+      const icon = server.file(`${WEB_CLIENT}/${name}`);
+      if (!icon) fail(`the web client lacks ${name}`);
+      if (!icon.equals(readFileSync(join(OWN_ICONS, own)))) {
+        fail(`the web client's ${name} is not a Promptician icon`);
+      }
+    }
+    const webManifest = server.file(`${WEB_CLIENT}/manifest.webmanifest`);
+    if (!webManifest) fail("the web client lacks manifest.webmanifest");
+    const { name, short_name: shortName } = JSON.parse(webManifest.toString("utf8"));
+    if (name !== "Promptician" || shortName !== "Promptician") {
+      fail(`the web client installs as "${name}" / "${shortName}"`);
+    }
+  } finally {
+    server.close();
   }
 
   let missing = markers.filter((m) => !m.startsWith("!"));
@@ -108,7 +185,9 @@ try {
       fail(`extension icon ${icon} is not a Promptician icon`);
     }
   }
-  console.log(`${exe}: the program icon, all ${markers.length} markers and the extension hold`);
+  console.log(
+    `${exe}: the program, window and web icons, all ${markers.length} markers and the extension hold`,
+  );
 } finally {
   rmSync(tmp, { recursive: true, force: true });
 }

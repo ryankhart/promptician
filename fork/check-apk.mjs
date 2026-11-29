@@ -1,7 +1,7 @@
 // Proves the phone APK is this fork's before it is attached to a release: its label, a
-// sentence the name swap rewrites, no first-run widget text naming T3, and the launcher and
-// notification icons Android draws. The icons are compared as pictures, because the Android
-// build re-encodes them. Needs `unzip` and the Android SDK's `aapt2`.
+// sentence the name swap rewrites, no first-run widget text naming T3, and the launcher,
+// themed, start-up and notification icons Android draws. The icons are compared as pictures,
+// because the Android build re-encodes them. Needs `unzip` and the Android SDK's `aapt2`.
 //
 // Usage: node fork/check-apk.mjs <apk> <path to aapt2>
 import { spawnSync } from "node:child_process";
@@ -43,27 +43,34 @@ function largestFile(name) {
   }
   return files.at(-1) ?? fail(`${name} has no file`);
 }
-/** How far apart two pictures are, 0 to 255, by their opacity (the marks are one colour). */
+/** How far apart two pictures are, 0 to 255: colour weighed by opacity, and opacity itself. */
 async function distance(actual, expectedPath) {
   const expected = sharp(readFileSync(expectedPath)).ensureAlpha();
   const { width, height } = await expected.metadata();
-  const alpha = (image) =>
-    image.resize(width, height, { fit: "fill" }).extractChannel("alpha").raw().toBuffer();
-  const [a, b] = await Promise.all([alpha(sharp(actual).ensureAlpha()), alpha(expected)]);
+  const pixels = (image) => image.resize(width, height, { fit: "fill" }).raw().toBuffer();
+  const [a, b] = await Promise.all([pixels(sharp(actual).ensureAlpha()), pixels(expected)]);
   let sum = 0;
-  for (let i = 0; i < a.length; i++) sum += Math.abs(a[i] - b[i]);
+  for (let i = 0; i < a.length; i += 4) {
+    const [opacityA, opacityB] = [a[i + 3], b[i + 3]];
+    for (let c = 0; c < 3; c++) sum += Math.abs(a[i + c] * opacityA - b[i + c] * opacityB) / 255;
+    sum += Math.abs(opacityA - opacityB);
+  }
   return sum / a.length;
 }
 const assets = fileURLToPath(new URL("../apps/mobile/assets/", import.meta.url));
+const wrongIcons = [];
 for (const [name, asset] of [
   ["mipmap/ic_launcher_foreground", "promptician-android-icon-foreground.png"],
+  ["mipmap/ic_launcher_monochrome", "promptician-android-icon-foreground.png"],
+  ["drawable/splashscreen_logo", "promptician-android-splash-icon.png"],
   ["drawable/notification_icon", "promptician-android-notification-icon.png"],
 ]) {
   const off = await distance(unzip(largestFile(name)), `${assets}${asset}`);
-  // A re-encode moves a picture by well under 1; another mark, or this one shifted, by far more.
-  if (off > 3) fail(`${name} is not the Promptician mark (differs by ${off.toFixed(1)} of 255)`);
-  console.log(`${name}: matches ${asset} (differs by ${off.toFixed(2)} of 255)`);
+  // A re-encode moves a picture by under 0.1; another mark, or this one shifted, by 3 or more.
+  if (off > 1) wrongIcons.push(`${name} (differs by ${off.toFixed(1)} of 255)`);
+  else console.log(`${name}: matches ${asset} (differs by ${off.toFixed(2)} of 255)`);
 }
+if (wrongIcons.length) fail(`not the Promptician mark: ${wrongIcons.join(", ")}`);
 // The home-screen widget's first-run layout is compiled apart from the app, into res/.
 if (/Open T3 to|connect in T3|more in T3/.test(unzip("res/*.json").toString("latin1"))) {
   fail("the widget's first-run text still says T3");

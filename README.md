@@ -175,7 +175,7 @@ Read aloud on the phone uses a small speech service on the paired PC (port 3776 
 Get the newest release from **[GitHub Releases](https://github.com/ryankhart/t3code/releases/latest)**:
 
 - **Windows** (x64): `Promptician-<version>-x64.exe`
-- **Android**: `Promptician-<version>.apk`, sideloaded. A new release gets its APK about half an hour after it appears; if the newest one has none yet, take it from [the release before](https://github.com/ryankhart/t3code/releases). It installs as a separate app named "Promptician", next to the official T3 Code app, and pairs with the desktop app like the official one does.
+- **Android**: `Promptician-<version>.apk`, sideloaded. A new release gets its APK about half an hour after it appears; if the newest one has none yet, take the newest release that lists a `Promptician-<version>.apk` from [the releases page](https://github.com/ryankhart/t3code/releases). It installs as a separate app named "Promptician", next to the official T3 Code app, and pairs with the desktop app like the official one does.
 
 There are no macOS or Linux builds. The Windows installer is unsigned: if SmartScreen warns, choose **More info → Run anyway**.
 
