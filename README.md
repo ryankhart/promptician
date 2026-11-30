@@ -45,7 +45,7 @@ It's built in three layers:
 2. **[MT Code](https://github.com/munimtechnologies/mtcode)**, Munim Technologies' fork of T3 Code. It adds a lot on top (Computer Use, realtime voice, a plugin marketplace and more) and merges T3 Code regularly. See [everything MT Code adds](https://github.com/munimtechnologies/mtcode#mt-code-vs-t3-code).
 3. **This fork**: the features below, kept as a short stack of commits on top of each MT Code release and rebuilt automatically.
 
-You get everything T3 Code and MT Code do, plus the extras here. The app goes by Promptician and has its own icon, an indigo tile with a P and a typing cursor, on Windows, in the browser tab and on the phone. Underneath it's MT Code's build, so it shares MT Code's settings folder (`~/.mt`) and an existing MT Code install upgrades in place.
+You get everything T3 Code and MT Code do, plus the extras here. The app goes by Promptician and has its own icon, an indigo tile with a P and a typing cursor, on Windows, in the browser tab and on the phone. The name also shows in its pop-ups and messages, on the Codex sign-in page, in the `t3` command's help and on the Chrome extension it adds. Underneath it's MT Code's build, so it shares MT Code's settings folder (`~/.mt`) and an existing MT Code install upgrades in place.
 
 ## What's new in this fork
 
@@ -168,7 +168,7 @@ Read aloud on the phone uses a small speech service on the paired PC (port 3776 
 - **Phone app no longer crashes after pairing.** MT Code's computer-task code needs `crypto.getRandomValues`, which the phone's JavaScript engine lacks; this build supplies it.
 - **Settling a waiting question can't send the agent a blank answer.** Stop withdraws the question properly instead of answering it empty.
 - **Copy buttons work in inline pages on the phone.**
-- **The start-up error page points at this fork.** If the desktop app fails to start, its "Download and reinstall" and "File a bug report" links now go to this repository, so reinstalling can't swap in MT Code and switch your updates to MT Code's releases.
+- **Links point at this fork.** If the desktop app fails to start, its "Download and reinstall" and "File a bug report" links go to this repository, so reinstalling can't swap in MT Code and switch your updates to MT Code's releases. If you choose to file a report from **Triage an issue** in the command palette, it goes to this repository's issues. The phone set-up QR code and the **Android** button in **Settings → About** lead to this fork's releases, where the APK is, instead of the official T3 Code app's store page.
 
 ## Download
 
