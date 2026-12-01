@@ -1,5 +1,5 @@
 import { msg, useGT, useMessages } from "gt-react-native";
-import { useState } from "react";
+import { use, useMemo, useState } from "react";
 import { Pressable, ScrollView, Text } from "react-native";
 import type { MarkdownStyle } from "react-native-enriched-markdown";
 
@@ -9,6 +9,11 @@ import { copyTextWithHaptic } from "../lib/copyTextWithHaptic";
 import { type HighlightScheme, withTokenStarts } from "../lib/highlights";
 import { CodeBlockFrame, CodeBlockHeaderButton } from "./CodeBlockFrame";
 import { fencedCodeMarkdown } from "./codeBlockMarkdown";
+import {
+  MarkdownReplyStreamingContext,
+  markDiffFenceWords,
+  type DiffFenceToken,
+} from "./diffFenceWordHighlights";
 import type { NativeMarkdownTextStyle } from "./SelectableMarkdownText.types";
 
 // Header names from enriched-markdown's CodeBlockLanguages.cpp that are not the fence capitalized.
@@ -28,6 +33,12 @@ const FENCE_DISPLAY_NAMES: Readonly<Record<string, string>> = {
   toml: "TOML",
   xml: "XML",
 };
+
+// Behind the changed words of a ```diff fence: GitHub's red and green, stronger in dark mode.
+const DIFF_WORD_BACKGROUNDS = {
+  light: { deletion: "rgba(244, 63, 94, 0.28)", addition: "rgba(16, 185, 129, 0.28)" },
+  dark: { deletion: "rgba(244, 63, 94, 0.42)", addition: "rgba(16, 185, 129, 0.42)" },
+} as const;
 
 // The native block's long-press menu, with its labels and iOS symbols.
 const CODE_MENU_ACTIONS = [
@@ -61,6 +72,12 @@ export function HighlightedCodeBlock(props: {
     enabled: props.complete,
   });
   const fence = props.fence.toLowerCase();
+  const replyStreaming = use(MarkdownReplyStreamingContext);
+  const markChangedWords = props.language === "diff" && props.complete && !replyStreaming;
+  const tokens = useMemo(
+    () => (lines && markChangedWords ? markDiffFenceWords(code, lines) : lines),
+    [code, lines, markChangedWords],
+  );
   const text = (
     // Not selectable: as in the native block, a long-press opens the copy menu instead.
     <Text
@@ -71,19 +88,34 @@ export function HighlightedCodeBlock(props: {
         lineHeight: codeStyle.lineHeight,
       }}
     >
-      {(lines ? withTokenStarts(lines) : undefined)?.flatMap((line, lineIndex) => {
-        const separator = lineIndex > 0 ? "\n" : "";
-        return [
-          separator,
-          ...line.map(({ token, start }) => {
-            return (
-              <Text key={start} style={token.color ? { color: token.color } : undefined}>
-                {token.content}
-              </Text>
-            );
-          }),
-        ];
-      }) ?? code}
+      {(tokens ? withTokenStarts<DiffFenceToken>(tokens) : undefined)?.flatMap(
+        (line, lineIndex) => {
+          const separator = lineIndex > 0 ? "\n" : "";
+          return [
+            separator,
+            ...line.map(({ token, start }) => {
+              return (
+                <Text
+                  key={start}
+                  style={
+                    token.diffWord
+                      ? {
+                          // Plain text color on the stronger background, as on desktop.
+                          color: codeStyle.color,
+                          backgroundColor: DIFF_WORD_BACKGROUNDS[props.scheme][token.diffWord],
+                        }
+                      : token.color
+                        ? { color: token.color }
+                        : undefined
+                  }
+                >
+                  {token.content}
+                </Text>
+              );
+            }),
+          ];
+        },
+      ) ?? code}
     </Text>
   );
   // Inside the scroller: on iOS an ancestor JS responder disables a ScrollView's panning.

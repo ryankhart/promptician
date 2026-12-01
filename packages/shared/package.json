@@ -215,6 +215,10 @@
       "types": "./src/computerView.ts",
       "import": "./src/computerView.ts"
     },
+    "./diffWordHighlights": {
+      "types": "./src/diffWordHighlights.ts",
+      "import": "./src/diffWordHighlights.ts"
+    },
     "./String": {
       "types": "./src/String.ts",
       "import": "./src/String.ts"
@@ -752,6 +756,7 @@
     "@noble/curves": "catalog:",
     "@noble/hashes": "catalog:",
     "@t3tools/contracts": "workspace:*",
+    "diff": "8.0.3",
     "effect": "catalog:",
     "ffi-rs": "1.3.2",
     "get-east-asian-width": "^1.6.0",

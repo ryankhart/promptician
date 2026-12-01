@@ -128,9 +128,9 @@ function withOffsets(code: string, lines: HighlightedLines): SyntaxToken[][] {
 }
 
 /** Pairs each token with its start in the lines joined by "\n", a stable React key. */
-export function withTokenStarts(
-  lines: HighlightedLines,
-): ReadonlyArray<ReadonlyArray<{ readonly token: HighlightedToken; readonly start: number }>> {
+export function withTokenStarts<T extends HighlightedToken = HighlightedToken>(
+  lines: ReadonlyArray<ReadonlyArray<T>>,
+): ReadonlyArray<ReadonlyArray<{ readonly token: T; readonly start: number }>> {
   let offset = 0;
   return lines.map((line, index) => {
     if (index > 0) offset += 1;
