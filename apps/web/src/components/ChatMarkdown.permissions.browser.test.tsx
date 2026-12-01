@@ -16,6 +16,7 @@ import { useRightPanelStore } from "../rightPanelStore";
 
 const state = vi.hoisted(() => ({
   allowed: true,
+  clientHost: false,
   listeners: new Set<() => void>(),
   openEditor: vi.fn(),
   link: vi.fn(),
@@ -73,6 +74,13 @@ vi.mock(import("../state/server"), async (original) => {
     environmentServerConfigsAtom: Atom.make(
       () => new Map([[threadRef.environmentId, serverConfig]]),
     ) as never,
+  };
+});
+vi.mock(import("../state/clientHostEnvironment"), async (original) => {
+  const { Atom } = await import("effect/reactivity");
+  return {
+    ...(await original()),
+    clientHostEnvironmentAtom: (() => Atom.make(() => state.clientHost)) as never,
   };
 });
 vi.mock(import("../state/entities"), async (original) => ({
@@ -154,12 +162,14 @@ const serverConfig = {
   availableEditors: ["vscode", "file-manager"] as readonly EditorId[],
   shellRevealInFileManager: true,
   shellRevealInFileManagerKind: "xdg-open",
-  environment: { platform: { os: "linux" }, capabilities: {} },
+  // Windows, the only system where scenario links open in their own app.
+  environment: { platform: { os: "windows" }, capabilities: {} },
 };
 
 function setup() {
   using stack = new DisposableStack();
   state.allowed = true;
+  state.clientHost = false;
   state.listeners.clear();
   state.pullRequests = [];
   state.openEditor.mockReset().mockResolvedValue(AsyncResult.success(undefined));
@@ -230,6 +240,32 @@ it("removes host actions after revocation while keeping file preview and copying
   await vi.waitFor(() => expect(state.copy).toHaveBeenCalledWith("/work/docs/readme.md"));
   await act(async () => screen.anchor().click());
   expect(state.openFile).toHaveBeenCalledWith(threadRef, "docs/readme.md", undefined);
+  expect(state.openEditor).not.toHaveBeenCalled();
+});
+
+it("hands a NovelAI scenario to its own app on this Windows computer with a plain click", async () => {
+  using _setup = setup();
+  state.clientHost = true;
+  await using screen = await renderMarkdown("[Rain Gate](/work/rain-gate.scenario)");
+  await act(async () => screen.anchor().click());
+  await vi.waitFor(() => expect(state.openEditor).toHaveBeenCalledOnce());
+  expect(state.openEditor.mock.lastCall![0].input).toEqual({
+    cwd: "/work/rain-gate.scenario",
+    editor: "file-manager",
+  });
+  expect(state.openFile).not.toHaveBeenCalled();
+  // The context menu still offers the preferred editor.
+  state.choose.mockResolvedValue("open");
+  await screen.openContextMenu();
+  await vi.waitFor(() => expect(state.openEditor).toHaveBeenCalledTimes(2));
+  expect(state.openEditor.mock.lastCall![0].input.editor).toBe("vscode");
+});
+
+it("keeps a NovelAI scenario in the file panel when the app runs on another computer", async () => {
+  using _setup = setup();
+  await using screen = await renderMarkdown("[Rain Gate](/work/rain-gate.scenario)");
+  await act(async () => screen.anchor().click());
+  expect(state.openFile).toHaveBeenCalledOnce();
   expect(state.openEditor).not.toHaveBeenCalled();
 });
 

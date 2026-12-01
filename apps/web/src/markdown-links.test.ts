@@ -5,12 +5,26 @@ import {
   resolveInlineCodeFileLinkMeta,
   resolveMarkdownFileLinkMeta,
   rewriteMarkdownFileUriHref,
+  shouldOpenMarkdownFileLinkInOwnApp,
 } from "./markdown-links";
 import {
   markdownFileCopyPaths,
   markdownFileEditorTarget,
   resolveMarkdownFileHostPath,
 } from "./markdownFileHostPath";
+
+describe("shouldOpenMarkdownFileLinkInOwnApp", () => {
+  it("hands NovelAI scenarios and lorebooks to their own app", () => {
+    expect(shouldOpenMarkdownFileLinkInOwnApp("C:/Users/me/Rain Gate.scenario")).toBe(true);
+    expect(shouldOpenMarkdownFileLinkInOwnApp("/home/me/Dragons.LOREBOOK")).toBe(true);
+  });
+
+  it("keeps other files in the file panel", () => {
+    expect(shouldOpenMarkdownFileLinkInOwnApp("C:/Users/me/notes.md")).toBe(false);
+    expect(shouldOpenMarkdownFileLinkInOwnApp("C:/Users/me/scenario.json")).toBe(false);
+    expect(shouldOpenMarkdownFileLinkInOwnApp("C:/Users/me/x.scenario.txt")).toBe(false);
+  });
+});
 
 describe("isLocalEditorFileHref", () => {
   it("accepts absolute file deep links of known editors", () => {

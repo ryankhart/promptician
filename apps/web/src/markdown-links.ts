@@ -31,6 +31,14 @@ export function shouldOpenMarkdownFileLinkInEditor(
   return isTerminalLinkActivation(event, platform);
 }
 
+// File types that belong to a desktop app on this computer rather than to a text view:
+// NovelAI scenarios and lorebooks open in Story Writer. A click hands them to that app.
+const OWN_APP_FILE_PATTERN = /\.(?:scenario|lorebook)$/i;
+
+export function shouldOpenMarkdownFileLinkInOwnApp(path: string): boolean {
+  return OWN_APP_FILE_PATTERN.test(path);
+}
+
 export function rewriteMarkdownFileUriHref(href: string | undefined): string | null {
   if (!href) return null;
   const normalized = normalizeMarkdownLinkDestination(href);
