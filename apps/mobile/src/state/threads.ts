@@ -19,6 +19,10 @@ import { connectionAtomRuntime } from "../connection/runtime";
 import { scopedThreadKey } from "../lib/scopedEntities";
 import { appAtomRegistry } from "./atom-registry";
 import {
+  createForegroundThreadSyncAtom,
+  FOREGROUND_SYNCED_THREAD_LIMIT,
+} from "./foreground-thread-sync";
+import {
   pendingThreadCreationOutcomesAtom,
   selectThreadCreationDetail,
 } from "./pending-thread-creation";
@@ -72,6 +76,12 @@ export const steadyNavigationThreadShellsAtom = createEnvironmentThreadShellAtom
 export const childThreadApprovalsAtom = createChildThreadApprovalsAtom({
   childThreadInputsAtom: environmentThreadShells.childThreadInputsAtom,
   pendingRequestsAtom: environmentThreadDetails.pendingRequestsAtom,
+});
+
+export const foregroundThreadSyncAtom = createForegroundThreadSyncAtom({
+  threadsAtom: environmentThreadShells.navigationThreadShellsAtom,
+  stateAtom: environmentThreads.stateAtom,
+  limit: FOREGROUND_SYNCED_THREAD_LIMIT,
 });
 
 // Long enough for the opened screen to subscribe; its subscription keeps the thread after this.
