@@ -32,3 +32,4 @@ Promptician is shutting down.
 !const GROUP_TITLE = "MT Code"
 as-written
 scenario|lorebook
+chat-diff-word-addition

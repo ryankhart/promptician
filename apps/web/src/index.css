@@ -2290,6 +2290,25 @@ code {
   background: transparent !important;
 }
 
+/* Changed words inside a paired removed/added line of a ```diff fence. */
+/* Plain foreground text keeps changed words readable on the tint. */
+.chat-markdown-shiki .chat-diff-word {
+  border-radius: 0.2em;
+  color: var(--foreground);
+}
+.chat-markdown-shiki .chat-diff-word-deletion {
+  background-color: color-mix(in srgb, var(--diff-deletion) 32%, transparent);
+}
+.chat-markdown-shiki .chat-diff-word-addition {
+  background-color: color-mix(in srgb, var(--diff-addition) 32%, transparent);
+}
+.dark .chat-markdown-shiki .chat-diff-word-deletion {
+  background-color: color-mix(in srgb, var(--diff-deletion) 45%, transparent);
+}
+.dark .chat-markdown-shiki .chat-diff-word-addition {
+  background-color: color-mix(in srgb, var(--diff-addition) 45%, transparent);
+}
+
 /* Plain-text fences override the highlighter's inline foreground colors. */
 :is(.chat-markdown, .composer-tiptap)
   .chat-markdown-codeblock:is(

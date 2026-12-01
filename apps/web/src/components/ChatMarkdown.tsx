@@ -1915,9 +1915,12 @@ const CHAT_MARKDOWN_COMPONENTS = {
     // Custom build: a reply's `options` block shows as next-message buttons above the composer.
     if (language === "options") return null;
     const fenceTitle = extractFenceTitle(extractPreCodeMeta(node));
+    // A closed diff fence is final, so its changed words can be marked before the reply ends.
+    const codeIsStreaming =
+      isStreaming && !(language === "diff" && isClosedCodeFence(node, text, codeBlock.code));
     const highlightedCode = (
       <RenderErrorBoundary
-        resetKeys={[codeBlock.code, language, diffThemeName, isStreaming]}
+        resetKeys={[codeBlock.code, language, diffThemeName, codeIsStreaming]}
         fallback={<pre {...props}>{children}</pre>}
       >
         <Suspense
@@ -1931,7 +1934,7 @@ const CHAT_MARKDOWN_COMPONENTS = {
             className={codeBlock.className}
             code={codeBlock.code}
             themeName={diffThemeName}
-            isStreaming={isStreaming}
+            isStreaming={codeIsStreaming}
           />
         </Suspense>
       </RenderErrorBoundary>

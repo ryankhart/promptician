@@ -386,6 +386,32 @@ it("highlights a code block's own source when an earlier block of the same lengt
   await vi.waitFor(() => expect(highlightedText(screen.container)).toBe(second));
 });
 
+it("highlights the changed words of a diff fence once its fence closes", async () => {
+  setup();
+  const fence = "```diff\n-use high effort.\n+use xhigh effort.\n";
+  const changedWords = (container: HTMLElement) =>
+    [...container.querySelectorAll(".chat-diff-word")].map(
+      (word) =>
+        `${word.classList.contains("chat-diff-word-addition") ? "+" : "-"}${word.textContent}`,
+    );
+  const message = (text: string, isStreaming: boolean) => (
+    <ChatMarkdown cwd="/tmp/project" text={text} isStreaming={isStreaming} />
+  );
+  await getSyntaxHighlighterPromise("diff");
+  {
+    await using screen = await renderText(`${fence}\`\`\``);
+    await vi.waitFor(() => expect(changedWords(screen.container)).toEqual(["-high", "+xhigh"]));
+  }
+  await using screen = await render(message(fence, true));
+  await vi.waitFor(() =>
+    expect(screen.container.querySelector(".chat-markdown-shiki")?.textContent).toContain("xhigh"),
+  );
+  expect(changedWords(screen.container)).toEqual([]);
+  // The reply is still being written below the closed fence.
+  await screen.rerender(message(`${fence}\`\`\`\n\nMore text`, true));
+  await vi.waitFor(() => expect(changedWords(screen.container)).toEqual(["-high", "+xhigh"]));
+});
+
 describe("Markdown fence previews", () => {
   it.each(["markdown", "md"])(
     "switches a %s fence between source and rendered Markdown",

@@ -6,6 +6,7 @@ import React, { use, useEffect, useState, type ReactNode } from "react";
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
 import { useClientSettings } from "../../hooks/useSettings";
 import type { DiffThemeName } from "../../lib/diffRendering";
+import { applyDiffWordHighlights } from "../../lib/diffWordHighlights";
 import {
   createIncrementalHighlightedDocument,
   highlightCodeToHast,
@@ -335,12 +336,26 @@ function UncachedShikiCodeBlock({
     : null;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- disposes the incremental Shiki highlighter when it is replaced or the block unmounts
   useEffect(() => () => incrementalHighlight?.dispose(), [incrementalHighlight]);
+  // Changed words in a finished ```diff fence get their own highlight.
+  const markChangedWords = language === "diff" && !isStreaming;
   const highlighted = (() => {
     const result = (() => {
       try {
-        if (incrementalHighlight) return incrementalHighlight(code);
-        return preserveLines
-          ? highlightCodeToHast(highlighter, code, language, themeName)
+        if (incrementalHighlight) {
+          const document = incrementalHighlight(code);
+          return markChangedWords ? applyDiffWordHighlights(document, code) : document;
+        }
+        if (preserveLines) {
+          const document = highlightCodeToHast(highlighter, code, language, themeName);
+          return markChangedWords ? applyDiffWordHighlights(document, code) : document;
+        }
+        return markChangedWords
+          ? toHtml(
+              applyDiffWordHighlights(
+                highlightCodeToHast(highlighter, code, language, themeName),
+                code,
+              ),
+            )
           : highlighter.codeToHtml(code, { lang: language, theme: themeName });
       } catch (error) {
         console.warn(
