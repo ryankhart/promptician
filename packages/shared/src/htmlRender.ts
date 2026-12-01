@@ -263,6 +263,7 @@ export const HTML_RENDER_THEME_GUIDE = [
   "--background, --foreground, --muted, --card, --popover, --secondary, --border, --ring, --primary, --accent, --destructive, --warning, --success, --info, --code-background",
   "(most have a matching -foreground; accent, destructive, and warning also have -surface),",
   "--chart-1 to --chart-6, --radius, --font-sans, --font-mono.",
+  "--accent is the bold brand color: pair it with --accent-foreground. A selected or highlighted box pairs --accent-surface with --accent-surface-foreground for its text and selection marks.",
   "The base sheet sets background, text, and font.",
 ].join(" ");
 
