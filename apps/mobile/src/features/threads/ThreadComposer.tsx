@@ -58,6 +58,7 @@ import {
   countComposerDraftAttachmentsAfterSelection,
   useComposerDraft,
   useComposerDraftResetGeneration,
+  useComposerDraftSettings,
 } from "../../state/use-composer-drafts";
 import { keptQueuedEditAttachments, type QueuedRunEdit } from "../../state/queued-run-edit";
 import type { ComposerDocumentAttachment } from "../../lib/composerContext";
@@ -120,6 +121,8 @@ import { ComposerPopoverAnchor } from "./ComposerPopoverAnchor";
 import { ComposerQueuedEditAttachments } from "./ComposerQueuedEdit";
 import { useComposerCommandMenu } from "./use-composer-command-menu";
 import { NextPromptSuggestionChips, useNextPromptChips } from "./NextPromptSuggestionChips";
+import { endsInRightToLeftParagraph } from "./promptCompletionDirection";
+import { usePromptCompletion } from "./usePromptCompletion";
 import { toggleNextPromptInDraft } from "@t3tools/client-runtime/next-prompt-draft";
 import { nextPromptChipsAllowed, type NextPromptChip } from "./nextPromptChips";
 import type { ComposerEnvironmentCandidate } from "@t3tools/client-runtime/composerThreadItems";
@@ -565,6 +568,33 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     hasActionableProposedPlan: props.selectedThread.hasActionableProposedPlan,
   });
   const offeredNextPrompts = showNextPromptChips ? nextPromptChips : NO_NEXT_PROMPT_CHIPS;
+  // Custom build: grey text continuing the draft, which the Android editor draws and appends
+  // when tapped. The iOS editor has no drawing for it, so it never asks there.
+  const freshSessionArmed = useComposerDraftSettings(composerOwnerKey).freshContext === true;
+  const { completion: promptCompletion, hold: holdPromptCompletion } = usePromptCompletion({
+    environmentId: props.environmentId,
+    threadKey: composerDraftKey,
+    threadId: props.isDraft ? undefined : props.selectedThread.id,
+    // After `/clear` the next message starts a fresh session, so the old one is no context.
+    runId: props.isDraft || freshSessionArmed ? undefined : (latestRunId ?? undefined),
+    projectId: props.selectedThread.projectId ?? undefined,
+    draft: draftMessage,
+    available:
+      Platform.OS === "android" &&
+      props.serverConfig?.environment.capabilities.promptCompletion === true &&
+      props.serverConfig.settings.promptCompletionEnabled &&
+      props.canOperateThread,
+    allowed:
+      !props.hidden &&
+      isFocused &&
+      composerMenu.selection.start === draftMessage.length &&
+      composerMenu.selection.end === draftMessage.length &&
+      composerMenu.trigger === null &&
+      !isSubmissionLocked &&
+      !isVoiceInputPresented &&
+      !props.redirectsApproval &&
+      !endsInRightToLeftParagraph(draftMessage),
+  });
   // A tap adds the suggestion to the message (or takes it back out) and never sends.
   const pickNextPrompt = (chip: NextPromptChip) => {
     const next = toggleNextPromptInDraft(
@@ -572,6 +602,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
       chip.insertText,
       { leading: chip.kind === "command" },
     );
+    holdPromptCompletion(next);
     onChangeDraftMessage(next);
     // The caret rides in the same controlled update as the text. A separate setSelection could
     // reach the editor before the new text and move the caret in the old one, which makes the
@@ -1032,6 +1063,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                   ref={inputRef}
                   multiline
                   value={draftMessage}
+                  completion={promptCompletion}
                   // The save uses a draft snapshot; further typing would be discarded on success.
                   readOnly={isSubmissionLocked}
                   skills={composerMenu.skills}

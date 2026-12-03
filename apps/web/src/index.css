@@ -2681,6 +2681,14 @@ code {
   position: relative;
 }
 
+/* Custom build: the completion after the caret; Tab or a click accepts it. */
+.composer-tiptap .composer-ghost-completion {
+  color: var(--color-placeholder);
+  cursor: pointer;
+  user-select: none;
+  white-space: pre-wrap;
+}
+
 .composer-tiptap.ProseMirror-focused .composer-chip-range-selected::after {
   content: "";
   position: absolute;

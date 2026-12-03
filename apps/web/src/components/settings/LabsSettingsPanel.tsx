@@ -45,6 +45,7 @@ export function LabsSettingsPanel() {
         <WorkflowsRow />
         <WorkflowSkippedRunsRow />
         <PromptSuggestionsRow />
+        <PromptCompletionRow />
         <SimlockHostsRow />
         <FastWorktreeCheckoutRow />
         <AgentFeedbackRow />
@@ -298,6 +299,44 @@ function PromptSuggestionsRow() {
             updateSettings({ promptSuggestionsEnabled: Boolean(checked) })
           }
           aria-label={gt`Suggest next prompt`}
+        />
+      }
+    />
+  );
+}
+
+/** Shows only when every machine in scope can complete prompts; older servers lack it. */
+function PromptCompletionRow() {
+  const searchableSetting = useSearchableSetting();
+  const { scope, connectedEnvironments } = useSettingsScope();
+  const settings = useScopedSettings();
+  const updateSettings = useUpdateScopedSettings();
+  const gt = useGT();
+  if (
+    scope.kind === "project" ||
+    scope.kind === "checkout" ||
+    connectedEnvironments.length === 0 ||
+    connectedEnvironments.some(
+      (environment) => environment.serverConfig?.environment.capabilities.promptCompletion !== true,
+    )
+  )
+    return null;
+  return (
+    <SettingsRow
+      serverScoped
+      {...searchableSetting("prompt-completion-beta")}
+      settingKeys={["promptCompletionEnabled"]}
+      description={gt(
+        "When you pause while typing a message, grey text after the cursor suggests how to finish it. Press Tab or click it to accept. Each pause makes one small request to the text generation model.",
+      )}
+      control={
+        <ScopedSwitch
+          settingKeys={["promptCompletionEnabled"]}
+          checked={settings.promptCompletionEnabled}
+          onCheckedChange={(checked) =>
+            updateSettings({ promptCompletionEnabled: Boolean(checked) })
+          }
+          aria-label={gt("Complete prompts as you type")}
         />
       }
     />

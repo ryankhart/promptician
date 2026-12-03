@@ -212,6 +212,8 @@ function selectOpenCodeRuntimeTextGeneration(
   v1: ProviderTextGeneration,
   v2: ProviderTextGeneration,
 ): ProviderTextGeneration {
+  const completeV1 = v1.completePrompt;
+  const completeV2 = v2.completePrompt;
   return {
     generateCommitMessage: (input) =>
       byOpenCodeRuntime(resolve, {
@@ -248,6 +250,12 @@ function selectOpenCodeRuntimeTextGeneration(
         v1: v1.generateTranscriptionPostProcessing(input),
         v2: v2.generateTranscriptionPostProcessing(input),
       }),
+    ...(completeV1 && completeV2
+      ? {
+          completePrompt: (input) =>
+            byOpenCodeRuntime(resolve, { v1: completeV1(input), v2: completeV2(input) }),
+        }
+      : {}),
   };
 }
 

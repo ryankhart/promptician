@@ -61,6 +61,13 @@ After a run, up to four buttons float above the message box with likely next mes
 - With the Labs **Suggest next prompt** switch on, the provider's own guess and a small model's picks show up too, including skills and slash commands (a slash command goes first, where it runs).
 - **Tab** takes the first suggestion you haven't picked yet, **Escape** hides them.
 
+### Grey text finishes your prompt
+
+Pause while typing a message and grey text after the cursor suggests how to finish it, the way a phone keyboard or code editor does. Press **Tab** or click it to take it (on the phone, tap it), **Escape** to hide it, or just keep typing: matching letters eat into it, anything else clears it.
+
+- It asks the same small model that names your threads, with the thread's last message and reply as context, once per pause. Expect it a few seconds after you stop.
+- Switch it off in **Settings > Labs > Complete prompts as you type**. The phone shows it on Android only.
+
 ### Ballots: pick from a page, straight into your message
 
 When an agent shows you choices as an inline page, its **Done** button drops your picks into that thread's message box. It never sends anything: you review the text and press Send yourself.

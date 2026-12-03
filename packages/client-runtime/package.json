@@ -107,6 +107,10 @@
       "types": "./src/nextPromptDraft.ts",
       "default": "./src/nextPromptDraft.ts"
     },
+    "./prompt-completion": {
+      "types": "./src/promptCompletion.ts",
+      "default": "./src/promptCompletion.ts"
+    },
     "./prompt-links": {
       "types": "./src/promptLinks.ts",
       "default": "./src/promptLinks.ts"

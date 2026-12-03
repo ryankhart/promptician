@@ -4284,6 +4284,8 @@ export const ORCHESTRATION_V2_WS_METHODS = {
   subscribePromptSuggestion: "orchestration.subscribePromptSuggestion",
   // Custom build: next-prompt suggestion buttons.
   suggestNextPrompts: "orchestration.suggestNextPrompts",
+  // Custom build: ghost-text completion of the draft in the composer.
+  completePrompt: "orchestration.completePrompt",
 } as const;
 
 export const OrchestrationV2SubscribeCommandOutputInput = Schema.Struct({
@@ -4352,6 +4354,23 @@ export const OrchestrationV2NextPromptSuggestions = Schema.Struct({
   fromReply: Schema.optionalKey(Schema.Boolean),
 });
 export type OrchestrationV2NextPromptSuggestions = typeof OrchestrationV2NextPromptSuggestions.Type;
+
+// Custom build: ghost-text completion of the draft in the composer.
+export const OrchestrationV2CompletePromptInput = Schema.Struct({
+  /** The draft up to the caret; the completion continues it. */
+  draft: Schema.String,
+  /** The thread the draft is for; a new thread's draft has none and gets no conversation context. */
+  threadId: Schema.optionalKey(ThreadId),
+  /** The thread's latest run, whose messages the model reads; it also keys the client's cache. */
+  runId: Schema.optionalKey(RunId),
+  /** Picks the project's text generation model and working folder when there is no thread. */
+  projectId: Schema.optionalKey(ProjectId),
+});
+export type OrchestrationV2CompletePromptInput = typeof OrchestrationV2CompletePromptInput.Type;
+
+/** The text to show after the draft; empty when the model has none or fails. */
+export const OrchestrationV2PromptCompletion = Schema.Struct({ completion: Schema.String });
+export type OrchestrationV2PromptCompletion = typeof OrchestrationV2PromptCompletion.Type;
 
 export const OrchestrationV2ArchivedShellSnapshot = Schema.Struct({
   schemaVersion: PositiveInt,
@@ -5049,6 +5068,10 @@ export const OrchestrationV2RpcSchemas = {
   suggestNextPrompts: {
     input: OrchestrationV2SuggestNextPromptsInput,
     output: OrchestrationV2NextPromptSuggestions,
+  },
+  completePrompt: {
+    input: OrchestrationV2CompletePromptInput,
+    output: OrchestrationV2PromptCompletion,
   },
 } as const;
 

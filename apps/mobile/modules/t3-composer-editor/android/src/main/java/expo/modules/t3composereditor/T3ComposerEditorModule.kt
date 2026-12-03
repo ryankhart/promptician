@@ -170,6 +170,10 @@ class T3ComposerEditorModule : Module() {
       Prop("placeholder") { view: T3ComposerEditorView, placeholder: String ->
         view.setPlaceholder(placeholder)
       }
+      // Custom build: ghost-text completion, as {"base": draft, "text": completion}.
+      Prop("completionJson") { view: T3ComposerEditorView, completionJson: String ->
+        view.setCompletionJson(completionJson)
+      }
       Prop("fontFamily") { view: T3ComposerEditorView, fontFamily: String ->
         view.setFontFamily(fontFamily)
       }

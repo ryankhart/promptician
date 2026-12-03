@@ -613,6 +613,26 @@ it.layer(layerCodexTextGenerationTest)("CodexTextGeneration", (it) => {
     ),
   );
 
+  it.effect("gives no completion when Codex cannot list its MCP servers", () =>
+    withFakeCodexEnv(
+      {
+        output: JSON.stringify({ completion: "the login bug" }),
+        mcpServers: 2,
+      },
+      (textGeneration) =>
+        Effect.gen(function* () {
+          const exit = yield* Effect.exit(
+            textGeneration.completePrompt!({
+              cwd: process.cwd(),
+              draft: "Please fix the",
+              modelSelection: DEFAULT_TEST_MODEL_SELECTION,
+            }),
+          );
+          expect(exit._tag).toBe("Failure");
+        }),
+    ),
+  );
+
   it.effect("keeps plugins and apps off over launch args that turn them on", () =>
     withFakeCodexEnv(
       {

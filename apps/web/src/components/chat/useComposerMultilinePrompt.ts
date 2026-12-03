@@ -13,6 +13,9 @@ function measureComposerMultilinePrompt(body: HTMLElement): boolean | null {
   const lineHeight = Number.parseFloat(getComputedStyle(editor).lineHeight);
   const range = document.createRange();
   range.selectNodeContents(editor);
+  // Custom build: grey completion text is not part of the prompt, so it never expands the composer.
+  const ghost = editor.querySelector("[data-composer-ghost-completion]");
+  if (ghost) range.setEndBefore(ghost);
   const bounds = range.getBoundingClientRect();
 
   // Measure against expanded width to prevent inline actions oscillating collapse.

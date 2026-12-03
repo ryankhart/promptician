@@ -9,6 +9,7 @@ import {
   buildNextPromptSuggestionsPrompt,
   sanitizeNextPromptSuggestions,
 } from "./nextPromptSuggestions.ts";
+import { buildPromptCompletionPrompt, sanitizePromptCompletion } from "./promptCompletion.ts";
 import type { ProviderTextGeneration } from "./textGeneration.ts";
 import {
   buildBranchNamePrompt,
@@ -237,6 +238,19 @@ export function fromRunner(name: string, run: Runner): ProviderTextGeneration {
     return { suggestions: sanitizeNextPromptSuggestions(generated.suggestions, input.commands) };
   });
 
+  // Custom build: ghost-text completion of the draft in the composer.
+  const completePrompt: NonNullable<ProviderTextGeneration["completePrompt"]> = Effect.fn(
+    `${name}.completePrompt`,
+  )(function* (input) {
+    const generated = yield* run({
+      operation: "completePrompt",
+      cwd: input.cwd,
+      modelSelection: input.modelSelection,
+      ...buildPromptCompletionPrompt(input),
+    });
+    return { completion: sanitizePromptCompletion(input.draft, generated.completion) };
+  });
+
   return {
     generateCommitMessage,
     generatePrContent,
@@ -247,5 +261,6 @@ export function fromRunner(name: string, run: Runner): ProviderTextGeneration {
     generateTranscriptionPostProcessing,
 
     suggestNextPrompts,
+    completePrompt,
   } satisfies ProviderTextGeneration;
 }

@@ -24,6 +24,10 @@ import { museModelCapabilities, resolveMuseReasoningEffort } from "./modelCatalo
 import { isMuseUsageLimitFailure } from "./usageLimits.ts";
 import type { ProviderTextGeneration } from "@t3tools/provider-core/server/textGeneration";
 import {
+  buildPromptCompletionPrompt,
+  sanitizePromptCompletion,
+} from "@t3tools/provider-core/server/promptCompletion";
+import {
   generatedThreadTitle,
   investigationUnsupported,
   TranscriptionPostProcessingOutput,
@@ -409,6 +413,17 @@ export const makeMuseTextGeneration = Effect.fn("makeMuseTextGeneration")(functi
         modelSelection: input.modelSelection,
       });
     });
+  // Custom build: ghost-text completion of the draft in the composer.
+  const completePrompt: NonNullable<ProviderTextGeneration["completePrompt"]> = Effect.fn(
+    "MuseTextGeneration.completePrompt",
+  )(function* (input) {
+    const generated = yield* runMuseJson({
+      operation: "completePrompt",
+      ...buildPromptCompletionPrompt(input),
+      modelSelection: input.modelSelection,
+    });
+    return { completion: sanitizePromptCompletion(input.draft, generated.completion) };
+  });
   // Muse runs in an empty read-only directory and cannot be pointed at a checkout to read.
   const generateReviewGuide: ProviderTextGeneration["generateReviewGuide"] = () =>
     Effect.fail(investigationUnsupported("generateReviewGuide", "Muse Code"));
@@ -420,5 +435,6 @@ export const makeMuseTextGeneration = Effect.fn("makeMuseTextGeneration")(functi
     rankPullRequests,
     generateReviewGuide,
     generateTranscriptionPostProcessing,
+    completePrompt,
   } satisfies ProviderTextGeneration;
 });

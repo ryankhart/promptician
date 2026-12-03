@@ -189,6 +189,15 @@ export function createOrchestrationEnvironmentAtoms<R, E>(
         staleTimeMs: 24 * 60 * 60_000,
         timeout: "2 minutes",
       }),
+      // Custom build: ghost-text completion. Dropped as soon as typing leaves its draft, which
+      // interrupts the model call instead of letting stale requests pile up.
+      promptCompletion: createEnvironmentRpcQueryAtomFamily(runtime, {
+        label: "environment-data:orchestration-v2:prompt-completion",
+        tag: ORCHESTRATION_V2_WS_METHODS.completePrompt,
+        staleTimeMs: 24 * 60 * 60_000,
+        idleTtlMs: 0,
+        timeout: "1 minute",
+      }),
     },
     turnDiff: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:orchestration:turn-diff",

@@ -13,7 +13,7 @@ import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScroll
 import { useAtomValue } from "@effect/atom-react";
 import { AsyncResult } from "effect/reactivity";
 import type { ComponentProps } from "react";
-import { View } from "react-native";
+import { Platform, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts";
@@ -66,6 +66,18 @@ export function SettingsLabsRouteScreen() {
           setting="fastWorktreeCheckout"
           description={gt`On a Mac, clone new worktrees from a checkout cached in the T3 home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.`}
         />
+        {/* The grey text is drawn by the Android composer only. */}
+        {Platform.OS === "android" ? (
+          <MachineBetaSection
+            title={gt("Complete prompts as you type")}
+            icon="text.word.spacing"
+            capability="promptCompletion"
+            setting="promptCompletionEnabled"
+            description={gt(
+              "When you pause while typing a message, grey text after the cursor suggests how to finish it. Tap it to accept. Each pause makes one small request to the machine's text generation model. The switch covers every device connected to this machine.",
+            )}
+          />
+        ) : null}
         <AgentFeedbackSection />
       </ScrollView>
     </SettingsScreen>
@@ -313,7 +325,10 @@ export function ReadFromLastPromptSettingsSection() {
   );
 }
 
-type MachineBetaSetting = "linkedEnvironmentsEnabled" | "fastWorktreeCheckout";
+type MachineBetaSetting =
+  | "linkedEnvironmentsEnabled"
+  | "fastWorktreeCheckout"
+  | "promptCompletionEnabled";
 
 const AGENT_FEEDBACK_CHOICES: ReadonlyArray<{
   readonly mode: AgentFeedbackMode;
@@ -407,7 +422,7 @@ function MachineBetaSection({
 }: {
   readonly title: string;
   readonly icon: ComponentProps<typeof SettingsSwitchRow>["icon"];
-  readonly capability: "peerLinks" | "fastWorktreeCheckout";
+  readonly capability: "peerLinks" | "fastWorktreeCheckout" | "promptCompletion";
   readonly setting: MachineBetaSetting;
   readonly description: string;
 }) {
@@ -446,10 +461,7 @@ function MachineBetaSection({
                 void updateSettings({
                   environmentId: environment.environmentId,
                   input: {
-                    patch:
-                      setting === "linkedEnvironmentsEnabled"
-                        ? { linkedEnvironmentsEnabled: value }
-                        : { fastWorktreeCheckout: value },
+                    patch: { [setting]: value },
                   },
                 })
               }

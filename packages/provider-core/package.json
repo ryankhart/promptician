@@ -175,6 +175,10 @@
       "types": "./src/server/nextPromptSuggestions.ts",
       "import": "./src/server/nextPromptSuggestions.ts"
     },
+    "./server/promptCompletion": {
+      "types": "./src/server/promptCompletion.ts",
+      "import": "./src/server/promptCompletion.ts"
+    },
     "./server/textGenerationOperations": {
       "types": "./src/server/textGenerationOperations.ts",
       "import": "./src/server/textGenerationOperations.ts"

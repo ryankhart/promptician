@@ -113,6 +113,8 @@ class T3ComposerEditorView(context: Context, appContext: AppContext) : ExpoView(
       if (!applyingNativeValue) {
         emitSelectionChange(start, end)
       }
+      // The completion shows only with the caret at the end.
+      editor.invalidate()
     }
     editor.pasteImagesListener = { uris ->
       onComposerPasteImages(mapOf("uris" to uris))
@@ -158,6 +160,7 @@ class T3ComposerEditorView(context: Context, appContext: AppContext) : ExpoView(
         }
       )
     editor.setOnTouchListener { _, event ->
+      if (editor.ghost.handleTouch(event)) return@setOnTouchListener true
       contextGestures.onTouchEvent(event)
       false
     }
@@ -277,6 +280,15 @@ class T3ComposerEditorView(context: Context, appContext: AppContext) : ExpoView(
 
   fun setPlaceholder(placeholder: String) {
     editor.placeholder = placeholder
+  }
+
+  fun setCompletionJson(completionJson: String) {
+    val completion = try {
+      JSONObject(completionJson)
+    } catch (_: Exception) {
+      JSONObject()
+    }
+    editor.ghost.set(completion.optString("base"), completion.optString("text"))
   }
 
   fun setClipboardFragment(fragment: String) {
@@ -645,9 +657,15 @@ internal class SelectionAwareEditText(
   var textPasteThresholdBytes = 0
   var maxInputChars = Int.MAX_VALUE
   var clipboardFragment = ""
+  val ghost = ComposerGhostCompletion(this)
   private var touchDownScrollX = 0
   private var touchDownScrollY = 0
   private var touchDownCaret = -1
+
+  override fun onDraw(canvas: Canvas) {
+    super.onDraw(canvas)
+    ghost.draw(canvas)
+  }
 
   // Keeps autofill services such as SMS verification codes from writing into the draft.
   override fun getAutofillType(): Int = View.AUTOFILL_TYPE_NONE

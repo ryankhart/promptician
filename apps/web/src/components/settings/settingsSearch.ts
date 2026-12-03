@@ -638,6 +638,13 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("beta tab autocomplete predict next message claude codex ghost text")],
   },
   {
+    id: "prompt-completion-beta",
+    title: msg("Complete prompts as you type"),
+    to: "/settings/labs",
+    scope: "environment",
+    searchTerms: [msg("beta tab autocomplete inline completion ghost text finish sentence")],
+  },
+  {
     id: "simlock-hosts",
     title: msg("Simlock device hosts (alpha)"),
     to: "/settings/labs",

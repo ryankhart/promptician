@@ -327,6 +327,7 @@ import { HELD_COMPOSER_SEND_BANNER_ID } from "./ComposerHeldSendBanner";
 import { ComposerControlsBar } from "./ComposerControlsBar";
 import { composerCommandKeyHandler } from "./composerCommandKey";
 import { promptSuggestionToAccept, usePromptSuggestion } from "./usePromptSuggestion";
+import { usePromptCompletion } from "./usePromptCompletion";
 import { useFreshSessionArmed } from "./freshSessionArms";
 import { NextPromptSuggestionChips, useNextPromptChips } from "./NextPromptSuggestionChips";
 import { toggleNextPromptInDraft } from "@t3tools/client-runtime/next-prompt-draft";
@@ -818,6 +819,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const uploadsByImageId = useAttachmentUploadStore((state) => state.uploadsByImageId);
   const openPrLink = useOpenPrLink(routeThreadRef);
   const [previewFileId, setPreviewFileId] = useState<string | null>(null);
+  // Custom build: an input method composing a word (Gboard keeps the whole word open) hides the
+  // grey text, so asking for one meanwhile would only pay for an answer nobody sees.
+  const [imeComposing, setImeComposing] = useState(false);
   const previewFile = composerFiles.find((file) => file.id === previewFileId);
   const composerContextActions = {
     environmentId,
@@ -2678,6 +2682,46 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     dismissPromptSuggestion();
     dismissNextPromptChips();
   };
+  // Custom build: grey text continuing the draft. Only with the caret at the end and no menu,
+  // question or picked suggestion in the way, so Tab keeps its other jobs there.
+  const {
+    completion: promptCompletion,
+    remainderFor: promptCompletionRemainderFor,
+    dismiss: dismissPromptCompletion,
+    hold: holdPromptCompletion,
+  } = usePromptCompletion({
+    environmentId,
+    threadKey: composerDraftTargetKey,
+    threadId: routeKind === "server" ? activeThread?.id : undefined,
+    // After /clear the next message starts a fresh session, so the old one is no context.
+    runId:
+      routeKind === "server" && !freshSessionArmed ? activeThread?.latestRun?.runId : undefined,
+    projectId: activeProjectId ?? undefined,
+    draft: prompt,
+    active: canOperateThread,
+    allowed:
+      !hiddenThread &&
+      !imeComposing &&
+      !isComposerCollapsedMobile &&
+      composerCursor === collapseExpandedComposerCursor(prompt, prompt.length) &&
+      composerTrigger === null &&
+      activeNextPromptChipIndex === -1 &&
+      !isLiteralPendingAnswer &&
+      !activePendingProgress &&
+      !isComposerApprovalState &&
+      !isSendBusy &&
+      !speechInput.freezesEditor &&
+      !projectSelectionRequired &&
+      !showProviderUnavailable,
+  });
+  const acceptPromptCompletion = () => {
+    // Read against the editor's latest text: a key typed in the same frame as Tab is already
+    // in it but not yet in this render's `promptCompletion`.
+    const rest = promptCompletionRemainderFor(promptRef.current);
+    if (rest === null) return false;
+    const end = promptRef.current.length;
+    return applyPromptReplacement(end, end, rest);
+  };
 
   const onComposerCommandKey = (key: string, event: KeyboardEvent, isTaskItem?: boolean) => {
     if (key === "Escape" && composerSendHeld && !event.isComposing) {
@@ -2725,6 +2769,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       promptSuggestion: offeredPromptSuggestion,
       dismissPromptSuggestion: dismissPromptSuggestions,
       promptSuggestionCycle: offeredNextPromptChips.map((chip) => chip.insertText),
+      promptCompletion,
+      acceptPromptCompletion,
+      dismissPromptCompletion,
+      holdPromptCompletion,
     })(key, event, isTaskItem);
   };
 
@@ -2771,6 +2819,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
             onMovedToStash: onMoveEditingQueuedMessageToStash,
           }
         : null,
+    holdPromptCompletion,
   });
   const hasBlockingComposerTopDrawer = pendingUserInputs.length > 0;
   const composerControlsCollapsed = isComposerCollapsedMobile;
@@ -3941,14 +3990,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
               draft={prompt}
               onPick={(chip) => {
                 const current = promptRef.current;
-                applyPromptReplacement(
-                  0,
-                  current.length,
-                  toggleNextPromptInDraft(current, chip.insertText, {
-                    leading: chip.kind === "command",
-                  }),
-                  { focusEditorAfterReplace: true },
-                );
+                const next = toggleNextPromptInDraft(current, chip.insertText, {
+                  leading: chip.kind === "command",
+                });
+                holdPromptCompletion(next);
+                applyPromptReplacement(0, current.length, next, { focusEditorAfterReplace: true });
               }}
             />,
             nextPromptChipsSlot,
@@ -4172,6 +4218,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                   "relative transition-opacity duration-150",
                   composerSendHeld && "opacity-65",
                 )}
+                onCompositionStart={() => setImeComposing(true)}
+                onCompositionEnd={() => setImeComposing(false)}
               >
                 {previewFile ? (
                   <ComposerFilePreviewDialog
@@ -4199,6 +4247,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                         : undefined
                     }
                     editorRef={composerEditorRef}
+                    completion={promptCompletion}
+                    onAcceptCompletion={acceptPromptCompletion}
                     richTextEnabled={settings.composerRichTextEnabled}
                     literalText={isLiteralPendingAnswer}
                     isPathQueryActive={isPathQueryActiveStable}
@@ -4250,7 +4300,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                               offeredPromptSuggestion,
                               promptRef.current,
                             );
-                            if (accepted !== null) applyPromptReplacementStable(0, 0, accepted);
+                            if (accepted === null) return;
+                            holdPromptCompletion(accepted);
+                            applyPromptReplacementStable(0, 0, accepted);
                           }}
                         >
                           <Kbd variant="outline">⇥ Tab</Kbd>

@@ -33,3 +33,4 @@ Promptician is shutting down.
 as-written
 scenario|lorebook
 chat-diff-word-addition
+composer-ghost-completion

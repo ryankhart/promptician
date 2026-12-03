@@ -2642,6 +2642,13 @@ const WsOrchestrationV2SuggestNextPromptsRpc = Rpc.make(
   },
 );
 
+// Custom build: ghost-text completion. Never fails on a model error; it answers empty.
+const WsOrchestrationV2CompletePromptRpc = Rpc.make(ORCHESTRATION_V2_WS_METHODS.completePrompt, {
+  payload: OrchestrationV2RpcSchemas.completePrompt.input,
+  success: OrchestrationV2RpcSchemas.completePrompt.output,
+  error: EnvironmentAuthorizationError,
+});
+
 const WsSubscribeTerminalMetadataRpc = Rpc.make(WS_METHODS.subscribeTerminalMetadata, {
   payload: Schema.Struct({}),
   success: TerminalMetadataStreamEvent,
@@ -3144,6 +3151,7 @@ export const WsRpcGroupThird = RpcGroup.make(
   WsOrchestrationV2SubscribeCommandOutputRpc,
   WsOrchestrationV2SubscribePromptSuggestionRpc,
   WsOrchestrationV2SuggestNextPromptsRpc,
+  WsOrchestrationV2CompletePromptRpc,
 ).middleware(RpcScopeAuthorization);
 
 export const WsRpcGroup = WsRpcGroupFirst.merge(WsRpcGroupSecond, WsRpcGroupThird);

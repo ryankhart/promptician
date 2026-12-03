@@ -12,6 +12,7 @@ import type {
   NextPromptSuggestionsInput,
   NextPromptSuggestionsResult,
 } from "./nextPromptSuggestions.ts";
+import type { PromptCompletionInput, PromptCompletionResult } from "./promptCompletion.ts";
 import type { TextGenerationPolicy } from "./textGenerationPolicy.ts";
 import type { ChangeProducer, ThreadTitleForkSource } from "./textGenerationPrompts.ts";
 
@@ -184,4 +185,9 @@ export interface ProviderTextGeneration {
   readonly suggestNextPrompts?: (
     input: NextPromptSuggestionsInput,
   ) => Effect.Effect<NextPromptSuggestionsResult, TextGenerationError>;
+
+  /** Custom build: continue the draft in the composer. Optional, so other drivers need nothing. */
+  readonly completePrompt?: (
+    input: PromptCompletionInput,
+  ) => Effect.Effect<PromptCompletionResult, TextGenerationError>;
 }

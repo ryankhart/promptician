@@ -27,6 +27,7 @@ const OpenCodeTextGenerationOperation = Schema.Literals([
   "generateThreadTitle",
   "rankPullRequests",
   "suggestNextPrompts",
+  "completePrompt",
   "generateReviewGuide",
   "generateTranscriptionPostProcessing",
 ]);

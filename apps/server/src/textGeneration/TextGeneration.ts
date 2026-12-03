@@ -51,7 +51,8 @@ type TextGenerationOp =
   | "generateReviewGuide"
   | "rankPullRequests"
   | "generateTranscriptionPostProcessing"
-  | "suggestNextPrompts";
+  | "suggestNextPrompts"
+  | "completePrompt";
 
 const resolveInstance = (
   registry: ProviderInstanceRegistry.ProviderInstanceRegistry["Service"],
@@ -250,6 +251,18 @@ export const make = Effect.gen(function* () {
         service.suggestNextPrompts === undefined
           ? Effect.succeed({ suggestions: [] })
           : service.suggestNextPrompts({ ...input, modelSelection }),
+      );
+    }),
+    // Custom build: ghost-text completion. A driver without the operation completes nothing.
+    completePrompt: Effect.fn("TextGeneration.completePrompt")(function (input) {
+      return generate(
+        "completePrompt",
+        input.modelSelection,
+        input.projectId,
+        (service, modelSelection) =>
+          service.completePrompt === undefined
+            ? Effect.succeed({ completion: "" })
+            : service.completePrompt({ ...input, modelSelection }),
       );
     }),
     rankPullRequests: Effect.fn("TextGeneration.rankPullRequests")(function* (input) {
