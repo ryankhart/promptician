@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { AsyncResult } from "effect/reactivity";
-import { msg, useGT, useMessages } from "gt-react-native";
+import { msg, useGT, useMessages, type Msg } from "gt-react-native";
 import { useState, useSyncExternalStore } from "react";
 import { Linking } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -27,14 +27,16 @@ import { SettingsScreen } from "./components/SettingsScreen";
 import { SettingsSection } from "./components/SettingsSection";
 import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
 
-const REMINDER_OPTIONS: ReadonlyArray<{ readonly minutes: number | null; readonly label: string }> =
-  [
-    { minutes: null, label: msg("Never", { $context: "waiting-thread reminder" }) },
-    { minutes: 60, label: msg("After 1 hour") },
-    { minutes: 120, label: msg("After 2 hours") },
-    { minutes: 240, label: msg("After 4 hours") },
-    { minutes: 480, label: msg("After 8 hours") },
-  ];
+const REMINDER_OPTIONS: ReadonlyArray<{
+  readonly minutes: number | null;
+  readonly label: string | Msg;
+}> = [
+  { minutes: null, label: msg({ context: "waiting-thread reminder" })`Never` },
+  { minutes: 60, label: msg("After 1 hour") },
+  { minutes: 120, label: msg("After 2 hours") },
+  { minutes: 240, label: msg("After 4 hours") },
+  { minutes: 480, label: msg("After 8 hours") },
+];
 
 const TEST_OUTCOME_MESSAGES: Record<SelfHostedTestOutcome["result"], string> = {
   sent: msg("Sent. It should arrive within a few seconds."),
@@ -66,12 +68,10 @@ export function SelfHostedNotificationsSettings() {
 
   const reportUnavailable = (noPushAddress: boolean) => {
     Dialog.alert(
-      gt("Notifications unavailable"),
+      gt`Notifications unavailable`,
       noPushAddress
-        ? gt(
-            "This phone could not get a push address from Google. The app build may have no Firebase configuration, or Google Play services is unavailable.",
-          )
-        : gt("Could not enable notifications."),
+        ? gt`This phone could not get a push address from Google. The app build may have no Firebase configuration, or Google Play services is unavailable.`
+        : gt`Could not enable notifications.`,
     );
   };
   // Runs a registration and explains the outcomes the switch alone cannot show.
@@ -89,13 +89,11 @@ export function SelfHostedNotificationsSettings() {
       return;
     }
     Dialog.alert(
-      gt("Disable notifications"),
-      gt("Open Android settings to disable notifications for {product}.", {
-        product: getProductName(),
-      }),
+      gt`Disable notifications`,
+      gt`Open Android settings to disable notifications for ${{ product: getProductName() }}.`,
       [
-        { text: gt("Cancel"), style: "cancel" },
-        { text: gt("Open Settings"), onPress: () => void Linking.openSettings() },
+        { text: gt`Cancel`, style: "cancel" },
+        { text: gt`Open Settings`, onPress: () => void Linking.openSettings() },
       ],
     );
   };
@@ -111,9 +109,9 @@ export function SelfHostedNotificationsSettings() {
     const outcomes = await sendSelfHostedTestNotification();
     setTesting(false);
     Dialog.alert(
-      gt("Test notification"),
+      gt`Test notification`,
       outcomes.length === 0
-        ? gt("No computer is connected directly. Connect to one and try again.")
+        ? gt`No computer is connected directly. Connect to one and try again.`
         : outcomes
             .map((outcome) =>
               outcomes.length === 1
@@ -125,7 +123,7 @@ export function SelfHostedNotificationsSettings() {
   };
 
   return (
-    <SettingsScreen title={gt("Notifications")}>
+    <SettingsScreen title={gt`Notifications`}>
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         showsVerticalScrollIndicator={false}
@@ -133,14 +131,14 @@ export function SelfHostedNotificationsSettings() {
         contentContainerClassName="gap-6 px-5 pt-4"
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
-        <SettingsSection title={gt("Agent activity")}>
+        <SettingsSection title={gt`Agent activity`}>
           <SettingsSwitchRow
             icon="bell.badge"
-            label={gt("Device Notifications")}
+            label={gt`Device Notifications`}
             subtitle={
               status === "unsupported"
-                ? gt("Unavailable in this app build")
-                : gt("When an agent finishes, fails, asks a question or needs approval")
+                ? gt`Unavailable in this app build`
+                : gt`When an agent finishes, fails, asks a question or needs approval`
             }
             disabled={status === "checking" || status === "unsupported"}
             value={enabled}
@@ -148,19 +146,19 @@ export function SelfHostedNotificationsSettings() {
           />
           <SettingsRow
             icon="arrow.up.circle"
-            label={testing ? gt("Sending…") : gt("Send test notification")}
+            label={testing ? gt`Sending…` : gt`Send test notification`}
             disabled={!enabled || testing}
             onPress={() => void sendTest()}
           />
           <SettingsRow
             icon="slider.horizontal.3"
-            label={gt("Sounds and silencing")}
-            value={gt("Alerts, finished and reminders each have their own Android setting")}
+            label={gt`Sounds and silencing`}
+            value={gt`Alerts, finished and reminders each have their own Android setting`}
             valuePosition="below"
             onPress={() => void Linking.openSettings()}
           />
         </SettingsSection>
-        <SettingsSection title={gt("Remind me about waiting threads")}>
+        <SettingsSection title={gt`Remind me about waiting threads`}>
           {REMINDER_OPTIONS.map((option, index) => (
             <ListChoiceRow
               key={option.minutes ?? "never"}
@@ -173,9 +171,7 @@ export function SelfHostedNotificationsSettings() {
           ))}
         </SettingsSection>
         <Text className="px-2 text-sm text-foreground-muted">
-          {gt(
-            "One reminder lists every thread that has waited on you that long: finished, failed, or asking for input or approval. Opening a thread restarts its wait, and each wait reminds once. Settled, snoozed and archived threads never remind.",
-          )}
+          {gt`One reminder lists every thread that has waited on you that long: finished, failed, or asking for input or approval. Opening a thread restarts its wait, and each wait reminds once. Settled, snoozed and archived threads never remind.`}
         </Text>
       </ScrollView>
     </SettingsScreen>

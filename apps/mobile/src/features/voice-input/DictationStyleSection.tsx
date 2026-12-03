@@ -107,28 +107,26 @@ export function DictationStyleSection() {
   return (
     <>
       <SettingsSection
-        title={gt("Dictation: when words appear")}
-        footer={gt(
-          "As I speak shows the words in the voice bar while you talk, when this phone does the transcribing. Either way, the cleaned-up text goes into your message when you finish.",
-        )}
+        title={gt`Dictation: when words appear`}
+        footer={gt`As I speak shows the words in the voice bar while you talk, when this phone does the transcribing. Either way, the cleaned-up text goes into your message when you finish.`}
       >
         <ListChoiceRow
-          label={gt("As I speak")}
-          description={gt("See the words while you talk")}
+          label={gt`As I speak`}
+          description={gt`See the words while you talk`}
           selected={style.timing === "live"}
           onPress={() => update({ timing: "live" })}
         />
         <ListChoiceRow
-          label={gt("When I finish")}
-          description={gt("Turn the whole recording into text at the end")}
+          label={gt`When I finish`}
+          description={gt`Turn the whole recording into text at the end`}
           selected={style.timing === "end"}
           separated
           onPress={() => update({ timing: "end" })}
         />
       </SettingsSection>
       <SettingsSection
-        title={gt("Dictation: quick fixes")}
-        footer={gt("Instant, on this phone, for every dictation, including talk mode.")}
+        title={gt`Dictation: quick fixes`}
+        footer={gt`Instant, on this phone, for every dictation, including talk mode.`}
       >
         {QUICK_FIXES.map((option) => (
           <SettingsSwitchRow
@@ -141,22 +139,18 @@ export function DictationStyleSection() {
         ))}
       </SettingsSection>
       <SettingsSection
-        title={gt("Dictation: AI cleanup when I finish")}
+        title={gt`Dictation: AI cleanup when I finish`}
         footer={
           !style.aiCleanup
-            ? gt("Off: the transcript goes in with only the quick fixes.")
+            ? gt`Off: the transcript goes in with only the quick fixes.`
             : cleanupConnected
-              ? gt(
-                  "Your PC's text-generation model rewrites the transcript with the whole recording as context. It takes a few seconds; tap the checkmark to skip it. Talk mode skips it so replies start sooner.",
-                )
-              : gt(
-                  "Connect to your PC to use this. Until then the quick fixes still apply. Talk mode skips it so replies start sooner.",
-                )
+              ? gt`Your PC's text-generation model rewrites the transcript with the whole recording as context. It takes a few seconds; tap the checkmark to skip it. Talk mode skips it so replies start sooner.`
+              : gt`Connect to your PC to use this. Until then the quick fixes still apply. Talk mode skips it so replies start sooner.`
         }
       >
         <SettingsSwitchRow
-          label={gt("Clean up with AI")}
-          subtitle={gt("Fixes punctuation using everything you said")}
+          label={gt`Clean up with AI`}
+          subtitle={gt`Fixes punctuation using everything you said`}
           value={style.aiCleanup}
           onValueChange={(value) => update({ aiCleanup: value })}
         />
@@ -174,29 +168,29 @@ export function DictationStyleSection() {
       </SettingsSection>
       {style.aiCleanup ? (
         <>
-          <SettingsSection title={gt("Dictation: wording")}>
+          <SettingsSection title={gt`Dictation: wording`}>
             <ListChoiceRow
-              label={gt("Keep my words")}
-              description={gt("Only the fixes above change anything")}
+              label={gt`Keep my words`}
+              description={gt`Only the fixes above change anything`}
               selected={style.wording === "mine"}
               onPress={() => update({ wording: "mine" })}
             />
             <ListChoiceRow
-              label={gt("Tighten it up")}
-              description={gt("Fewer words, same ideas and requests")}
+              label={gt`Tighten it up`}
+              description={gt`Fewer words, same ideas and requests`}
               selected={style.wording === "tighter"}
               separated
               onPress={() => update({ wording: "tighter" })}
             />
           </SettingsSection>
           <SettingsSection
-            title={gt("Dictation: extra instructions")}
-            footer={gt("Anything else the cleanup should do, such as how to spell names you use.")}
+            title={gt`Dictation: extra instructions`}
+            footer={gt`Anything else the cleanup should do, such as how to spell names you use.`}
           >
             <View className="px-4 py-3">
               <TextInput
-                accessibilityLabel={gt("Extra cleanup instructions")}
-                placeholder={gt("Example: write GitHub, not Github")}
+                accessibilityLabel={gt`Extra cleanup instructions`}
+                placeholder={gt`Example: write GitHub, not Github`}
                 multiline
                 maxLength={DICTATION_EXTRA_INSTRUCTIONS_MAX}
                 value={instructions ?? style.extraInstructions}
@@ -218,7 +212,7 @@ export function DictationStyleSection() {
         <SettingsSection>
           <ListActionRow
             icon="arrow.clockwise"
-            label={gt("Reset dictation style")}
+            label={gt`Reset dictation style`}
             onPress={() => {
               setInstructions(null);
               void savePreferences({ dictationStyle: { ...DEFAULT_DICTATION_STYLE } });

@@ -26,7 +26,7 @@ export function ChatWidthSlider(props: { readonly id: string }) {
   return (
     <div className="flex min-w-0 flex-1 items-center gap-3">
       <input
-        aria-label={gt("Custom chat width")}
+        aria-label={gt`Custom chat width`}
         className="settings-slider min-w-0 flex-1"
         id={props.id}
         max={MAX_CHAT_CUSTOM_WIDTH_REM}
@@ -56,8 +56,8 @@ export function ChatWidthSlider(props: { readonly id: string }) {
         htmlFor={props.id}
       >
         {chatWidth === "full"
-          ? gt("Full", { $context: "chat width" })
-          : gt("{pixels} px", { pixels: Math.round(widthRem * pixelsPerRem) })}
+          ? gt({ context: "chat width" })`Full`
+          : gt`${{ pixels: Math.round(widthRem * pixelsPerRem) }} px`}
       </output>
     </div>
   );
@@ -79,23 +79,23 @@ export function ChatLayoutControl() {
         <TooltipTrigger
           render={
             <PopoverTrigger
-              render={<Button variant="ghost" size="icon-sm" aria-label={gt("Chat layout")} />}
+              render={<Button variant="ghost" size="icon-sm" aria-label={gt`Chat layout`} />}
             />
           }
         >
           <Icon className="size-4" />
         </TooltipTrigger>
-        <TooltipPopup side="bottom">{gt("Chat layout")}</TooltipPopup>
+        <TooltipPopup side="bottom">{gt`Chat layout`}</TooltipPopup>
       </Tooltip>
       <PopoverPopup side="bottom" align="end" width="md" data-chat-layout-popover>
         <div className="flex flex-col gap-3">
-          <PopoverTitle>{gt("Chat layout")}</PopoverTitle>
+          <PopoverTitle>{gt`Chat layout`}</PopoverTitle>
           <div className="flex items-center justify-between gap-3">
             <span className="text-sm text-muted-foreground">
-              {gt("Alignment", { $context: "where the chat column sits in its pane" })}
+              {gt({ context: "where the chat column sits in its pane" })`Alignment`}
             </span>
             <ToggleGroup
-              aria-label={gt("Chat alignment")}
+              aria-label={gt`Chat alignment`}
               variant="segmented"
               value={[chatAlignment]}
               onValueChange={(value) => {
@@ -105,16 +105,16 @@ export function ChatLayoutControl() {
                 }
               }}
             >
-              <Toggle value="start">{gt("Left", { $context: "chat alignment" })}</Toggle>
-              <Toggle value="center">{gt("Center", { $context: "chat alignment" })}</Toggle>
+              <Toggle value="start">{gt({ context: "chat alignment" })`Left`}</Toggle>
+              <Toggle value="center">{gt({ context: "chat alignment" })`Center`}</Toggle>
             </ToggleGroup>
           </div>
           <div className="flex items-center justify-between gap-3">
             <span className="text-sm text-muted-foreground">
-              {gt("Width", { $context: "how wide the chat column can grow" })}
+              {gt({ context: "how wide the chat column can grow" })`Width`}
             </span>
             <ToggleGroup
-              aria-label={gt("Chat width")}
+              aria-label={gt`Chat width`}
               variant="segmented"
               value={chatWidth === "custom" ? [] : [chatWidth]}
               onValueChange={(value) => {
@@ -124,9 +124,9 @@ export function ChatLayoutControl() {
                 }
               }}
             >
-              <Toggle value="comfortable">{gt("Comfortable")}</Toggle>
-              <Toggle value="wide">{gt("Wide")}</Toggle>
-              <Toggle value="full">{gt("Full", { $context: "chat width" })}</Toggle>
+              <Toggle value="comfortable">{gt`Comfortable`}</Toggle>
+              <Toggle value="wide">{gt`Wide`}</Toggle>
+              <Toggle value="full">{gt({ context: "chat width" })`Full`}</Toggle>
             </ToggleGroup>
           </div>
           <ChatWidthSlider id="chat-layout-custom-width" />

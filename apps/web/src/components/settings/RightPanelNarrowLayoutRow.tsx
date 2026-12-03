@@ -93,59 +93,38 @@ export function RightPanelNarrowLayoutRow() {
   const customized =
     position !== DEFAULT_UNIFIED_SETTINGS.rightPanelNarrowPosition ||
     maxAspectPercent !== DEFAULT_UNIFIED_SETTINGS.rightPanelNarrowMaxAspectPercent;
-  const windowSize = { width: windowWidth, height: windowHeight, percent: windowPercent };
   const options: readonly { value: RightPanelNarrowPosition; label: string }[] = [
-    { value: "top", label: gt("Top (default)", { $context: "side panel position" }) },
-    { value: "bottom", label: gt("Bottom", { $context: "side panel position" }) },
-    { value: "right", label: gt("Keep on right", { $context: "side panel position" }) },
+    { value: "top", label: gt({ context: "side panel position" })`Top (default)` },
+    { value: "bottom", label: gt({ context: "side panel position" })`Bottom` },
+    { value: "right", label: gt({ context: "side panel position" })`Keep on right` },
   ];
   const describePlacement = (): string => {
     if (!wideEnoughToStack) {
-      return gt(
-        "This window is {width} × {height} px, under {minWidth} px wide, so the side panel slides over the chat now.",
-        { ...windowSize, minWidth: STACKED_RIGHT_PANEL_MIN_WINDOW_WIDTH_PX },
-      );
+      return gt`This window is ${{ width: windowWidth }} × ${{ height: windowHeight }} px, under ${{ minWidth: STACKED_RIGHT_PANEL_MIN_WINDOW_WIDTH_PX }} px wide, so the side panel slides over the chat now.`;
     }
     if (position === "right") {
       return sheetWidth
-        ? gt(
-            "The side panel never stacks. This window is {width} × {height} px, so it slides over the chat now.",
-            windowSize,
-          )
-        : gt("The side panel never stacks, so it is beside the chat now.");
+        ? gt`The side panel never stacks. This window is ${{ width: windowWidth }} × ${{ height: windowHeight }} px, so it slides over the chat now.`
+        : gt`The side panel never stacks, so it is beside the chat now.`;
     }
     if (shapeStacks) {
       return position === "top"
-        ? gt(
-            "This window is {width} × {height} px, {percent}% as wide as it is tall, so the side panel is on top now.",
-            windowSize,
-          )
-        : gt(
-            "This window is {width} × {height} px, {percent}% as wide as it is tall, so the side panel is at the bottom now.",
-            windowSize,
-          );
+        ? gt`This window is ${{ width: windowWidth }} × ${{ height: windowHeight }} px, ${{ percent: windowPercent }}% as wide as it is tall, so the side panel is on top now.`
+        : gt`This window is ${{ width: windowWidth }} × ${{ height: windowHeight }} px, ${{ percent: windowPercent }}% as wide as it is tall, so the side panel is at the bottom now.`;
     }
     return sheetWidth
-      ? gt(
-          "This window is {width} × {height} px, {percent}% as wide as it is tall, so the side panel slides over the chat now.",
-          windowSize,
-        )
-      : gt(
-          "This window is {width} × {height} px, {percent}% as wide as it is tall, so the side panel is beside the chat now.",
-          windowSize,
-        );
+      ? gt`This window is ${{ width: windowWidth }} × ${{ height: windowHeight }} px, ${{ percent: windowPercent }}% as wide as it is tall, so the side panel slides over the chat now.`
+      : gt`This window is ${{ width: windowWidth }} × ${{ height: windowHeight }} px, ${{ percent: windowPercent }}% as wide as it is tall, so the side panel is beside the chat now.`;
   };
 
   return (
     <SettingsRow
       {...searchableSetting("right-panel-narrow-layout")}
-      description={gt(
-        "Where the browser, files and other side panel tabs open when the window is tall and narrow, such as on a vertical monitor. Top and bottom span the whole window and push the thread list and chat out of the way.",
-      )}
+      description={gt`Where the browser, files and other side panel tabs open when the window is tall and narrow, such as on a vertical monitor. Top and bottom span the whole window and push the thread list and chat out of the way.`}
       resetAction={
         customized ? (
           <SettingResetButton
-            ariaLabel={gt("Reset side panel in tall windows to default")}
+            ariaLabel={gt`Reset side panel in tall windows to default`}
             onClick={() =>
               updateSettings({
                 rightPanelNarrowPosition: DEFAULT_UNIFIED_SETTINGS.rightPanelNarrowPosition,
@@ -160,7 +139,7 @@ export function RightPanelNarrowLayoutRow() {
       <div className="flex flex-col gap-4 pt-3 pb-2">
         <div
           role="radiogroup"
-          aria-label={gt("Side panel position in tall windows")}
+          aria-label={gt`Side panel position in tall windows`}
           className="flex flex-wrap gap-3"
         >
           {options.map((option) => {
@@ -195,9 +174,7 @@ export function RightPanelNarrowLayoutRow() {
             htmlFor="right-panel-narrow-max-aspect"
             className="text-sm font-medium text-foreground"
           >
-            {gt("Switch when the window is {percent}% as wide as it is tall, or narrower", {
-              percent: maxAspectPercent,
-            })}
+            {gt`Switch when the window is ${{ percent: maxAspectPercent }}% as wide as it is tall, or narrower`}
           </label>
           <div className="relative pt-4">
             {windowOnScale ? (
@@ -207,7 +184,7 @@ export function RightPanelNarrowLayoutRow() {
                 style={{ left: `calc(${windowRatio * 100}% + ${(0.5 - windowRatio) * 1}rem)` }}
               >
                 <span className="whitespace-nowrap text-3xs leading-none text-warning">
-                  {gt("This window")}
+                  {gt`This window`}
                 </span>
                 <span className="mt-0.5 h-5 w-0.5 rounded-full bg-warning" />
               </span>
@@ -221,7 +198,7 @@ export function RightPanelNarrowLayoutRow() {
               step={5}
               value={maxAspectPercent}
               disabled={position === "right"}
-              aria-valuetext={gt("{percent}% as wide as tall", { percent: maxAspectPercent })}
+              aria-valuetext={gt`${{ percent: maxAspectPercent }}% as wide as tall`}
               style={
                 {
                   "--settings-slider-progress": `${thresholdRatio * 100}%`,
@@ -241,13 +218,9 @@ export function RightPanelNarrowLayoutRow() {
             />
           </div>
           <div className="relative flex justify-between text-2xs text-muted-foreground tabular-nums">
-            <span>
-              {gt("{percent}% · tall", { percent: MIN_RIGHT_PANEL_NARROW_MAX_ASPECT_PERCENT })}
-            </span>
-            <span className="absolute left-1/2 -translate-x-1/2">{gt("100% · square")}</span>
-            <span>
-              {gt("{percent}% · wide", { percent: MAX_RIGHT_PANEL_NARROW_MAX_ASPECT_PERCENT })}
-            </span>
+            <span>{gt`${{ percent: MIN_RIGHT_PANEL_NARROW_MAX_ASPECT_PERCENT }}% · tall`}</span>
+            <span className="absolute left-1/2 -translate-x-1/2">{gt`100% · square`}</span>
+            <span>{gt`${{ percent: MAX_RIGHT_PANEL_NARROW_MAX_ASPECT_PERCENT }}% · wide`}</span>
           </div>
           <p className="text-xs text-muted-foreground" data-right-panel-narrow-status>
             {describePlacement()}

@@ -1952,7 +1952,7 @@ function ComposerPromptEditorTiptapInner(
 
   const acceptCompletion = useStableCallback(() => onAcceptCompletion?.());
   const gt = useGT();
-  const completionHint = gt("Press Tab or click to accept");
+  const completionHint = gt`Press Tab or click to accept`;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- pushes the composer's completion into ProseMirror's decoration state
   useEffect(() => {
     if (editor) {

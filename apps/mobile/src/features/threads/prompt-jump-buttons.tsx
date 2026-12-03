@@ -98,7 +98,6 @@ function PromptJumpButton(props: {
         >
           <ControlPill
             accessibilityLabel={props.label}
-            activateOnPressIn
             className={`${BUTTON_CLASS} bg-transparent`}
             icon={props.icon}
             onPress={props.onPress}
@@ -108,7 +107,6 @@ function PromptJumpButton(props: {
         <View className={FLOATING_CONTROL_UNDERLAY}>
           <ControlPill
             accessibilityLabel={props.label}
-            activateOnPressIn
             className={`${BUTTON_CLASS} ${FLOATING_CONTROL_FALLBACK}`}
             icon={props.icon}
             onPress={props.onPress}

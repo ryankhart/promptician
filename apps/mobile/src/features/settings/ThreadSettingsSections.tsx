@@ -69,13 +69,11 @@ export function SettingsLabsRouteScreen() {
         {/* The grey text is drawn by the Android composer only. */}
         {Platform.OS === "android" ? (
           <MachineBetaSection
-            title={gt("Complete prompts as you type")}
+            title={gt`Complete prompts as you type`}
             icon="text.word.spacing"
             capability="promptCompletion"
             setting="promptCompletionEnabled"
-            description={gt(
-              "When you pause while typing a message, grey text after the cursor suggests how to finish it. Tap it to accept. Each pause makes one small request to the machine's text generation model. The switch covers every device connected to this machine.",
-            )}
+            description={gt`When you pause while typing a message, grey text after the cursor suggests how to finish it. Tap it to accept. Each pause makes one small request to the machine's text generation model. The switch covers every device connected to this machine.`}
           />
         ) : null}
         <AgentFeedbackSection />

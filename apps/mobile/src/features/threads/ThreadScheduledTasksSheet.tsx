@@ -10,7 +10,7 @@ import {
   type ScheduledTask,
   type ThreadId,
 } from "@t3tools/contracts";
-import { T, useGT, useLocale, useMessages, Var } from "gt-react-native";
+import { part, plural, T, useGT, useLocale, useMessages, Var } from "gt-react-native";
 import { useCallback, useState } from "react";
 import { Keyboard, Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -56,10 +56,13 @@ export function useThreadScheduledTasksLine(
     Keyboard.dismiss();
     navigation.navigate("ThreadScheduledTasks", { environmentId, threadId });
   };
-  const showAll = gt(
-    "{count, plural, one {Show {count} scheduled task} other {Show all {count} scheduled tasks}}",
+  const showAll = gt`${plural(
     { count: bound.length },
-  );
+    {
+      one: part`Show ${{ count: bound.length }} scheduled task`,
+      other: part`Show all ${{ count: bound.length }} scheduled tasks`,
+    },
+  )}`;
   return {
     key: "scheduled",
     icon: "calendar.badge.clock",
@@ -124,7 +127,7 @@ export function ThreadScheduledTasksSheet({ route }: StaticScreenProps<Scheduled
     if (result._tag === "Failure") {
       if (isAtomCommandInterrupted(result)) return;
       Dialog.alert(
-        action === "run" ? gt("Could not run task") : gt("Could not update task"),
+        action === "run" ? gt`Could not run task` : gt`Could not update task`,
         String(squashAtomCommandFailure(result)),
       );
       // The run posts in the thread under this sheet.
@@ -133,7 +136,7 @@ export function ThreadScheduledTasksSheet({ route }: StaticScreenProps<Scheduled
 
   return (
     <View collapsable={false} className="flex-1 bg-sheet">
-      <SheetHeader title={gt("Scheduled for this thread")} onClose={() => navigation.goBack()} />
+      <SheetHeader title={gt`Scheduled for this thread`} onClose={() => navigation.goBack()} />
       <ScreenContent>
         <ScrollView
           nestedScrollEnabled
@@ -204,12 +207,9 @@ function ScheduledTaskRow(props: {
         </Text>
         <Text className="text-xs text-foreground-muted" numberOfLines={2}>
           {!task.enabled
-            ? gt("{schedule} · Paused", { schedule })
+            ? gt`${{ schedule }} · Paused`
             : task.nextRunAt
-              ? gt("{schedule} · {nextRun}", {
-                  schedule,
-                  nextRun: formatNextScheduledTaskRun(task.nextRunAt, props.now, m),
-                })
+              ? gt`${{ schedule }} · ${{ nextRun: formatNextScheduledTaskRun(task.nextRunAt, props.now, m) }}`
               : schedule}
         </Text>
         {task.blockedByPolicy ? (
@@ -227,7 +227,7 @@ function ScheduledTaskRow(props: {
         {task.schedule.type === "webhook" ? null : (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={gt("Run {title} now", { title: task.title })}
+            accessibilityLabel={gt`Run ${{ title: task.title }} now`}
             accessibilityState={{ disabled: props.disabled, busy: props.running }}
             disabled={props.disabled}
             onPress={props.onRun}
@@ -235,16 +235,14 @@ function ScheduledTaskRow(props: {
             className={`mt-1.5 self-start active:opacity-70 ${props.disabled ? "opacity-50" : ""}`}
           >
             <Text className="font-t3-medium text-sm text-foreground">
-              {props.running ? gt("Starting…") : gt("Run now")}
+              {props.running ? gt`Starting…` : gt`Run now`}
             </Text>
           </Pressable>
         )}
       </View>
       <ThemedSwitch
         accessibilityLabel={
-          task.enabled
-            ? gt("Pause {title}", { title: task.title })
-            : gt("Resume {title}", { title: task.title })
+          task.enabled ? gt`Pause ${{ title: task.title }}` : gt`Resume ${{ title: task.title }}`
         }
         disabled={props.disabled}
         value={task.enabled}

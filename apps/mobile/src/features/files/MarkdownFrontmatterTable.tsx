@@ -3,9 +3,8 @@ import { useState } from "react";
 import { View } from "react-native";
 
 import { AppText as Text } from "../../components/ui/AppText";
-import { FONT_FAMILIES } from "../../lib/fontFamilies";
 import type { NativeMarkdownTextStyle } from "../../native/SelectableMarkdownText";
-import { REVIEW_MONO_FONT_FAMILY } from "../review/reviewDiffRendering";
+import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 
 /**
  * A Markdown file's YAML frontmatter (a SKILL.md's name and description) as one
@@ -19,6 +18,7 @@ export function MarkdownFrontmatterTable(props: {
   // Every key cell takes the widest key's width so the values line up. Each key's own width is
   // kept by key; the table stays invisible (but laid out) until all are in, so values never jump.
   const [keyWidths, setKeyWidths] = useState<ReadonlyMap<string, number>>(() => new Map());
+  const { fontFamilies } = useAppearancePreferences();
   const properties = markdownFrontmatterProperties(props.markdown);
   if (!properties) return null;
   const keyWidth = Math.max(0, ...keyWidths.values());
@@ -46,7 +46,7 @@ export function MarkdownFrontmatterTable(props: {
               className="text-foreground-muted"
               style={{
                 alignSelf: "flex-start",
-                fontFamily: FONT_FAMILIES.medium,
+                fontFamily: fontFamilies.medium,
                 fontSize,
                 lineHeight,
               }}
@@ -72,7 +72,7 @@ export function MarkdownFrontmatterTable(props: {
                   paddingHorizontal: 4,
                   color: textStyle.codeColor,
                   backgroundColor: textStyle.codeBackgroundColor,
-                  fontFamily: REVIEW_MONO_FONT_FAMILY,
+                  fontFamily: textStyle.monoFontFamily,
                   fontSize: fontSize * 0.9,
                   lineHeight,
                 }}

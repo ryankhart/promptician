@@ -1,5 +1,5 @@
 import type { ScheduledTask, ThreadId } from "@t3tools/contracts";
-import { msg } from "gt-react-native";
+import { msg, part, plural } from "gt-react-native";
 
 import { m, type MessageResolver } from "../../i18n/messages";
 
@@ -15,13 +15,13 @@ function formatNextRunBriefly(nextRunAt: number, now: number, resolve: MessageRe
   const next = new Date(nextRunAt);
   const time = next.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
   const days = localCalendarDay(next) - localCalendarDay(new Date(now));
-  if (days === 0) return resolve(msg("Next {time}", { time }));
-  if (days === 1) return resolve(msg("Next tomorrow {time}", { time }));
+  if (days === 0) return resolve(msg`Next ${{ time }}`);
+  if (days === 1) return resolve(msg`Next tomorrow ${{ time }}`);
   const day =
     days <= 6
       ? next.toLocaleDateString([], { weekday: "short" })
       : next.toLocaleDateString([], { month: "short", day: "numeric" });
-  return resolve(msg("Next {day} {time}", { day, time }));
+  return resolve(msg`Next ${{ day }} ${{ time }}`);
 }
 
 function upcomingAt(task: ScheduledTask): number | null {
@@ -78,10 +78,7 @@ export function summarizeThreadScheduledTasks(
   if (nextAt !== null) {
     return {
       label: resolve(
-        msg("{nextRun} · {title}", {
-          nextRun: formatNextRunBriefly(nextAt, now, resolve),
-          title: next.title,
-        }),
+        msg`${{ nextRun: formatNextRunBriefly(nextAt, now, resolve) }} · ${{ title: next.title }}`,
       ),
       moreCount: sorted.length - 1,
     };
@@ -90,15 +87,22 @@ export function summarizeThreadScheduledTasks(
   return {
     label: sorted.every((task) => !task.enabled)
       ? resolve(
-          msg(
-            "{count, plural, one {{count} scheduled task paused} other {{count} scheduled tasks paused}}",
+          msg`${plural(
             { count },
-          ),
+            {
+              one: part`${{ count }} scheduled task paused`,
+              other: part`${{ count }} scheduled tasks paused`,
+            },
+          )}`,
         )
       : resolve(
-          msg("{count, plural, one {{count} scheduled task} other {{count} scheduled tasks}}", {
-            count,
-          }),
+          msg`${plural(
+            { count },
+            {
+              one: part`${{ count }} scheduled task`,
+              other: part`${{ count }} scheduled tasks`,
+            },
+          )}`,
         ),
     moreCount: 0,
   };

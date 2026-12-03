@@ -547,7 +547,7 @@ export function useSettingsRestore(onRestored?: () => void) {
     ...(settings.rightPanelNarrowPosition !== DEFAULT_UNIFIED_SETTINGS.rightPanelNarrowPosition ||
     settings.rightPanelNarrowMaxAspectPercent !==
       DEFAULT_UNIFIED_SETTINGS.rightPanelNarrowMaxAspectPercent
-      ? [gt("Side panel in tall windows")]
+      ? [gt`Side panel in tall windows`]
       : []),
     ...(settings.htmlPreviewWidth !== DEFAULT_UNIFIED_SETTINGS.htmlPreviewWidth
       ? [gt`HTML preview width`]
