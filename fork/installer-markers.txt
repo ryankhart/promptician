@@ -3,7 +3,7 @@
 # A line that starts with "!" must NOT appear: wording the fork replaces.
 New thread button
 Search Google for
-suggested next messages, including skills and commands
+one to add it to your message
 Add to your message
 w-0 border-b border-border/60 font-medium text-muted-foreground
 t3/compose
