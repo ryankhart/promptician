@@ -318,14 +318,15 @@ export function SuspenseShikiCodeBlock({
 }
 
 /** A prose diff with each replaced line merged: removed words struck through in red beside the added words in green. */
-function ProseInlineDiffLines({ lines }: { lines: ReadonlyArray<InlineDiffLine> }) {
+export function ProseInlineDiffLines({ lines }: { lines: ReadonlyArray<InlineDiffLine> }) {
   return (
     <div className="chat-markdown-shiki">
       <pre className="shiki" tabIndex={0}>
         <code>
-          {lines.map((line) => (
+          {lines.map((line, index) => (
             <React.Fragment key={line.key}>
-              {line.key > 0 ? "\n" : null}
+              {/* The Diff panel starts past the file's header lines, so the first key isn't 0. */}
+              {index > 0 ? "\n" : null}
               {line.kind === "merged" ? (
                 <span className="line chat-prose-diff-merged">
                   <span className="chat-prose-diff-marker">{line.marker}</span>

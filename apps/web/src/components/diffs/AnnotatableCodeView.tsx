@@ -8,6 +8,9 @@ import type {
 } from "@pierre/diffs";
 import type { CodeViewHandle, CodeViewProps } from "@pierre/diffs/react";
 import type { EnvironmentId, ProjectId, ScopedThreadRef } from "@t3tools/contracts";
+import type { InlineDiffLine } from "@t3tools/shared/proseInlineDiff";
+import { useGT } from "gt-react";
+import { PilcrowIcon, Rows2Icon } from "lucide-react";
 import { useState, type ReactNode, type Ref } from "react";
 
 import { type DraftId, useComposerDraftStore } from "~/composerDraftStore";
@@ -18,7 +21,12 @@ import {
   type ReviewCommentContext,
 } from "~/reviewCommentContext";
 
+import { proseInlineDiffForFile } from "~/lib/proseDiffPanel";
+
+import { ProseInlineDiffLines } from "../chat/MarkdownCodeBlock";
 import { nextFileCommentId } from "../files/fileCommentAnnotations";
+import { Button } from "../ui/button";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { DiffCommentAnnotation } from "./DiffCommentAnnotation";
 import { StyledDiffCodeView, type StyledDiffCodeViewOptions } from "./StyledDiffCodeView";
 
@@ -33,11 +41,41 @@ interface DiffCommentAnnotationEntry {
 interface DiffCommentAnnotationGroup {
   entries: DiffCommentAnnotationEntry[];
   imagePath?: string;
+  /** A Markdown or text file shown with each edit on one line, in place of its rows. */
+  proseLines?: ReadonlyArray<InlineDiffLine>;
 }
 
 type DiffCommentLineAnnotation = DiffLineAnnotation<DiffCommentAnnotationGroup>;
 export type AnnotatableCodeViewHandle = CodeViewHandle<DiffCommentAnnotationGroup, undefined>;
 const EMPTY_REVIEW_COMMENTS: ReadonlyArray<ReviewCommentContext> = [];
+
+/** A file drawn as nothing but a file-level annotation has no rows for Pierre to count, so its "-0 +0" is hidden. */
+const PROSE_INLINE_HEADER_CSS = `[data-diffs-header]:has(~ pre [data-line-annotation="-1,-1"]):not(:has(~ pre [data-line-type])) :is([data-additions-count], [data-deletions-count]) { display: none; }`;
+
+/** The header counts Pierre would show for the file's real rows, in its order and look. */
+function ProseInlineDiffCounts({ fileDiff }: { fileDiff: FileDiffMetadata }) {
+  const gt = useGT();
+  let additions = 0;
+  let deletions = 0;
+  for (const hunk of fileDiff.hunks) {
+    additions += hunk.additionLines;
+    deletions += hunk.deletionLines;
+  }
+  return (
+    <span
+      role="group"
+      aria-label={gt`${{ additions }} additions, ${{ deletions }} deletions`}
+      className="inline-flex items-center gap-1 font-mono text-2xs leading-none tabular-nums"
+    >
+      {deletions > 0 || additions === 0 ? (
+        <span className="text-diff-deletion-foreground">-{deletions}</span>
+      ) : null}
+      {additions > 0 || deletions === 0 ? (
+        <span className="text-diff-addition-foreground">+{additions}</span>
+      ) : null}
+    </span>
+  );
+}
 
 function annotationSide(range: SelectedLineRange): AnnotationSide {
   return (range.endSide ?? range.side) === "deletions" ? "deletions" : "additions";
@@ -132,6 +170,15 @@ export function AnnotatableCodeView({
   imagePreviewPath,
   renderImagePreview,
 }: AnnotatableCodeViewProps) {
+  const gt = useGT();
+  // Markdown and text files show each edit on one line unless switched back to the usual rows.
+  const [standardViewPaths, setStandardViewPaths] = useState<ReadonlySet<string>>(new Set());
+  const toggleStandardView = (filePath: string) =>
+    setStandardViewPaths((paths) => {
+      const next = new Set(paths);
+      if (!next.delete(filePath)) next.add(filePath);
+      return next;
+    });
   const addReviewComment = useComposerDraftStore((store) => store.addReviewComment);
   const removeReviewComment = useComposerDraftStore((store) => store.removeReviewComment);
   const reviewComments = useComposerDraftStore(
@@ -166,6 +213,27 @@ export function AnnotatableCodeView({
   }
   const items: CodeViewDiffItem<DiffCommentAnnotationGroup>[] = files.map(
     ({ fileDiff, filePath, fileKey, fileVersion, collapsed }) => {
+      const proseLines = standardViewPaths.has(filePath) ? null : proseInlineDiffForFile(fileDiff);
+      if (proseLines) {
+        // The file's own rows are hidden and its merged lines sit where an image preview would.
+        return {
+          id: fileKey,
+          type: "diff",
+          fileDiff: {
+            ...fileDiff,
+            hunks: [],
+            splitLineCount: 0,
+            unifiedLineCount: 0,
+            // Pierre caches renders by this key; the real rows must not reuse this empty one.
+            ...(fileDiff.cacheKey ? { cacheKey: `${fileDiff.cacheKey}:prose-inline` } : {}),
+          },
+          annotations: [
+            { side: "additions" as const, lineNumber: 0, metadata: { entries: [], proseLines } },
+          ],
+          collapsed,
+          version: fnv1a32(`${fileVersion}:${collapsed ? "1" : "0"}:prose-inline`),
+        };
+      }
       const persisted = reviewComments
         .filter(
           (comment) =>
@@ -280,13 +348,19 @@ export function AnnotatableCodeView({
       {...(viewerRef ? { viewerRef } : {})}
       {...(onScroll ? { onScroll } : {})}
       {...(className ? { className } : {})}
-      {...(unsafeCSSExtra ? { unsafeCSSExtra } : {})}
-      {...(renderHeaderMetadata
-        ? {
-            renderHeaderMetadata: (item: CodeViewItem<DiffCommentAnnotationGroup>) =>
-              item.type === "diff" ? renderHeaderMetadata(item.fileDiff) : null,
-          }
-        : {})}
+      unsafeCSSExtra={
+        unsafeCSSExtra ? `${unsafeCSSExtra}\n${PROSE_INLINE_HEADER_CSS}` : PROSE_INLINE_HEADER_CSS
+      }
+      renderHeaderMetadata={(item: CodeViewItem<DiffCommentAnnotationGroup>) => {
+        if (item.type !== "diff") return null;
+        if (renderHeaderMetadata) return renderHeaderMetadata(item.fileDiff);
+        // Pierre counts the rows it draws, and the one-line view draws none.
+        const file = filesByKey.get(item.id);
+        if (item.fileDiff.hunks.length > 0 || !file || !proseInlineDiffForFile(file.fileDiff)) {
+          return null;
+        }
+        return <ProseInlineDiffCounts fileDiff={file.fileDiff} />;
+      }}
       {...(renderCodeViewFooter ? { renderCodeViewFooter } : {})}
       items={items}
       selectedLines={selectedLines}
@@ -299,15 +373,47 @@ export function AnnotatableCodeView({
         onItemCollapsedChange: (_item, nextItem) =>
           onFileCollapsedChange(nextItem.id, nextItem.collapsed === true),
       }}
-      renderHeaderFilenameSuffix={(item) =>
-        item.type === "diff" ? renderHeaderFilenameSuffix(item.fileDiff) : null
-      }
+      renderHeaderFilenameSuffix={(item) => {
+        if (item.type !== "diff") return null;
+        const file = filesByKey.get(item.id);
+        const canShowInline = file !== undefined && proseInlineDiffForFile(file.fileDiff) !== null;
+        const inline = canShowInline && !standardViewPaths.has(file.filePath);
+        return (
+          <>
+            {renderHeaderFilenameSuffix(item.fileDiff)}
+            {canShowInline ? (
+              <SharedTooltipTrigger
+                render={
+                  <Button
+                    size="icon-micro"
+                    variant="ghost-muted"
+                    data-prose-diff-toggle
+                    aria-pressed={inline}
+                    aria-label={inline ? gt`Show the usual diff` : gt`Show edits on one line`}
+                    onClick={() => toggleStandardView(file.filePath)}
+                  />
+                }
+                label={<p>{inline ? gt`Show the usual diff` : gt`Show edits on one line`}</p>}
+              >
+                {inline ? <Rows2Icon className="size-3" /> : <PilcrowIcon className="size-3" />}
+              </SharedTooltipTrigger>
+            ) : null}
+          </>
+        );
+      }}
       renderHeaderPrefix={(item) =>
         item.type === "diff"
           ? renderHeaderPrefix(item.fileDiff, item.id, item.collapsed === true)
           : null
       }
       renderAnnotation={(...[annotation]) => {
+        if (annotation.metadata.proseLines !== undefined) {
+          return (
+            <div className="chat-prose-diff-panel">
+              <ProseInlineDiffLines lines={annotation.metadata.proseLines} />
+            </div>
+          );
+        }
         if (annotation.metadata.imagePath !== undefined) {
           return renderImagePreview?.(annotation.metadata.imagePath) ?? null;
         }

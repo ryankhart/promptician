@@ -2329,6 +2329,17 @@ code {
   text-decoration: none;
 }
 
+/* The Diff panel's one-line view of a Markdown or text file: wraps like prose, in the panel's code size. */
+.chat-prose-diff-panel pre {
+  margin: 0;
+  padding: 6px 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: var(--font-mono);
+  font-size: var(--diffs-font-size, 12px);
+  line-height: 1.6;
+}
+
 /* Plain-text fences override the highlighter's inline foreground colors. */
 :is(.chat-markdown, .composer-tiptap)
   .chat-markdown-codeblock:is(
