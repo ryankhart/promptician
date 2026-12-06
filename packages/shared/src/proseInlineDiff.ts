@@ -81,39 +81,72 @@ function isFileHeaderPair(lines: ReadonlyArray<string>, index: number): boolean 
   return lines[index]?.startsWith("--- ") === true && lines[index + 1]?.startsWith("+++ ") === true;
 }
 
-/** Joins whitespace that sits between two changes into the change, so a reworded phrase reads as one swap. */
-function mergeSegments(
-  parts: ReadonlyArray<{ value: string; added?: boolean; removed?: boolean }>,
-): RawSegment[] | null {
-  const raw: RawSegment[] = parts.map((part) => ({
-    kind: part.removed ? "deletion" : part.added ? "addition" : "same",
-    text: part.value,
-  }));
-  const isChange = (segment: RawSegment | undefined) =>
-    segment !== undefined && segment.kind !== "same";
+// Unchanged text this short between two changes is folded into one swap, so
+// "[-, plans-] or [-interim findings-]{+plans+}" reads as one rewritten phrase.
+const MAX_FOLDED_GAP_WORDS = 2;
+const MAX_FOLDED_GAP_LENGTH = 15;
+// When at least this share of a line's words changed, everything between its
+// first and last change becomes one swap: a rewrite reads better whole than
+// as alternating scraps.
+const REWRITE_SHARE = 0.5;
+
+type Piece =
+  | { readonly kind: "same"; readonly text: string }
+  | { readonly kind: "change"; readonly deletion: string; readonly addition: string };
+
+function wordCount(text: string): number {
+  return text.match(/[\p{L}\p{N}][\p{L}\p{N}'’_-]*/gu)?.length ?? 0;
+}
+
+/** Joins two changes and the unchanged text between them into one swap. */
+function fold(left: Piece & { kind: "change" }, gap: string, right: Piece & { kind: "change" }) {
+  // The gap stays on both sides, so old and new text each still read in full.
+  return {
+    kind: "change" as const,
+    deletion: left.deletion + gap + right.deletion,
+    addition: left.addition + gap + right.addition,
+  };
+}
+
+function foldGaps(pieces: Piece[], shouldFold: (gap: string) => boolean): Piece[] {
+  const result: Piece[] = [];
+  for (const piece of pieces) {
+    const gap = result.at(-1);
+    const left = result.at(-2);
+    if (
+      piece.kind === "change" &&
+      gap?.kind === "same" &&
+      left?.kind === "change" &&
+      shouldFold(gap.text)
+    ) {
+      result.splice(-2, 2, fold(left, gap.text, piece));
+    } else {
+      result.push(piece);
+    }
+  }
+  return result;
+}
+
+function toSegments(pieces: ReadonlyArray<Piece>): RawSegment[] {
   const segments: RawSegment[] = [];
-  let sharesWords = false;
-  let index = 0;
-  while (index < raw.length) {
-    const segment = raw[index]!;
-    if (!isChange(segment)) {
-      if (/[\p{L}\p{N}]/u.test(segment.text)) sharesWords = true;
-      segments.push(segment);
-      index += 1;
+  for (const piece of pieces) {
+    if (piece.kind === "same") {
+      segments.push(piece);
       continue;
     }
-    let deletion = "";
-    let addition = "";
-    for (; index < raw.length; index += 1) {
-      const part = raw[index]!;
-      if (part.kind === "deletion") deletion += part.text;
-      else if (part.kind === "addition") addition += part.text;
-      else if (/^\s+$/.test(part.text) && isChange(raw[index + 1])) {
-        if (deletion) deletion += part.text;
-        if (addition) addition += part.text;
-      } else break;
+    let { deletion, addition } = piece;
+    // Whitespace both sides start or end with is unchanged text around the swap.
+    let leading = "";
+    while (
+      deletion.length > leading.length &&
+      addition.length > leading.length &&
+      /\s/.test(deletion[leading.length]!) &&
+      deletion[leading.length] === addition[leading.length]
+    ) {
+      leading += deletion[leading.length];
     }
-    // Whitespace both sides end with is unchanged text before the next word.
+    deletion = deletion.slice(leading.length);
+    addition = addition.slice(leading.length);
     let trailing = "";
     while (
       deletion.length > trailing.length &&
@@ -123,20 +156,72 @@ function mergeSegments(
     ) {
       trailing = deletion.at(-1 - trailing.length)! + trailing;
     }
-    if (deletion.length > trailing.length)
-      segments.push({
-        kind: "deletion",
-        text: deletion.slice(0, deletion.length - trailing.length),
-      });
-    if (addition.length > trailing.length)
-      segments.push({
-        kind: "addition",
-        text: addition.slice(0, addition.length - trailing.length),
-      });
+    deletion = deletion.slice(0, deletion.length - trailing.length);
+    addition = addition.slice(0, addition.length - trailing.length);
+    // A side that is only folded-in spaces was a pure removal or insertion.
+    if (!deletion.trim()) [deletion, trailing] = ["", deletion + trailing];
+    if (!addition.trim()) [addition, trailing] = ["", addition + trailing];
+    if (leading) segments.push({ kind: "same", text: leading });
+    if (deletion) segments.push({ kind: "deletion", text: deletion });
+    if (addition) segments.push({ kind: "addition", text: addition });
     if (trailing) segments.push({ kind: "same", text: trailing });
   }
+  return segments;
+}
+
+/**
+ * Turns a word diff into the merged line's segments. Changes next to each
+ * other become one swap (removed words, then added words); short unchanged
+ * gaps between changes are folded in; a mostly rewritten line becomes one swap.
+ */
+function mergeSegments(
+  parts: ReadonlyArray<{ value: string; added?: boolean; removed?: boolean }>,
+): RawSegment[] | null {
+  let pieces: Piece[] = [];
+  for (const part of parts) {
+    const last = pieces.at(-1);
+    if (!part.added && !part.removed) {
+      pieces.push({ kind: "same", text: part.value });
+    } else if (last?.kind === "change") {
+      pieces[pieces.length - 1] = {
+        kind: "change",
+        deletion: last.deletion + (part.removed ? part.value : ""),
+        addition: last.addition + (part.added ? part.value : ""),
+      };
+    } else {
+      pieces.push({
+        kind: "change",
+        deletion: part.removed ? part.value : "",
+        addition: part.added ? part.value : "",
+      });
+    }
+  }
   // Shared punctuation alone (`();`, `.`) doesn't make two lines versions of each other.
-  return sharesWords ? segments : null;
+  if (!pieces.some((piece) => piece.kind === "same" && /[\p{L}\p{N}]/u.test(piece.text))) {
+    return null;
+  }
+  if (!pieces.some((piece) => piece.kind === "change")) return null;
+  const sameWords = pieces.reduce(
+    (sum, piece) => sum + (piece.kind === "same" ? wordCount(piece.text) : 0),
+    0,
+  );
+  const changedWords = pieces.reduce(
+    (sum, piece) =>
+      sum +
+      (piece.kind === "change"
+        ? Math.max(wordCount(piece.deletion), wordCount(piece.addition))
+        : 0),
+    0,
+  );
+  const rewritten = changedWords / (changedWords + sameWords) >= REWRITE_SHARE;
+  pieces = foldGaps(
+    pieces,
+    (gap) =>
+      rewritten ||
+      /^\s+$/.test(gap) ||
+      (wordCount(gap) <= MAX_FOLDED_GAP_WORDS && gap.length <= MAX_FOLDED_GAP_LENGTH),
+  );
+  return toSegments(pieces);
 }
 
 function mergePair(removedLine: string, addedLine: string, timeoutMs: number): RawLine | null {

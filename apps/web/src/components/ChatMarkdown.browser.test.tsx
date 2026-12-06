@@ -433,9 +433,9 @@ it("shows each edit of a Markdown file's diff on one line", async () => {
     [...merged.querySelectorAll("del, ins")].map(
       (word) => `${word.tagName === "INS" ? "+" : "-"}${word.textContent}`,
     ),
-  ).toEqual(["-silently", "+quietly", "+any ", "-, plans ", "-interim findings", "+plans"]);
+  ).toEqual(["-silently", "+quietly", "+any ", "-, plans or interim findings", "+ or plans"]);
   expect(merged.textContent).toBe(
-    "±- Work silentlyquietly: no text between any tool calls (no narration, plans or interim findingsplans).",
+    "±- Work silentlyquietly: no text between any tool calls (no narration, plans or interim findings or plans).",
   );
   expect(block()!.querySelector(".chat-prose-diff-addition")?.textContent).toBe(
     "+- A brand new rule.",

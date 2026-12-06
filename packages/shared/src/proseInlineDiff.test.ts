@@ -66,6 +66,45 @@ describe("buildProseInlineDiff", () => {
     );
   });
 
+  it("folds a short unchanged word between two changes into one swap", () => {
+    const code = [
+      "--- a/a.md",
+      "+++ b/a.md",
+      "-Work silently (no narration, plans or interim findings) between tool calls today.",
+      "+Work silently (no narration or plans) between tool calls today.",
+    ].join("\n");
+
+    expect(show(buildProseInlineDiff(code))?.at(-1)).toBe(
+      "±Work silently (no narration[-, plans or interim findings-]{+ or plans+}) between tool calls today.",
+    );
+  });
+
+  it("keeps two far-apart edits in a long line as separate swaps", () => {
+    const code = [
+      "--- a/a.md",
+      "+++ b/a.md",
+      "-Use high effort for the first pass, then review every changed file and report the result in one short line.",
+      "+Use xhigh effort for the first pass, then review every changed file and report the outcome in one short line.",
+    ].join("\n");
+
+    expect(show(buildProseInlineDiff(code))?.at(-1)).toBe(
+      "±Use [-high-]{+xhigh+} effort for the first pass, then review every changed file and report the [-result-]{+outcome+} in one short line.",
+    );
+  });
+
+  it("shows a mostly rewritten line as one swap between its unchanged ends", () => {
+    const code = [
+      "--- a/a.md",
+      "+++ b/a.md",
+      "-- Names: offer a few options with a pick and say why.",
+      "+- Names: group options by style, mark your pick, and explain.",
+    ].join("\n");
+
+    expect(show(buildProseInlineDiff(code))?.at(-1)).toBe(
+      "±- Names: [-offer a few options with a pick and say why-]{+group options by style, mark your pick, and explain+}.",
+    );
+  });
+
   it("leaves code files as separate lines", () => {
     const code = ["--- a/src/a.ts", "+++ b/src/a.ts", "-const a = 1;", "+const a = 2;"].join("\n");
 
@@ -128,5 +167,36 @@ describe("buildProseInlineDiff", () => {
     const code = ["--- /dev/null", "+++ b/new.md", "+# New", "+Body"].join("\n");
 
     expect(buildProseInlineDiff(code)).toBeNull();
+  });
+});
+
+describe("buildProseInlineDiff text", () => {
+  it("still spells out both the old and the new line in full", () => {
+    const pairs = [
+      [
+        "Work silently (no narration, plans or interim findings) here.",
+        "Work silently (no narration or plans) here.",
+      ],
+      [
+        "- Names: offer a few options with a pick and say why.",
+        "- Names: group options by style, mark your pick, and explain.",
+      ],
+      ["alpha beta gamma delta epsilon", "alpha gamma epsilon zeta"],
+      ["one two three four", "one 2 three 4 five"],
+    ];
+    for (const [before, after] of pairs) {
+      const merged = buildProseInlineDiff(
+        ["--- a/a.md", "+++ b/a.md", `-${before}`, `+${after}`].join("\n"),
+      )!.at(-1)!;
+      expect(merged.kind).toBe("merged");
+      if (merged.kind !== "merged") continue;
+      const read = (skip: string) =>
+        merged.segments
+          .filter((segment) => segment.kind !== skip)
+          .map((segment) => segment.text)
+          .join("");
+      expect(read("addition")).toBe(before);
+      expect(read("deletion")).toBe(after);
+    }
   });
 });
