@@ -412,6 +412,38 @@ it("highlights the changed words of a diff fence once its fence closes", async (
   await vi.waitFor(() => expect(changedWords(screen.container)).toEqual(["-high", "+xhigh"]));
 });
 
+it("shows each edit of a Markdown file's diff on one line", async () => {
+  setup();
+  await using screen = await renderText(
+    [
+      "```diff",
+      "--- a/instructions.md",
+      "+++ b/instructions.md",
+      " ## Reporting",
+      "-- Work silently: no text between tool calls (no narration, plans or interim findings).",
+      "+- Work quietly: no text between any tool calls (no narration or plans).",
+      "+- A brand new rule.",
+      "```",
+    ].join("\n"),
+  );
+  const block = () => screen.container.querySelector(".chat-markdown-shiki");
+  await vi.waitFor(() => expect(block()?.querySelector(".chat-prose-diff-merged")).not.toBeNull());
+  const merged = block()!.querySelector(".chat-prose-diff-merged")!;
+  expect(
+    [...merged.querySelectorAll("del, ins")].map(
+      (word) => `${word.tagName === "INS" ? "+" : "-"}${word.textContent}`,
+    ),
+  ).toEqual(["-silently", "+quietly", "+any ", "-, plans ", "-interim findings", "+plans"]);
+  expect(merged.textContent).toBe(
+    "±- Work silentlyquietly: no text between any tool calls (no narration, plans or interim findingsplans).",
+  );
+  expect(block()!.querySelector(".chat-prose-diff-addition")?.textContent).toBe(
+    "+- A brand new rule.",
+  );
+  // Two headers, the context line, the merged line and the new line.
+  expect(block()!.querySelectorAll(".line")).toHaveLength(5);
+});
+
 describe("Markdown fence previews", () => {
   it.each(["markdown", "md"])(
     "switches a %s fence between source and rendered Markdown",

@@ -2309,6 +2309,26 @@ code {
   background-color: color-mix(in srgb, var(--diff-addition) 45%, transparent);
 }
 
+/* A prose diff (Markdown, text) with each replaced line merged into one. */
+.chat-markdown-shiki .chat-prose-diff-deletion {
+  color: var(--diff-deletion);
+}
+.chat-markdown-shiki .chat-prose-diff-addition {
+  color: var(--diff-addition);
+}
+.chat-markdown-shiki .chat-prose-diff-meta {
+  color: var(--muted-foreground);
+}
+.chat-markdown-shiki .chat-prose-diff-marker {
+  color: var(--muted-foreground);
+}
+.chat-markdown-shiki .chat-prose-diff-merged :is(del, ins) {
+  text-decoration-thickness: 1px;
+}
+.chat-markdown-shiki .chat-prose-diff-merged ins {
+  text-decoration: none;
+}
+
 /* Plain-text fences override the highlighter's inline foreground colors. */
 :is(.chat-markdown, .composer-tiptap)
   .chat-markdown-codeblock:is(

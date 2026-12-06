@@ -219,6 +219,10 @@
       "types": "./src/diffWordHighlights.ts",
       "import": "./src/diffWordHighlights.ts"
     },
+    "./proseInlineDiff": {
+      "types": "./src/proseInlineDiff.ts",
+      "import": "./src/proseInlineDiff.ts"
+    },
     "./String": {
       "types": "./src/String.ts",
       "import": "./src/String.ts"

@@ -34,3 +34,4 @@ as-written
 scenario|lorebook
 chat-diff-word-addition
 composer-ghost-completion
+chat-prose-diff-merged

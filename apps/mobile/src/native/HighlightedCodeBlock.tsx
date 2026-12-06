@@ -2,6 +2,7 @@ import { msg, useGT, useMessages } from "gt-react-native";
 import { use, useMemo, useState } from "react";
 import { Pressable, ScrollView, Text } from "react-native";
 import type { MarkdownStyle } from "react-native-enriched-markdown";
+import { buildProseInlineDiff, type InlineDiffLine } from "@t3tools/shared/proseInlineDiff";
 
 import { Menu } from "../components/ui/Menu";
 import { useMarkdownCodeHighlight } from "../features/threads/markdownCodeHighlightState";
@@ -39,6 +40,60 @@ const DIFF_WORD_BACKGROUNDS = {
   light: { deletion: "rgba(244, 63, 94, 0.28)", addition: "rgba(16, 185, 129, 0.28)" },
   dark: { deletion: "rgba(244, 63, 94, 0.42)", addition: "rgba(16, 185, 129, 0.42)" },
 } as const;
+
+// Whole removed and added lines of a prose diff, matching the highlighter's diff colors.
+const DIFF_LINE_COLORS = {
+  light: { deletion: "rgb(225, 29, 72)", addition: "rgb(5, 150, 105)" },
+  dark: { deletion: "rgb(251, 113, 133)", addition: "rgb(52, 211, 153)" },
+} as const;
+
+/** A prose diff with each replaced line merged: removed words struck through in red beside the added words in green. */
+function proseDiffLineElements(
+  lines: ReadonlyArray<InlineDiffLine>,
+  scheme: HighlightScheme,
+  textColor: string | undefined,
+) {
+  return lines.flatMap((line) => {
+    const separator = line.key > 0 ? "\n" : "";
+    if (line.kind !== "merged") {
+      const color =
+        line.kind === "deletion" || line.kind === "addition"
+          ? DIFF_LINE_COLORS[scheme][line.kind]
+          : undefined;
+      return [
+        separator,
+        <Text
+          key={line.key}
+          style={color ? { color } : line.kind === "meta" ? { opacity: 0.6 } : undefined}
+        >
+          {line.text}
+        </Text>,
+      ];
+    }
+    return [
+      separator,
+      <Text key={line.key}>
+        <Text style={{ opacity: 0.6 }}>{line.marker}</Text>
+        {line.segments.map((segment) =>
+          segment.kind === "same" ? (
+            segment.text
+          ) : (
+            <Text
+              key={segment.key}
+              style={{
+                color: textColor,
+                backgroundColor: DIFF_WORD_BACKGROUNDS[scheme][segment.kind],
+                textDecorationLine: segment.kind === "deletion" ? "line-through" : "none",
+              }}
+            >
+              {segment.text}
+            </Text>
+          ),
+        )}
+      </Text>,
+    ];
+  });
+}
 
 // The native block's long-press menu, with its labels and iOS symbols.
 const CODE_MENU_ACTIONS = [
@@ -78,6 +133,11 @@ export function HighlightedCodeBlock(props: {
     () => (lines && markChangedWords ? markDiffFenceWords(code, lines) : lines),
     [code, lines, markChangedWords],
   );
+  // A finished diff of a prose file (Markdown, text) shows each edit on one line.
+  const proseLines = useMemo(
+    () => (markChangedWords ? buildProseInlineDiff(code) : null),
+    [code, markChangedWords],
+  );
   const text = (
     // Not selectable: as in the native block, a long-press opens the copy menu instead.
     <Text
@@ -88,34 +148,36 @@ export function HighlightedCodeBlock(props: {
         lineHeight: codeStyle.lineHeight,
       }}
     >
-      {(tokens ? withTokenStarts<DiffFenceToken>(tokens) : undefined)?.flatMap(
-        (line, lineIndex) => {
-          const separator = lineIndex > 0 ? "\n" : "";
-          return [
-            separator,
-            ...line.map(({ token, start }) => {
-              return (
-                <Text
-                  key={start}
-                  style={
-                    token.diffWord
-                      ? {
-                          // Plain text color on the stronger background, as on desktop.
-                          color: codeStyle.color,
-                          backgroundColor: DIFF_WORD_BACKGROUNDS[props.scheme][token.diffWord],
-                        }
-                      : token.color
-                        ? { color: token.color }
-                        : undefined
-                  }
-                >
-                  {token.content}
-                </Text>
-              );
-            }),
-          ];
-        },
-      ) ?? code}
+      {proseLines
+        ? proseDiffLineElements(proseLines, props.scheme, codeStyle.color)
+        : ((tokens ? withTokenStarts<DiffFenceToken>(tokens) : undefined)?.flatMap(
+            (line, lineIndex) => {
+              const separator = lineIndex > 0 ? "\n" : "";
+              return [
+                separator,
+                ...line.map(({ token, start }) => {
+                  return (
+                    <Text
+                      key={start}
+                      style={
+                        token.diffWord
+                          ? {
+                              // Plain text color on the stronger background, as on desktop.
+                              color: codeStyle.color,
+                              backgroundColor: DIFF_WORD_BACKGROUNDS[props.scheme][token.diffWord],
+                            }
+                          : token.color
+                            ? { color: token.color }
+                            : undefined
+                      }
+                    >
+                      {token.content}
+                    </Text>
+                  );
+                }),
+              ];
+            },
+          ) ?? code)}
     </Text>
   );
   // Inside the scroller: on iOS an ancestor JS responder disables a ScrollView's panning.

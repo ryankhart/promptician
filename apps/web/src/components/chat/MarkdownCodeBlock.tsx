@@ -2,6 +2,7 @@ import { useGT } from "gt-react";
 import { PlayIcon, WrapTextIcon, CheckIcon, CopyIcon } from "lucide-react";
 import { toHtml } from "hast-util-to-html";
 import React, { use, useEffect, useState, type ReactNode } from "react";
+import { buildProseInlineDiff, type InlineDiffLine } from "@t3tools/shared/proseInlineDiff";
 
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
 import { useClientSettings } from "../../hooks/useSettings";
@@ -286,6 +287,9 @@ export function SuspenseShikiCodeBlock({
   const [hasStreamed, setHasStreamed] = useState(isStreaming);
   if (isStreaming && !hasStreamed) setHasStreamed(true);
   const language = extractFenceLanguage(className);
+  // A finished diff of a prose file (Markdown, text) shows each edit on one line.
+  const proseLines = language === "diff" && !isStreaming ? buildProseInlineDiff(code) : null;
+  if (proseLines) return <ProseInlineDiffLines lines={proseLines} />;
   const cacheKey = createHighlightCacheKey(code, language, themeName);
   // Once lines are mounted individually, keep that renderer when streaming
   // finishes so switching to cached HTML cannot clear an existing selection.
@@ -310,6 +314,43 @@ export function SuspenseShikiCodeBlock({
       isStreaming={isStreaming}
       preserveLines={isStreaming || hasStreamed}
     />
+  );
+}
+
+/** A prose diff with each replaced line merged: removed words struck through in red beside the added words in green. */
+function ProseInlineDiffLines({ lines }: { lines: ReadonlyArray<InlineDiffLine> }) {
+  return (
+    <div className="chat-markdown-shiki">
+      <pre className="shiki" tabIndex={0}>
+        <code>
+          {lines.map((line) => (
+            <React.Fragment key={line.key}>
+              {line.key > 0 ? "\n" : null}
+              {line.kind === "merged" ? (
+                <span className="line chat-prose-diff-merged">
+                  <span className="chat-prose-diff-marker">{line.marker}</span>
+                  {line.segments.map((segment) =>
+                    segment.kind === "same" ? (
+                      segment.text
+                    ) : segment.kind === "deletion" ? (
+                      <del key={segment.key} className="chat-diff-word chat-diff-word-deletion">
+                        {segment.text}
+                      </del>
+                    ) : (
+                      <ins key={segment.key} className="chat-diff-word chat-diff-word-addition">
+                        {segment.text}
+                      </ins>
+                    ),
+                  )}
+                </span>
+              ) : (
+                <span className={`line chat-prose-diff-${line.kind}`}>{line.text}</span>
+              )}
+            </React.Fragment>
+          ))}
+        </code>
+      </pre>
+    </div>
   );
 }
 
