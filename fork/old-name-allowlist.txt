@@ -49,6 +49,7 @@ server	T3 Code server
 
 # Literals that are only the name. Server: the default app name and comparisons against it,
 # the official build's name, client names given to provider programs (Codex, Antigravity, Muse)
-# and the git author of local checkpoints. Desktop: the default name and the run-time swap.
-server	T3 Code	15
+# and the git author of local checkpoints and of peer handoff snapshots (MT Code 0.1.69).
+# Desktop: the default name and the run-time swap.
+server	T3 Code	17
 desktop	T3 Code	4
