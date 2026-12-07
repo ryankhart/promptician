@@ -142,6 +142,11 @@ import * as EnvironmentTheme from "./environmentTheme.ts";
 import * as Keybindings from "./keybindings.ts";
 import * as ExternalLauncher from "./process/externalLauncher.ts";
 import * as ThreadManagementService from "./orchestration-v2/ThreadManagementService.ts";
+import {
+  connectionSentFrom,
+  withCommandSentFrom,
+  withSentFrom,
+} from "./orchestration-v2/messageSentFrom.ts";
 import * as ThreadViewers from "./orchestration-v2/ThreadViewers.ts";
 import * as CommandOutputHub from "./orchestration-v2/CommandOutputHub.ts";
 import * as McpAppRequests from "./mcpApps/McpAppRequests.ts";
@@ -1491,6 +1496,7 @@ export const layerWsRpc = (
   computerViewBroker: ComputerViewBroker.ComputerViewBroker["Service"],
   reportProfiles: ServerBrowser.ProfileReporter,
   settingsClient: ServerSettings.SettingsClient,
+  sentFrom?: ReturnType<typeof connectionSentFrom>,
 ) => {
   const makeHandlers = Effect.gen(function* () {
     const currentSessionId = currentSession.sessionId;
@@ -2138,11 +2144,14 @@ export const layerWsRpc = (
                 (command.type === "prepared-run.retry"
                   ? threadLaunch.retryPreparation(command)
                   : ThreadMessageIntake.dispatchCommand(
-                      ThreadManagementService.withCreationProvenance(command, {
-                        createdBy: "user",
-                        creationSource:
-                          "creationSource" in command ? command.creationSource : "web",
-                      }),
+                      ThreadManagementService.withCreationProvenance(
+                        withCommandSentFrom(command, sentFrom),
+                        {
+                          createdBy: "user",
+                          creationSource:
+                            "creationSource" in command ? command.creationSource : "web",
+                        },
+                      ),
                       {
                         managesProviders: currentSession.scopes.includes(AuthProvidersManageScope),
                       },
@@ -2350,16 +2359,19 @@ export const layerWsRpc = (
                       ...(input.initialMessage === undefined
                         ? {}
                         : {
-                            initialMessage: {
-                              ...(input.initialMessage.messageId === undefined
-                                ? {}
-                                : { messageId: input.initialMessage.messageId }),
-                              text: input.initialMessage.text,
-                              attachments: input.initialMessage.attachments,
-                              ...(input.initialMessage.context === undefined
-                                ? {}
-                                : { context: input.initialMessage.context }),
-                            },
+                            initialMessage: withSentFrom(
+                              {
+                                ...(input.initialMessage.messageId === undefined
+                                  ? {}
+                                  : { messageId: input.initialMessage.messageId }),
+                                text: input.initialMessage.text,
+                                attachments: input.initialMessage.attachments,
+                                ...(input.initialMessage.context === undefined
+                                  ? {}
+                                  : { context: input.initialMessage.context }),
+                              },
+                              sentFrom,
+                            ),
                           }),
                       createdBy: "user",
                       creationSource: input.creationSource ?? "web",
@@ -4461,6 +4473,7 @@ export const layer = Layer.unwrap(
               computerViewBroker,
               reportProfiles,
               readSettingsClient(url.value),
+              connectionSentFrom(request, session.subject),
             ).pipe(
               Layer.provideMerge(RpcSerialization.layerJson),
               // Handler-context reporters see only request defects, not server-wide defects.

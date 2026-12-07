@@ -40,6 +40,7 @@ import {
   OLDER_THREAD_USER_TURN_LIMIT,
 } from "./threadHistoryPaging.ts";
 import * as ThreadManagementService from "./ThreadManagementService.ts";
+import { withCommandSentFrom, withSentFrom } from "./messageSentFrom.ts";
 import * as ThreadLaunchService from "./ThreadLaunchService.ts";
 import * as ThreadMessageIntake from "./ThreadMessageIntake.ts";
 import * as ServerConfig from "../config.ts";
@@ -248,10 +249,14 @@ export const layer = HttpApiBuilder.group(
           // HttpApi narrows a union payload's static type; the decoded value is any command.
           const command = args.payload as OrchestrationV2Command;
           const result = yield* ThreadMessageIntake.dispatchCommand(
-            ThreadManagementService.withCreationProvenance(command, {
-              createdBy: "user",
-              creationSource: "creationSource" in command ? command.creationSource : "server",
-            }),
+            // Only the WebSocket knows where a person sent from; drop a claimed one.
+            ThreadManagementService.withCreationProvenance(
+              withCommandSentFrom(command, undefined),
+              {
+                createdBy: "user",
+                creationSource: "creationSource" in command ? command.creationSource : "server",
+              },
+            ),
             { managesProviders: session.scopes.has(AuthProvidersManageScope) },
           ).pipe(
             withIntake,
@@ -292,16 +297,19 @@ export const layer = HttpApiBuilder.group(
             ...(input.initialMessage === undefined
               ? {}
               : {
-                  initialMessage: {
-                    ...(input.initialMessage.messageId === undefined
-                      ? {}
-                      : { messageId: input.initialMessage.messageId }),
-                    text: input.initialMessage.text,
-                    attachments: input.initialMessage.attachments,
-                    ...(input.initialMessage.context === undefined
-                      ? {}
-                      : { context: input.initialMessage.context }),
-                  },
+                  initialMessage: withSentFrom(
+                    {
+                      ...(input.initialMessage.messageId === undefined
+                        ? {}
+                        : { messageId: input.initialMessage.messageId }),
+                      text: input.initialMessage.text,
+                      attachments: input.initialMessage.attachments,
+                      ...(input.initialMessage.context === undefined
+                        ? {}
+                        : { context: input.initialMessage.context }),
+                    },
+                    undefined,
+                  ),
                 }),
             createdBy: "user",
             creationSource: input.creationSource ?? "server",

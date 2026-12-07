@@ -729,6 +729,28 @@ export function withMessageSenderNote(
   return text === "" ? note : `${note}\n\n${text}`;
 }
 
+/**
+ * Tells the model whether the person typed this at the computer it runs on or from another
+ * device, so it can weigh disrupting someone using that computer. Live turns only, not history.
+ */
+export function withSentFromNote(
+  message: {
+    readonly createdBy: OrchestrationV2Actor;
+    readonly scheduledTaskId?: ScheduledTaskId | undefined;
+    readonly context?: OrchestrationMessageContext | undefined;
+  },
+  text: string,
+): string {
+  const sentFrom = message.context?.sentFrom;
+  if (sentFrom === undefined || message.createdBy !== "user") return text;
+  if (message.scheduledTaskId !== undefined || LEADING_COMMAND.test(text)) return text;
+  const note =
+    sentFrom === "this_computer"
+      ? "[T3 Code: the user sent this from the computer you run on, so they are probably using it now.]"
+      : "[T3 Code: the user sent this from another device, such as their phone, so they are probably away from the computer you run on.]";
+  return text === "" ? note : `${note}\n\n${text}`;
+}
+
 export type OrchestrationV2GoalCommand =
   | { readonly type: "show" }
   | { readonly type: "clear" }

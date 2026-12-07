@@ -27,6 +27,7 @@ import {
   OrchestrationV2TurnItem,
   OrchestrationV2TurnItemJson,
   withMessageSenderNote,
+  withSentFromNote,
 } from "./orchestrationV2.ts";
 
 const now = DateTime.makeUnsafe("2026-04-20T00:00:00.000Z");
@@ -752,5 +753,27 @@ describe("withMessageSenderNote", () => {
     [{ createdBy: "agent", creationSource: "server" }, "Hi", "Hi"],
   ] as const)("labels %j's message %j for the provider", (message, text, expected) => {
     expect(withMessageSenderNote(message, text)).toBe(expected);
+  });
+});
+
+describe("withSentFromNote", () => {
+  const at = (sentFrom: "this_computer" | "another_device") =>
+    ({ createdBy: "user", context: { version: 1, records: [], sentFrom } }) as const;
+  const here =
+    "[T3 Code: the user sent this from the computer you run on, so they are probably using it now.]";
+  const away =
+    "[T3 Code: the user sent this from another device, such as their phone, so they are probably away from the computer you run on.]";
+  it.each([
+    [at("this_computer"), "Hi", `${here}\n\nHi`],
+    [at("another_device"), "Hi", `${away}\n\nHi`],
+    [at("another_device"), "", away],
+    [at("another_device"), "/compact", "/compact"],
+    [at("another_device"), "$deploy now", "$deploy now"],
+    [{ ...at("another_device"), createdBy: "agent" }, "Hi", "Hi"],
+    [{ ...at("another_device"), scheduledTaskId: ScheduledTaskId.make("s") }, "Hi", "Hi"],
+    [{ createdBy: "user", context: { version: 1, records: [] } }, "Hi", "Hi"],
+    [{ createdBy: "user" }, "Hi", "Hi"],
+  ] as const)("notes %j's message %j for the provider", (message, text, expected) => {
+    expect(withSentFromNote(message, text)).toBe(expected);
   });
 });

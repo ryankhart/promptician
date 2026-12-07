@@ -3191,6 +3191,52 @@ it.effect("steers a promoted scheduled delivery with the thread's current select
   ),
 );
 
+it.effect("tells the agent a steered message was sent from another device", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const { started, steered, layer, startFirstTurn } =
+        yield* nextTurnSelectionHarness("sent-from-phone");
+      yield* Effect.gen(function* () {
+        const orchestrator = yield* Orchestrator.OrchestratorV2;
+        const worker = yield* EffectWorker.OrchestrationEffectWorkerV2;
+        const threadId = yield* startFirstTurn;
+        yield* orchestrator.dispatch({
+          type: "message.dispatch",
+          commandId: CommandId.make("phone"),
+          threadId,
+          messageId: MessageId.make("message:phone"),
+          text: "from my phone",
+          attachments: [],
+          context: { version: 1, records: [], sentFrom: "another_device" },
+          dispatchMode: { type: "queue_after_active" },
+          createdBy: "user",
+          creationSource: "mobile",
+        });
+        const queuedRun = (yield* orchestrator.getThreadProjection(threadId)).runs.find(
+          (run) => run.status === "queued",
+        )!;
+        yield* orchestrator.dispatch({
+          type: "queued-message.promote-to-steer",
+          commandId: CommandId.make("promote"),
+          threadId,
+          queuedRunId: queuedRun.id,
+          targetRunId: started[0]!.runId,
+        });
+        yield* worker.drain();
+
+        assert.deepEqual(steered, [
+          "[T3 Code: the user sent this from another device, such as their phone, so they are probably away from the computer you run on.]\n\nfrom my phone",
+        ]);
+        const item = (yield* orchestrator.getThreadProjection(threadId)).turnItems.find(
+          (candidate) =>
+            candidate.type === "user_message" && candidate.messageId === "message:phone",
+        );
+        assert.equal(item?.type === "user_message" ? item.text : undefined, "from my phone");
+      }).pipe(Effect.provide(layer));
+    }),
+  ),
+);
+
 it.effect("steers a deferred agent message on a pick made while it waited", () =>
   Effect.scoped(
     Effect.gen(function* () {

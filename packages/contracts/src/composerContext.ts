@@ -315,10 +315,16 @@ export const GuestMessageAttribution = Schema.Struct({
 });
 export type GuestMessageAttribution = typeof GuestMessageAttribution.Type;
 
+/** Where the person was when they sent a message: at the server's computer or elsewhere. */
+export const MessageSentFrom = Schema.Literals(["this_computer", "another_device"]);
+export type MessageSentFrom = typeof MessageSentFrom.Type;
+
 /** Structured context riding on a user message. Undecodable records are dropped, not fatal. */
 export const OrchestrationMessageContext = Schema.Struct({
   version: Schema.Literal(1),
   guest: Schema.optional(GuestMessageAttribution),
+  /** Only the server sets it, from the sending connection. */
+  sentFrom: Schema.optional(MessageSentFrom),
   records: Schema.Array(Schema.Unknown)
     .check(
       Schema.isMaxLength(COMPOSER_CONTEXT_MAX_RECORDS),
