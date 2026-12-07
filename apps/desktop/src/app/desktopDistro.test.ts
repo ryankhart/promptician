@@ -30,7 +30,7 @@ describe("desktop distro of the running build", () => {
   it("names a packaged munim build Promptician without being told the app path", () => {
     electronProcess.resourcesPath = packagedResources({ t3DesktopDistro: "munim" });
     assert.strictEqual(desktopAppDisplayName({}), "Promptician");
-    assert.strictEqual(desktopReleasesUrl({}), "https://github.com/ryankhart/t3code/releases");
+    assert.strictEqual(desktopReleasesUrl({}), "https://github.com/ryankhart/promptician/releases");
   });
 
   it("keeps the upstream name and releases for a default build", () => {

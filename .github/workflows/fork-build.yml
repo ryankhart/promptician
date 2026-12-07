@@ -1,13 +1,13 @@
 # Personal fork pipeline (see FORK.md).
 #
-# Every few hours: if MT Code published a new munim-v* release, re-apply this
-# fork's own commits on top of it (Claude resolves any merge conflict), then
-# test, build the Windows installer and publish it as a GitHub release. The
-# desktop app's update arrow reads those releases.
+# Every few hours: if MT Code published a new munim-v* release, merge it into
+# this fork's `main` (Claude resolves any conflict), then test, build the
+# Windows installer and publish it as a GitHub release. The desktop app's
+# update arrow reads those releases.
 #
-# The fork's default branch `main` is always "latest MT Code release + our
-# commits". A rebased candidate is pushed to `main-next` first and only
-# replaces `main` after its installer built and published.
+# The fork's own commits are never rewritten: each MT Code release arrives as
+# one merge commit. The merged candidate is pushed to `main-next` first and
+# only moves `main` forward after its installer built and published.
 name: Fork sync and build
 
 on:
@@ -45,12 +45,12 @@ jobs:
       sha: ${{ steps.plan.outputs.sha }}
       base_tag: ${{ steps.plan.outputs.base_tag }}
       version: ${{ steps.plan.outputs.version }}
-      rebased: ${{ steps.rebase.outputs.rebased }}
+      merged: ${{ steps.merge.outputs.merged }}
     steps:
       # The token fallback below lets a private dry-run copy of this repo run
       # the pipeline; the real fork must have its push token.
       - name: Require the push token
-        if: github.repository == 'ryankhart/t3code'
+        if: github.repository == 'ryankhart/promptician' || github.repository == 'ryankhart/t3code'
         env:
           FORK_PUSH_TOKEN: ${{ secrets.FORK_PUSH_TOKEN }}
         run: '[ -n "$FORK_PUSH_TOKEN" ] || { echo "FORK_PUSH_TOKEN secret is missing or empty"; exit 1; }'
@@ -78,65 +78,69 @@ jobs:
           git config rerere.enabled true
           git config rerere.autoupdate true
           git fetch --no-tags "$MTCODE_REMOTE" '+refs/tags/munim-v*:refs/tags/munim-v*'
-          base=$(git describe --tags --match 'munim-v*' --abbrev=0 HEAD)
+          base=$(bash fork/mt-base.sh HEAD)
           latest=$(git tag -l 'munim-v*' | sed 's/^munim-v//' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)
           echo "BASE_TAG=$base" >> "$GITHUB_ENV"
           echo "LATEST_TAG=munim-v$latest" >> "$GITHUB_ENV"
           echo "Current base: $base; latest MT Code release: munim-v$latest"
 
-      - name: Re-apply our commits on the new release
-        id: rebase
+      - name: Merge the new release in
+        id: merge
         env:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
         run: |
           if [ "$BASE_TAG" = "$LATEST_TAG" ]; then
-            echo "rebased=false" >> "$GITHUB_OUTPUT"
+            echo "merged=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          echo "Rebasing $(git rev-list --count "$BASE_TAG..HEAD") commits from $BASE_TAG onto $LATEST_TAG"
-          # Mid-rebase the working tree may not have our files yet, so keep the prompt aside.
-          cp fork/resolve-conflicts-prompt.md "$RUNNER_TEMP/prompt.md"
-          cp fork/now-in-mtcode.mjs fork/now-in-mtcode.txt "$RUNNER_TEMP/"
-          # Leaves out fork commits the new release already contains (fork/now-in-mtcode.txt).
-          export GIT_SEQUENCE_EDITOR="node '$RUNNER_TEMP/now-in-mtcode.mjs' '$RUNNER_TEMP/now-in-mtcode.txt' '$LATEST_TAG'"
-          if ! git rebase -i --onto "$LATEST_TAG" "$BASE_TAG" main; then
-            npm install -g @anthropic-ai/claude-code >/dev/null
-            for round in $(seq 1 100); do
-              [ -d .git/rebase-merge ] || [ -d .git/rebase-apply ] || break
-              # The fork's README replaces MT Code's, so its side always wins ("theirs" mid-rebase).
-              if git diff --name-only --diff-filter=U | grep -qx README.md; then
-                git checkout --theirs README.md && git add README.md
-              fi
-              if [ -z "$(git diff --name-only --diff-filter=U)" ]; then
-                # rerere or a previous round resolved everything; keep going.
-                GIT_EDITOR=true git rebase --continue && break || continue
-              fi
-              echo "::group::Claude resolves: $(git diff --name-only --diff-filter=U | tr '\n' ' ')"
-              claude -p "$(cat "$RUNNER_TEMP/prompt.md")" \
-                --permission-mode bypassPermissions --max-turns 60 --output-format text || true
-              echo "::endgroup::"
-              staged=$(git diff --cached --name-only)
-              if [ -n "$(git diff --name-only --diff-filter=U)" ] || { [ -n "$staged" ] && git diff --cached | grep -qE '^\+(<<<<<<<|>>>>>>>) '; }; then
-                echo "Conflicts remain after Claude's attempt"; exit 1
-              fi
-              GIT_EDITOR=true git rebase --continue && break || true
-            done
-            if [ -d .git/rebase-merge ] || [ -d .git/rebase-apply ]; then echo "Rebase did not finish"; exit 1; fi
+          # Hands any conflict left in the working tree to Claude; stops the run if one remains.
+          resolve() {
+            # The fork's README replaces MT Code's, so the fork's side always wins.
+            if git diff --name-only --diff-filter=U | grep -qx README.md; then
+              git checkout --ours README.md && git add README.md
+            fi
+            [ -n "$(git diff --name-only --diff-filter=U)" ] || return 0
+            command -v claude >/dev/null || npm install -g @anthropic-ai/claude-code >/dev/null
+            echo "::group::Claude resolves ($1): $(git diff --name-only --diff-filter=U | tr '\n' ' ')"
+            claude -p "$(cat fork/resolve-conflicts-prompt.md)
+
+          What is being applied right now: $1" \
+              --permission-mode bypassPermissions --max-turns 80 --output-format text || true
+            echo "::endgroup::"
+            if [ -n "$(git diff --name-only --diff-filter=U)" ] || git diff --cached | grep -qE '^\+(<<<<<<<|>>>>>>>) '; then
+              echo "Conflicts remain after Claude's attempt"; exit 1
+            fi
+          }
+          # Undo fork commits the new release replaces (fork/now-in-mtcode.txt), one commit each.
+          node fork/now-in-mtcode.mjs list fork/now-in-mtcode.txt "$LATEST_TAG" "$BASE_TAG" > "$RUNNER_TEMP/undo.tsv"
+          while IFS=$'\t' read -r sha upstream subject; do
+            echo "Undoing \"$subject\": $LATEST_TAG already has $upstream"
+            git revert --no-commit "$sha" ||
+              resolve "undoing the fork commit \"$subject\", because upstream commit $upstream replaces it"
+            node fork/now-in-mtcode.mjs remove fork/now-in-mtcode.txt "$upstream"
+            git add fork/now-in-mtcode.txt
+            git commit -q --no-verify -m "chore(fork): drop \"$subject\"" \
+              -m "MT Code ${LATEST_TAG#munim-v} contains upstream commit $upstream, which replaces it."
+          done < "$RUNNER_TEMP/undo.tsv"
+          echo "Merging $LATEST_TAG into main (was based on $BASE_TAG)"
+          if ! git merge --no-ff --no-edit -m "Merge MT Code ${LATEST_TAG#munim-v}" "$LATEST_TAG"; then
+            resolve "merging MT Code release $LATEST_TAG into the fork"
+            git commit -q --no-edit --no-verify
           fi
           git push --force origin HEAD:refs/heads/main-next
-          echo "rebased=true" >> "$GITHUB_OUTPUT"
+          echo "merged=true" >> "$GITHUB_OUTPUT"
 
       - name: Decide whether to build
         id: plan
         run: |
-          base=$(git describe --tags --match 'munim-v*' --abbrev=0 HEAD)
+          base=$(bash fork/mt-base.sh HEAD)
           sha=$(git rev-parse HEAD)
           released=$(git tag --points-at HEAD -l 'v*' | head -1)
           build=true
           if [ "${{ inputs.force_build }}" != "true" ]; then
             if [ -n "$released" ]; then
               build=false
-            elif [ "${{ steps.rebase.outputs.rebased }}" != "true" ]; then
+            elif [ "${{ steps.merge.outputs.merged }}" != "true" ]; then
               # Docs-only commits since the last release wait for the next code change or MT Code release.
               last=$(git describe --tags --match 'v*' --abbrev=0 HEAD 2>/dev/null || true)
               if [ -n "$last" ] && ! git diff --name-only "$last" HEAD | grep -qvE '^(docs/|\.github/readme/|[^/]+\.md$)'; then
@@ -201,7 +205,8 @@ jobs:
       - name: Build installer
         env:
           T3CODE_DESKTOP_DISTRO: munim
-          T3CODE_DESKTOP_UPDATE_REPOSITORY: ${{ github.repository }}
+          # UPDATES_REPO lets the old repository's last release send installs to the new one.
+          T3CODE_DESKTOP_UPDATE_REPOSITORY: ${{ vars.UPDATES_REPO || github.repository }}
           T3CODE_DESKTOP_VERSION: ${{ needs.sync.outputs.version }}
         run: |
           # Windows' own tar first: Git's GNU tar reads "C:\..." as a remote host.
@@ -233,10 +238,18 @@ jobs:
             --title "Promptician $VERSION" --notes "$notes" --latest
           echo "published=true" >> "$GITHUB_OUTPUT"
 
-      - name: Promote candidate to main
-        if: needs.sync.outputs.rebased == 'true'
+      - name: Move main forward to the candidate
+        if: needs.sync.outputs.merged == 'true'
+        env:
+          SHA: ${{ needs.sync.outputs.sha }}
         run: |
-          git push --force origin "${{ needs.sync.outputs.sha }}:refs/heads/main"
+          # Never forced: a commit pushed to main during the build gets merged with the candidate, not dropped.
+          if ! git push origin "$SHA:refs/heads/main"; then
+            git fetch origin main
+            git checkout -q FETCH_HEAD
+            git -c user.name="$BOT_NAME" -c user.email="$BOT_EMAIL" merge --no-edit "$SHA" -m "Merge the MT Code update into main"
+            git push origin HEAD:refs/heads/main
+          fi
           git push origin --delete main-next || true
 
   # The phone app, built from the same commit and attached to the desktop
@@ -300,7 +313,7 @@ jobs:
           # Upstream's over-the-air updates would swap in a JS bundle without the fork's features.
           T3CODE_MOBILE_UPDATES_ENABLED: "0"
           # The fork's own updater installs newer APKs from this repository's releases.
-          EXPO_PUBLIC_T3_APK_UPDATES_REPO: ${{ github.repository }}
+          EXPO_PUBLIC_T3_APK_UPDATES_REPO: ${{ vars.UPDATES_REPO || github.repository }}
           EXPO_NO_TELEMETRY: "1"
           NODE_OPTIONS: --max-old-space-size=4096
           ANDROID_GOOGLE_SERVICES_JSON: ${{ secrets.ANDROID_GOOGLE_SERVICES_JSON }}

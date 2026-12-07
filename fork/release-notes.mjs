@@ -1,6 +1,6 @@
 // One line per user-facing change since the last fork release.
 // Usage: node fork/release-notes.mjs <base-tag> <version> [ref]
-// Rebasing onto each MT Code release changes SHAs, so commits match by subject.
+// Releases before 0.1.69 were rebased onto MT Code, which changed SHAs, so commits match by subject.
 import * as NodeChildProcess from "node:child_process";
 
 const [baseTag, version, ref = "HEAD"] = process.argv.slice(2);
@@ -24,7 +24,7 @@ const older = (a, b) => {
   return false;
 };
 // Upstream T3 Code's v* tags may be present too, so ask GitHub for this fork's releases.
-const repo = process.env.GITHUB_REPOSITORY ?? "ryankhart/t3code";
+const repo = process.env.GITHUB_REPOSITORY ?? "ryankhart/promptician";
 const releases = JSON.parse(
   NodeChildProcess.execFileSync(
     "gh",
@@ -45,7 +45,10 @@ if (previousTag) {
   }
 }
 const previousBase =
-  previousTag && git("describe", "--tags", "--match", "munim-v*", "--abbrev=0", previousTag);
+  previousTag &&
+  NodeChildProcess.execFileSync("bash", ["fork/mt-base.sh", previousTag], {
+    encoding: "utf8",
+  }).trim();
 const shipped = new Set(previousTag ? subjects([previousTag, `^${previousBase}`]) : []);
 
 // Leaves names like "iOS" and "preview_navigate" alone.
@@ -104,6 +107,6 @@ if (previousBase && previousBase !== baseTag) {
   );
 }
 out.push(
-  `Built from MT Code ${mtVersion(baseTag)} plus this fork's ${subjects([ref, `^${baseTag}`]).length} commits. See [FORK.md](https://github.com/ryankhart/t3code/blob/main/FORK.md).`,
+  `Built from MT Code ${mtVersion(baseTag)} plus this fork's ${subjects([ref, `^${baseTag}`]).length} commits. See [FORK.md](https://github.com/ryankhart/promptician/blob/main/FORK.md).`,
 );
 console.log(out.join("\n").trim());

@@ -4,13 +4,13 @@ Promptician is a personal, unofficial build of [T3 Code](https://github.com/ping
 
 1. **T3 Code** itself.
 2. **[MT Code](https://github.com/munimtechnologies/mtcode)**, a fork of T3 Code that adds its own features and merges T3 Code regularly.
-3. **This fork's own features and fixes**, kept as a short stack of commits on top.
+3. **This fork's own features and fixes**, commits on top that are never rewritten: each MT Code release is merged in.
 
 The app is named Promptician and wears its own icon, a flag-shaped P with a typing cursor (until November 2026 it showed the name "T3 Code" and T3's icon). The icon's one source is [`assets/promptician/mark.svg`](assets/promptician/mark.svg). Internally it's MT Code's "munim" build, so it shares MT Code's settings folder (`~/.mt`) and Windows app identity, and an existing MT Code install upgrades in place.
 
 ### How the name gets in
 
-The source still says "T3 Code", so a new MT Code release rebases without conflicts in hundreds of files. The build swaps the name in instead:
+The source still says "T3 Code", so a new MT Code release merges without conflicts in hundreds of files. The build swaps the name in instead:
 
 - **One rule set:** [`scripts/lib/product-name-swap.ts`](scripts/lib/product-name-swap.ts) swaps "T3 Code" and keeps what [`product-name-kept.json`](scripts/lib/product-name-kept.json) lists, each for a reason:
   - **The official builds' names** ("T3 Code (Alpha)", "(Nightly)" and so on): used to find those apps and their old data folders.
@@ -44,10 +44,10 @@ The program file changed from `T3 Code.exe` to `Promptician.exe` in 0.1.6804. Tw
 
 The [Fork sync and build](.github/workflows/fork-build.yml) workflow runs every four hours:
 
-1. If MT Code published a new `munim-v*` release, it re-applies this fork's commits on top of it. Commits listed in [`fork/now-in-mtcode.txt`](fork/now-in-mtcode.txt) are left out once the release contains the upstream commit that replaces them. A conflict in `README.md` always keeps this fork's version. Any other conflict is resolved by Claude Code (see [`fork/resolve-conflicts-prompt.md`](fork/resolve-conflicts-prompt.md)); if it can't, the run stops.
+1. If MT Code published a new `munim-v*` release, it merges that release into `main` as one merge commit ("Merge MT Code 0.1.70"). First, each fork commit listed in [`fork/now-in-mtcode.txt`](fork/now-in-mtcode.txt) whose upstream replacement the release contains is undone by its own `chore(fork): drop …` commit, which also deletes the entry. A conflict in `README.md` always keeps this fork's version. Any other conflict is resolved by Claude Code (see [`fork/resolve-conflicts-prompt.md`](fork/resolve-conflicts-prompt.md)), and the resolution lives in the merge commit; if it can't, the run stops.
 2. On a Windows runner it installs dependencies, runs the tests and typechecks for every file the fork's commits touch, and builds the installer.
 3. It checks the installer ([`fork/check-installer.mjs`](fork/check-installer.mjs)): the program, all three of the running window's tiles and the web client (browser tab icons, and the name it installs under) are the fork's, each fork feature is inside and wording the fork replaces is not ([`fork/installer-markers.txt`](fork/installer-markers.txt)), every "T3 Code" still in the app's own text is on the approved list ([`fork/old-name-allowlist.txt`](fork/old-name-allowlist.txt), which gives the reason for each; a new one fails the release and the message prints the line to add), and the bundled Chrome extension has the fork's name and icons. Then it publishes a GitHub release with the installer and `latest.yml`. Its notes ([`fork/release-notes.mjs`](fork/release-notes.mjs)) list one line per `feat`, `fix` or `perf` commit that is new since the previous release, taken from the commit subject, so write subjects a user would understand. When the MT Code base moved, they also list MT Code's own changes from its release notes.
-4. Only then does the rebased branch replace `main`.
+4. Only then does `main` move forward to the merge. It is never force-pushed; if someone pushed to `main` during the build, the two are merged.
 5. On a Linux runner it builds the phone app from the same commit, checks its package, signing key and version code (so it can replace the installed app), label, text, widget and every size of its launcher, themed, start-up and notification icons ([`fork/check-apk.mjs`](fork/check-apk.mjs)), and attaches `Promptician-<version>.apk` to that release, plus a copy under the old name `T3-Code-Fork-<version>.apk` so phones on a build from before the rename still update. If this step fails, the desktop release stays and the failure issue says the APK is missing.
 
 The desktop app's update button reads this repository's releases, so one click installs a build that has already passed. If a step before publishing fails, nothing is published, installed copies stay where they are, and the workflow opens an issue labelled `fork-pipeline`.
@@ -56,9 +56,10 @@ Pushing a new commit to `main` also builds and publishes a release, unless nothi
 
 ## Branches and versions
 
-- `main` (default): the latest MT Code release plus this fork's commits.
-- `main-next`: a rebased candidate that hasn't been published yet.
+- `main` (default): the latest MT Code release merged with this fork's commits. Commit IDs and dates on it never change, so a link to a commit keeps working.
+- `main-next`: a merged candidate that hasn't been published yet.
 - There is no branch mirroring T3 Code or MT Code: the pipeline fetches MT Code's release tags straight from MT Code. (Until 2026-11-09 `main` was a stale copy of T3 Code's `main` and this fork's branch was called `custom`.)
+- `git log --no-merges main ^munim-v<latest>` lists this fork's own commits.
 - Release versions turn MT Code's `x.y.z` into `x.y.(z×100+n)`, where `n` counts rebuilds on that release. For example, MT Code 0.1.52 becomes 0.1.5200, the next rebuild 0.1.5201, and MT Code 0.1.53 becomes 0.1.5300. Each new version sorts above the last, so the updater always offers it.
 
 ## Phone app
@@ -106,6 +107,10 @@ The phone app needs `crypto.getRandomValues`, which Hermes lacks; `apps/mobile/s
 - `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD`: the phone app's signing key (alias `t3codefork`). Keep the key: Android refuses an update signed with a different one.
 - `ANDROID_GOOGLE_SERVICES_JSON` (optional): the Firebase client file that lets the phone app receive [notifications](#phone-notifications).
 - `CLAUDE_CODE_OAUTH_TOKEN`: from `claude setup-token`, used only to resolve merge conflicts.
-- `FORK_PUSH_TOKEN`: a fine-grained token for this repository with Contents and Workflows read/write. The built-in token can't push branches whose commits change `.github/workflows`, and every MT Code release does.
+- `FORK_PUSH_TOKEN`: a fine-grained token for this repository with Contents and Workflows read/write. The built-in token can't push branches whose commits change `.github/workflows`, and every MT Code merge does.
 
 All other workflows inherited from T3 Code and MT Code are switched off by the pipeline.
+
+## Where it lives
+
+This repository, `ryankhart/promptician`, is a standalone copy, not a GitHub fork, so its commits count on its owner's GitHub profile (GitHub never counts commits made in a fork). Until December 2026 the app was built in [`ryankhart/t3code`](https://github.com/ryankhart/t3code), a fork of T3 Code, where each MT Code release was rebased onto rather than merged. Its last release told installed copies to update from here instead, and it stays a fork only for opening pull requests to T3 Code. The pipeline's `UPDATES_REPO` variable (unset here) is what pointed that last release at this repository.

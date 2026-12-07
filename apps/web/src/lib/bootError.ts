@@ -2,8 +2,8 @@ import type { DesktopBridge, DesktopUpdateState } from "@t3tools/contracts";
 
 const FALLBACK_TRIAGE_COMMAND = "npx t3 triage";
 // This fork's releases: MT Code's installer would replace the fork and follow MT Code's updates.
-const DOWNLOAD_URL = "https://github.com/ryankhart/t3code/releases/latest";
-const ISSUE_URL = "https://github.com/ryankhart/t3code/issues/new";
+const DOWNLOAD_URL = "https://github.com/ryankhart/promptician/releases/latest";
+const ISSUE_URL = "https://github.com/ryankhart/promptician/issues/new";
 const LAST_FAILURE_KEY = "t3code:boot-failed-at";
 const REPEAT_FAILURE_MS = 5 * 60_000;
 const MAX_CAUSES = 3;

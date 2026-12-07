@@ -66,7 +66,7 @@ export function resolveRuntimeDesktopDistro(input: {
       appUserModelId: input.isDevelopment ? "com.munim.mtcode.dev" : "com.munim.mtcode",
       linuxDesktopEntryName: input.isDevelopment ? "mtcode-dev.desktop" : "mtcode.desktop",
       linuxWmClass: input.isDevelopment ? "mtcode-dev" : "mtcode",
-      releasesUrl: "https://github.com/ryankhart/t3code/releases",
+      releasesUrl: "https://github.com/ryankhart/promptician/releases",
     };
   }
   return {

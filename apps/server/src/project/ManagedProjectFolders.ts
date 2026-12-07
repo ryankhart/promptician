@@ -200,7 +200,7 @@ function namedProjectIconSvg(name: string): string {
 }
 
 // Where a build under another name sends the credit in a new project's README.
-const FORK_URL = "https://github.com/ryankhart/t3code";
+const FORK_URL = "https://github.com/ryankhart/promptician";
 
 function namedProjectReadme(name: string): string {
   const appName = resolveAppDisplayName();

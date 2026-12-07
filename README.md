@@ -9,8 +9,8 @@
 </p>
 
 <p align="center">
-  <a aria-label="Latest release" href="https://github.com/ryankhart/t3code/releases/latest">
-    <img alt="Latest release" src="https://img.shields.io/github/v/release/ryankhart/t3code?style=flat-square&label=Version&labelColor=000000&color=0066CC" />
+  <a aria-label="Latest release" href="https://github.com/ryankhart/promptician/releases/latest">
+    <img alt="Latest release" src="https://img.shields.io/github/v/release/ryankhart/promptician?style=flat-square&label=Version&labelColor=000000&color=0066CC" />
   </a>
   <a aria-label="License" href="./LICENSE">
     <img alt="License: Apache-2.0" src="https://img.shields.io/badge/License-Apache%202.0-success.svg?style=flat-square&color=33CC12" />
@@ -18,7 +18,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/ryankhart/t3code/releases/latest"><b>Download for Windows / Android</b></a>
+  <a href="https://github.com/ryankhart/promptician/releases/latest"><b>Download for Windows / Android</b></a>
 &ensp;•&ensp;
   <a href="#whats-new-in-this-fork">What's new</a>
 &ensp;•&ensp;
@@ -183,10 +183,10 @@ Read aloud on the phone uses a small speech service on the paired PC (port 3776 
 
 ## Download
 
-Get the newest release from **[GitHub Releases](https://github.com/ryankhart/t3code/releases/latest)**:
+Get the newest release from **[GitHub Releases](https://github.com/ryankhart/promptician/releases/latest)**:
 
 - **Windows** (x64): `Promptician-<version>-x64.exe`
-- **Android**: `Promptician-<version>.apk`, sideloaded. A new release gets its APK about half an hour after it appears; if the newest one has none yet, take the newest release that lists a `Promptician-<version>.apk` from [the releases page](https://github.com/ryankhart/t3code/releases). It installs as a separate app named "Promptician", next to the official T3 Code app, and pairs with the desktop app like the official one does.
+- **Android**: `Promptician-<version>.apk`, sideloaded. A new release gets its APK about half an hour after it appears; if the newest one has none yet, take the newest release that lists a `Promptician-<version>.apk` from [the releases page](https://github.com/ryankhart/promptician/releases). It installs as a separate app named "Promptician", next to the official T3 Code app, and pairs with the desktop app like the official one does.
 
 There are no macOS or Linux builds. The Windows installer is unsigned: if SmartScreen warns, choose **More info → Run anyway**.
 
@@ -225,7 +225,7 @@ The full explanation, including branches and version numbers, is in [FORK.md](./
 
 ## Reporting problems
 
-This is a one-person fork, public in case the features help someone else; there's no support promise. Problems with a feature listed above belong in [this repository's issues](https://github.com/ryankhart/t3code/issues). Please don't report this fork's problems to [MT Code](https://github.com/munimtechnologies/mtcode/issues) or [T3 Code](https://github.com/pingdotgg/t3code/issues); check first that the problem also happens in their own builds.
+This is a one-person fork, public in case the features help someone else; there's no support promise. Problems with a feature listed above belong in [this repository's issues](https://github.com/ryankhart/promptician/issues). Please don't report this fork's problems to [MT Code](https://github.com/munimtechnologies/mtcode/issues) or [T3 Code](https://github.com/pingdotgg/t3code/issues); check first that the problem also happens in their own builds.
 
 ## Credits
 
