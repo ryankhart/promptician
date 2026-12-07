@@ -16,6 +16,8 @@ export function resolveVoiceComposerPresentation(
   state: VoiceInputState,
   elapsedSeconds: number,
   resolve: MessageResolver = m,
+  /** Send was tapped: the words go out once they are in the draft. */
+  sendQueued = false,
 ): VoiceComposerPresentation {
   switch (state.phase) {
     case "idle":
@@ -64,7 +66,9 @@ export function resolveVoiceComposerPresentation(
         trailingAction: "confirm",
         showsSend: false,
         statusKind: "active",
-        statusLabel: resolve(msg({ context: "voice input status" })`Cleaning up`),
+        statusLabel: sendQueued
+          ? resolve(msg({ context: "voice input status" })`Cleaning up, then sending`)
+          : resolve(msg({ context: "voice input status" })`Cleaning up`),
         // The checkmark skips the cleanup and keeps the quick-fixed transcript.
         confirmationEnabled: true,
       };
@@ -74,7 +78,9 @@ export function resolveVoiceComposerPresentation(
         trailingAction: "confirm",
         showsSend: false,
         statusKind: "active",
-        statusLabel: resolve(msg({ context: "voice input status" })`Transcribing`),
+        statusLabel: sendQueued
+          ? resolve(msg({ context: "voice input status" })`Transcribing, then sending`)
+          : resolve(msg({ context: "voice input status" })`Transcribing`),
         confirmationEnabled: false,
       };
   }

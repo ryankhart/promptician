@@ -31,6 +31,8 @@ export type VoiceInputSnapshot = {
   readonly label: string | null;
   readonly elapsedSeconds: number;
   readonly focusedOwners: ReadonlySet<string>;
+  /** A send waits for this dictation's transcript to reach the draft. */
+  readonly sendQueued: boolean;
 };
 
 export type VoiceRecordingSample = {
@@ -83,6 +85,7 @@ export class VoiceInputSession {
     label: null,
     elapsedSeconds: 0,
     focusedOwners: new Set(),
+    sendQueued: false,
   };
   private readonly listeners = new Set<() => void>();
   private audioLevels = SILENT_LEVELS;
@@ -90,6 +93,11 @@ export class VoiceInputSession {
   private meteringInterval: ReturnType<typeof setInterval> | null = null;
   private endOfSpeech: ((level: number, recordedMs: number) => EndOfSpeechVerdict) | null = null;
   private listeningCued = false;
+  private pendingSubmission: {
+    readonly ownerKey: string;
+    readonly submit: () => void;
+    committed: boolean;
+  } | null = null;
 
   constructor(dependencies: VoiceInputSessionDependencies) {
     this.dependencies = dependencies;
@@ -102,7 +110,12 @@ export class VoiceInputSession {
         const draft = this.target?.readDraft() ?? null;
         return draft?.text === this.startText ? draft : null;
       },
-      commitDraft: (text, selection) => this.target?.commitDraft(text, selection),
+      commitDraft: (text, selection) => {
+        this.target?.commitDraft(text, selection);
+        if (this.pendingSubmission?.ownerKey === this.ownerKey) {
+          this.pendingSubmission.committed = true;
+        }
+      },
     });
   }
 
@@ -138,6 +151,22 @@ export class VoiceInputSession {
     if (ownerKey !== null && this.ownerKey === ownerKey) this.controller.cancel();
   }
 
+  /** Finishes `ownerKey`'s dictation and calls `submit` once its transcript is in the draft. */
+  queueSubmission(ownerKey: string, submit: () => void): boolean {
+    if (
+      this.ownerKey !== ownerKey ||
+      this.handsFree ||
+      this.pendingSubmission !== null ||
+      !voiceInputBlocksSubmission(this.controller.currentState)
+    ) {
+      return false;
+    }
+    this.pendingSubmission = { ownerKey, submit, committed: false };
+    this.publish({ ...this.snapshot, sendQueued: true });
+    if (this.controller.currentState.phase === "recording") void this.controller.stop();
+    return true;
+  }
+
   retry(): Promise<void> {
     return this.target ? this.start(this.target) : Promise.resolve();
   }
@@ -165,13 +194,18 @@ export class VoiceInputSession {
         elapsedSeconds = 0;
       }
     }
+    // Cancelling, an error or a refused transcript leaves the queued send unsent.
+    const pending = state.phase === "idle" ? this.pendingSubmission : null;
+    if (!voiceInputBlocksSubmission(state)) this.pendingSubmission = null;
     this.publish({
       ...this.snapshot,
       state,
       ownerKey: this.ownerKey,
       label: this.label,
       elapsedSeconds,
+      sendQueued: this.pendingSubmission !== null,
     });
+    if (pending?.committed) pending.submit();
     if (state.phase === "recording" && previousPhase !== "recording") {
       this.startRecordingActivity();
     } else if (previousPhase === "recording" && state.phase !== "recording" && this.listeningCued) {

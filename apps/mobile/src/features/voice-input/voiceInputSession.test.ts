@@ -455,6 +455,50 @@ describe("global voice input", () => {
     }
   });
 
+  it("sends once the transcript is in the draft, and never after a cancel or a refused transcript", async () => {
+    const { session } = createSession();
+    let text = "first";
+    const order: string[] = [];
+    const commit = vi.fn((next: string) => {
+      text = next;
+      order.push("commit");
+    });
+    const submit = vi.fn(() => order.push(`submit ${text}`));
+    const target = () => createVoiceInputTarget("first", () => text, commit, { start: 5, end: 5 });
+
+    await session.start(target());
+    expect(session.queueSubmission("other", submit)).toBe(false);
+    expect(session.queueSubmission("first", submit)).toBe(true);
+    expect(session.queueSubmission("first", submit)).toBe(false);
+    expect(session.getSnapshot().sendQueued).toBe(true);
+    await vi.waitFor(() => expect(session.controller.currentState.phase).toBe("idle"));
+    expect(order).toEqual(["commit", "submit first spoken text"]);
+    expect(session.getSnapshot().sendQueued).toBe(false);
+
+    // The checkmark first, then Send while it transcribes or cleans up.
+    text = "first";
+    await session.start(target());
+    const finishing = session.controller.stop();
+    expect(session.controller.currentState.phase).toBe("transcribing");
+    expect(session.queueSubmission("first", submit)).toBe(true);
+    await finishing;
+    expect(submit).toHaveBeenCalledTimes(2);
+
+    await session.start(target());
+    session.queueSubmission("first", submit);
+    session.cancel("first");
+    await vi.waitFor(() => expect(session.controller.currentState.phase).toBe("idle"));
+    expect(session.getSnapshot().sendQueued).toBe(false);
+
+    await session.start(target());
+    session.queueSubmission("first", submit);
+    text = "edited";
+    await vi.waitFor(() => expect(session.controller.currentState.phase).toBe("error"));
+    expect(submit).toHaveBeenCalledTimes(2);
+    expect(session.getSnapshot().sendQueued).toBe(false);
+    expect(session.queueSubmission("first", submit)).toBe(false);
+  });
+
   it("publishes which owners are focused", () => {
     const { session } = createSession();
     const listener = vi.fn();

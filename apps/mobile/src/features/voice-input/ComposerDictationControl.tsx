@@ -428,6 +428,8 @@ export function ComposerDictationPrimaryAction(props: {
   readonly presentation: VoiceComposerPresentation;
   readonly isAvailable: boolean;
   readonly disabled?: boolean;
+  /** A send button sits beside it and takes the filled look. */
+  readonly plain?: boolean;
   readonly onStart: () => void;
   readonly onConfirm: () => void;
   readonly onCancel: () => void;
@@ -448,7 +450,7 @@ export function ComposerDictationPrimaryAction(props: {
         icon="checkmark"
         loading={!props.presentation.confirmationEnabled}
         onPress={props.onConfirm}
-        variant="primary"
+        variant={props.plain ? "plain" : "primary"}
       />
     );
   }

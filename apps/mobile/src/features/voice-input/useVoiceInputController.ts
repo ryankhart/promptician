@@ -62,7 +62,15 @@ export function useVoiceInputController(input: {
       label: captured.label,
     });
   }, [session]);
-  const state = global.ownerKey === input.ownerKey ? global.state : IDLE_STATE;
+  const finishAndSubmit = useCallback(
+    (submit: () => void) => {
+      const ownerKey = latestInput.current.ownerKey;
+      return ownerKey !== null && session.queueSubmission(ownerKey, submit);
+    },
+    [session],
+  );
+  const owns = global.ownerKey === input.ownerKey;
+  const state = owns ? global.state : IDLE_STATE;
   const isBusy = voiceInputBlocksSubmission(state);
   return {
     isAvailable: global.isAvailable && (!global.isBusy || global.ownerKey === input.ownerKey),
@@ -72,6 +80,10 @@ export function useVoiceInputController(input: {
     isBusy,
     freezesEditor: isBusy,
     blocksSubmission: isBusy,
+    /** Talk mode sends what was said by itself. */
+    handsFree: isBusy && session.handsFree,
+    sendQueued: owns && global.sendQueued,
+    finishAndSubmit,
     start,
     stop: global.stop,
     cancel: global.cancel,

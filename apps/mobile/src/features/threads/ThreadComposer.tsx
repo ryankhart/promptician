@@ -60,7 +60,11 @@ import {
   useComposerDraftResetGeneration,
   useComposerDraftSettings,
 } from "../../state/use-composer-drafts";
-import { keptQueuedEditAttachments, type QueuedRunEdit } from "../../state/queued-run-edit";
+import {
+  getQueuedRunEdit,
+  keptQueuedEditAttachments,
+  type QueuedRunEdit,
+} from "../../state/queued-run-edit";
 import type { ComposerDocumentAttachment } from "../../lib/composerContext";
 import { useProject, useProjects, useVisibleThreadShells } from "../../state/entities";
 import { useMentionableEnvironments } from "../../state/environments";
@@ -116,6 +120,7 @@ import {
   type ComposerSendPresentation,
 } from "./composerSendPresentation";
 import { useSubmitAfterNativeImages } from "./useSubmitAfterNativeImages";
+import { useSendAfterDictation } from "./useSendAfterDictation";
 import { ComposerCommandPopover } from "./ComposerCommandPopover";
 import { ComposerPopoverAnchor } from "./ComposerPopoverAnchor";
 import { ComposerQueuedEditAttachments } from "./ComposerQueuedEdit";
@@ -499,6 +504,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     voiceInput.state,
     voiceInput.elapsedSeconds,
     messages,
+    voiceInput.sendQueued,
   );
   const isVoiceInputPresented = voicePresentation.statusKind === "active";
   const isExpanded = isFocused || settingsSheetPresentation.keepsComposerExpanded;
@@ -725,6 +731,36 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     onPasteImages: props.onNativePasteImages,
     onSubmit: (followUp) => void handleSend(followUp),
   });
+  const sendAfterDictation = useSendAfterDictation({
+    draftKey: composerDraftKey,
+    blocked: isSubmissionLocked || sendBlockedReason !== null,
+    finishAndSubmit: voiceInput.finishAndSubmit,
+    onSubmit: (followUp) => void handleSend(followUp),
+    // Only the thread's own draft can be sent from elsewhere: a new thread starts from its own
+    // screen, and the thread's send path saves an open queued-message edit instead of sending.
+    ...(props.isDraft === true || composerDraftKey !== composerOwnerKey
+      ? {}
+      : {
+          onDetachedSubmit: (followUp) => {
+            if (getQueuedRunEdit(composerOwnerKey) === null) void onSendMessage(followUp);
+          },
+        }),
+  });
+  // Talk mode sends by itself; elsewhere Send queues what was said to go out once it is in the draft.
+  const offersDictationSend =
+    !voiceInput.handsFree &&
+    (voiceInput.state.phase === "recording" ||
+      voiceInput.state.phase === "transcribing" ||
+      voiceInput.state.phase === "post-processing");
+  const canSendAfterDictation =
+    (props.canOperateThread || props.connectionState !== "connected") &&
+    !contextImports[composerDraftKey] &&
+    props.interactionLocked !== true &&
+    queuedEdit?.saving !== true &&
+    !modelUnavailable &&
+    sendBlockedReason === null &&
+    pendingNativeImageCount === 0 &&
+    !voiceInput.sendQueued;
   const screenFocused = useIsFocused();
   const readAloudServerUrl = useReadAloudServerUrl(props.environmentId);
   const readAloudVoice = useReadAloudVoice();
@@ -1283,11 +1319,20 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                     presentation={voicePresentation}
                     isAvailable={voiceInput.isAvailable}
                     disabled={isSubmissionLocked}
+                    plain={offersDictationSend}
                     onStart={voiceInput.start}
                     onConfirm={voiceInput.stop}
                     onCancel={voiceInput.cancel}
                   />
-                  {showStopAction ? (
+                  {offersDictationSend ? (
+                    <SendActionButton
+                      size={usesLargeControls ? "large" : "regular"}
+                      accessibilityLabel={sendLabel}
+                      presentation={sendPresentation}
+                      disabled={!canSendAfterDictation}
+                      onSend={sendAfterDictation}
+                    />
+                  ) : showStopAction ? (
                     <ComposerActionButton
                       size={usesLargeControls ? "large" : "regular"}
                       accessibilityLabel={gt`Stop agent`}
