@@ -12,6 +12,7 @@ vi.mock("expo-file-system", () => ({
     delete() {}
   },
 }));
+vi.mock("expo-haptics", () => ({}));
 vi.mock("expo-keep-awake", () => ({
   activateKeepAwakeAsync: async () => {},
   deactivateKeepAwake: async () => {},

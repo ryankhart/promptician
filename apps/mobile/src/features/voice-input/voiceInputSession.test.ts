@@ -29,7 +29,7 @@ function createSession(
   overrides?: Partial<
     Pick<
       VoiceInputSessionDependencies,
-      "configureRecording" | "releaseRecording" | "sampleRecording"
+      "configureRecording" | "releaseRecording" | "sampleRecording" | "cueListening"
     >
   >,
 ) {
@@ -424,6 +424,32 @@ describe("global voice input", () => {
       expect(keepAwake).toHaveBeenCalledTimes(2);
       session.dispose();
       expect(releaseKeepAwake).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("cues once audio is captured and once when listening stops", async () => {
+    vi.useFakeTimers();
+    try {
+      const cueListening = vi.fn();
+      let sample: VoiceRecordingSample = { durationMillis: 0, metering: -100 };
+      const { session } = createSession({ cueListening, sampleRecording: () => sample });
+      const target = createVoiceInputTarget("first", () => "", vi.fn(), { start: 0, end: 0 });
+
+      await session.start(target);
+      expect(cueListening).not.toHaveBeenCalled();
+      sample = { durationMillis: 80, metering: -100 };
+      vi.advanceTimersByTime(160);
+      expect(cueListening.mock.calls).toEqual([[true]]);
+      await session.controller.stop();
+      expect(cueListening.mock.calls).toEqual([[true], [false]]);
+
+      // A microphone that never delivered audio never said "talk now", so it stays quiet.
+      sample = { durationMillis: 0, metering: -100 };
+      await session.start(target);
+      session.controller.cancel();
+      expect(cueListening.mock.calls).toEqual([[true], [false]]);
     } finally {
       vi.useRealTimers();
     }

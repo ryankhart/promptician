@@ -2,6 +2,7 @@ import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import { useAtomValue } from "@effect/atom-react";
 import { AudioModule, RecordingPresets, type RecordingStatus } from "expo-audio";
 import { File } from "expo-file-system";
+import * as Haptics from "expo-haptics";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import { useSyncExternalStore } from "react";
 import { Platform } from "react-native";
@@ -57,6 +58,16 @@ const VOICE_RECORDING_OPTIONS = {
   isMeteringEnabled: true,
   ...(Platform.OS === "ios" ? IOS_RECORDING_OPTIONS : ANDROID_RECORDING_OPTIONS),
 };
+
+// One firm buzz means "talk now", two short ones mean the microphone stopped. Android only:
+// iOS silences haptics while its audio session records.
+function cueListening(listening: boolean): void {
+  if (Platform.OS !== "android") return;
+  const cue = listening
+    ? Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy)
+    : Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+  void cue.catch(() => {});
+}
 
 function keepScreenAwake(tag: string): () => void {
   const activation = activateKeepAwakeAsync(tag);
@@ -214,6 +225,7 @@ export const voiceInputAtom = Atom.make((get) => {
     },
     publishAudioLevels: (levels) => audioLevels.set(levels),
     keepAwake: () => keepScreenAwake(`voice-input:${++keepAwakeSequence}`),
+    cueListening,
   });
   get.subscribe(voiceRouteAtom, () => session.controller.cancel());
   const stopLiveTranscript = subscribeLiveTranscript((text) => {

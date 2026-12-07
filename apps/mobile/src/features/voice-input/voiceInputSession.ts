@@ -48,6 +48,8 @@ export type VoiceInputSessionDependencies = Omit<
   readonly publishAudioLevels: (levels: ReadonlyArray<number>) => void;
   /** Holds the screen awake while recording; returns the release. */
   readonly keepAwake: () => () => void;
+  /** Tells the speaker without looking that audio is arriving, or that the app stopped taking speech. */
+  readonly cueListening?: (listening: boolean) => void;
 };
 
 export function createVoiceInputTarget(
@@ -87,6 +89,7 @@ export class VoiceInputSession {
   private releaseKeepAwake: (() => void) | null = null;
   private meteringInterval: ReturnType<typeof setInterval> | null = null;
   private endOfSpeech: ((level: number, recordedMs: number) => EndOfSpeechVerdict) | null = null;
+  private listeningCued = false;
 
   constructor(dependencies: VoiceInputSessionDependencies) {
     this.dependencies = dependencies;
@@ -171,6 +174,9 @@ export class VoiceInputSession {
     });
     if (state.phase === "recording" && previousPhase !== "recording") {
       this.startRecordingActivity();
+    } else if (previousPhase === "recording" && state.phase !== "recording" && this.listeningCued) {
+      this.listeningCued = false;
+      this.dependencies.cueListening?.(false);
     }
   }
 
@@ -193,6 +199,11 @@ export class VoiceInputSession {
     if (this.controller.currentState.phase !== "recording") return;
     const sample = this.dependencies.sampleRecording();
     if (!sample) return;
+    // Android's recorder starts the microphone after record() returns; cue once audio arrives.
+    if (!this.listeningCued && sample.durationMillis > 0) {
+      this.listeningCued = true;
+      this.dependencies.cueListening?.(true);
+    }
 
     const level = normalizeVoiceInputDecibels(sample.metering);
     if (level !== 0 || this.audioLevels.some((sample) => sample !== 0)) {
