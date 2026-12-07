@@ -27,6 +27,7 @@ export interface AndroidHeaderAction {
   readonly destructive?: boolean;
   readonly iconScale?: number;
   readonly overflowOnly?: boolean;
+  readonly tintColorClassName?: string;
 }
 
 export function AndroidHeaderIconButton(props: {
@@ -36,8 +37,14 @@ export function AndroidHeaderIconButton(props: {
   readonly disabled?: boolean;
   readonly selected?: boolean;
   readonly iconScale?: number;
+  readonly tintColorClassName?: string;
 }) {
-  return <IconButton {...props} tintColorClassName="accent-header-foreground" />;
+  return (
+    <IconButton
+      {...props}
+      tintColorClassName={props.tintColorClassName ?? "accent-header-foreground"}
+    />
+  );
 }
 
 export function AndroidScreenHeader(props: {
@@ -177,6 +184,7 @@ export function AndroidScreenHeader(props: {
                     selected={action.selected}
                     icon={action.icon}
                     iconScale={action.iconScale}
+                    tintColorClassName={action.tintColorClassName}
                     onPress={action.onPress}
                   />
                 ),

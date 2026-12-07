@@ -293,6 +293,7 @@ import * as ProcessDiagnostics from "./diagnostics/ProcessDiagnostics.ts";
 import * as ProcessResourceMonitor from "./diagnostics/ProcessResourceMonitor.ts";
 import * as ResourceTelemetry from "./resourceTelemetry/ResourceTelemetry.ts";
 import * as HostResources from "./resourceTelemetry/HostResources.ts";
+import * as ResourceStats from "./resourceStats/ResourceStats.ts";
 import * as AnalyticsService from "./telemetry/AnalyticsService.ts";
 import { commandFeatureUsage, featureUsage } from "./telemetry/FeatureUsage.ts";
 import type { TelemetryOwner } from "./telemetry/Identify.ts";
@@ -1682,6 +1683,7 @@ export const layerWsRpc = (
     const hostResources = yield* HostResources.HostResources;
     const processResourceMonitor = yield* ProcessResourceMonitor.ProcessResourceMonitor;
     const resourceTelemetry = yield* ResourceTelemetry.ResourceTelemetry;
+    const resourceStats = yield* ResourceStats.ResourceStats;
     const relayClient = yield* RelayClient.RelayClient;
     // A webhook URL starts agent runs, so only sessions that may operate
     // see it; read-only sessions still see the task itself.
@@ -4352,6 +4354,7 @@ export const layerWsRpc = (
             Stream.concat(Stream.make(latest), changes),
           ),
         ),
+      [WS_METHODS.subscribeResourceStats]: (_input) => resourceStats.updates,
     });
     return handlers;
   });

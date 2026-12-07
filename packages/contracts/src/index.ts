@@ -74,6 +74,7 @@ export * from "./browserProfile.ts";
 export * from "./browserImport.ts";
 export * from "./previewCapture.ts";
 export * from "./resourceTelemetry.ts";
+export * from "./resourceStats.ts";
 export * from "./usage.ts";
 export * from "./scheduledTask.ts";
 export * from "./milestones.ts";

@@ -10,6 +10,8 @@ export interface AppBarAction {
   readonly loading?: boolean;
   readonly selected?: boolean;
   readonly tintColor?: ColorValue;
+  /** Android: the glyph's tint class, such as a warning colour. */
+  readonly tintColorClassName?: string;
   /** Android overflow menu: the row's second line. */
   readonly subtitle?: string;
   readonly destructive?: boolean;

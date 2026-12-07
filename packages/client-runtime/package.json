@@ -39,6 +39,10 @@
       "types": "./src/savedViews.ts",
       "default": "./src/savedViews.ts"
     },
+    "./resource-stats-meters": {
+      "types": "./src/resourceStatsMeters.ts",
+      "default": "./src/resourceStatsMeters.ts"
+    },
     "./composerThreadItems": {
       "types": "./src/composerThreadItems.ts",
       "default": "./src/composerThreadItems.ts"

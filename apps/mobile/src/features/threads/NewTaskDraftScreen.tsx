@@ -109,6 +109,7 @@ import { EnvironmentMachineSymbol } from "../../components/EnvironmentMachineSym
 import { ConnectionStatusDot } from "../connection/ConnectionStatusDot";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { mobilePreferencesAtom } from "../../state/preferences";
+import { ResourceStatsTiles } from "../resource-stats/ResourceStatsMeters";
 
 import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
 
@@ -844,6 +845,11 @@ export function NewTaskDraftScreen(props: {
         {environmentControl}
       </View>
       {shareUnavailableNotice}
+      {selectedEnvironmentId === null ? null : (
+        <View className="mt-4 w-full items-center">
+          <ResourceStatsTiles environmentId={selectedEnvironmentId} />
+        </View>
+      )}
     </View>
   ) : (
     <View className="items-center gap-6 px-6" testID="new-task-hero">
@@ -891,6 +897,9 @@ export function NewTaskDraftScreen(props: {
 
       {environmentControl}
       {shareUnavailableNotice}
+      {selectedEnvironmentId === null ? null : (
+        <ResourceStatsTiles environmentId={selectedEnvironmentId} />
+      )}
     </View>
   );
   // The nested hero scroll view does not receive UIKit's automatic navigation inset in split columns.

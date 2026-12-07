@@ -463,6 +463,7 @@ import {
   ResourceTelemetryRetryResult,
   ResourceTelemetrySnapshot,
 } from "./resourceTelemetry.ts";
+import { ResourceStatsUpdate } from "./resourceStats.ts";
 import {
   UsageLimitSourceError,
   ProviderConsumeResetCreditInput,
@@ -838,6 +839,8 @@ export const WS_METHODS = {
   subscribeAuthAccess: "subscribeAuthAccess",
   subscribeBackgroundPolicy: "subscribeBackgroundPolicy",
   subscribeResourceTelemetry: "subscribeResourceTelemetry",
+  // Fork: CPU, RAM, GPU and VRAM readout in the thread header.
+  subscribeResourceStats: "subscribeResourceStats",
 } as const;
 
 const WsServerUpsertKeybindingRpc = Rpc.make(WS_METHODS.serverUpsertKeybinding, {
@@ -2844,6 +2847,13 @@ const WsSubscribeResourceTelemetryRpc = Rpc.make(WS_METHODS.subscribeResourceTel
   stream: true,
 });
 
+const WsSubscribeResourceStatsRpc = Rpc.make(WS_METHODS.subscribeResourceStats, {
+  payload: Schema.Struct({}),
+  success: ResourceStatsUpdate,
+  error: EnvironmentAuthorizationError,
+  stream: true,
+});
+
 export class RpcScopeAuthorization extends RpcMiddleware.Service<RpcScopeAuthorization>()(
   "t3/contracts/RpcScopeAuthorization",
   { error: EnvironmentAuthorizationError },
@@ -3126,6 +3136,7 @@ export const WsRpcGroupThird = RpcGroup.make(
   WsSubscribeAuthAccessRpc,
   WsSubscribeBackgroundPolicyRpc,
   WsSubscribeResourceTelemetryRpc,
+  WsSubscribeResourceStatsRpc,
   WsOrchestrationV2DispatchCommandRpc,
   WsOrchestrationV2GetWorkflowScriptRpc,
   WsOrchestrationGetAgentHistoryRpc,

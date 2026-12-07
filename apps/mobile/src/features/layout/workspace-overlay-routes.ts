@@ -36,6 +36,7 @@ const LISTED_OVERLAY_ROUTES: ReadonlySet<string> = new Set([
   "ThreadQueue",
   "ThreadReviewComment",
   "ThreadScheduledTasks",
+  "ThreadResourceStats",
   "ThreadDevicePreview",
   "ThreadBrowserPreview",
   "ThreadSettingsSheet",

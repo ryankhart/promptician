@@ -37,3 +37,4 @@ composer-ghost-completion
 chat-prose-diff-merged
 chat-prose-diff-panel
 from another device, such as their phone
+subscribeResourceStats

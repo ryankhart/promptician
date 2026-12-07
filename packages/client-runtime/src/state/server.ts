@@ -20,6 +20,8 @@ import {
   type ServerProviderWorkspaceSnapshot,
   ServerSelfUpdateError,
   applyWorkflowRunsUpdate,
+  appendResourceStatsSamples,
+  type ResourceStatsSample,
   type ServerSelfUpdateProgressEvent,
   type ServerSelfUpdateResult,
   resolveProviderInstanceEnabled,
@@ -1547,6 +1549,23 @@ export function createServerEnvironmentAtoms<R, E>(
     tag: WS_METHODS.serverGetDatabaseStorage,
     idleTtlMs: 0,
   });
+  // Fork: the last 2 minutes of the machine's CPU, RAM, GPU and VRAM, newest last.
+  const resourceStats = createEnvironmentRpcSubscriptionAtomFamily(runtime, {
+    label: "environment-data:server:resource-stats",
+    tag: WS_METHODS.subscribeResourceStats,
+    // Stops the server's sampling as soon as nothing shows it.
+    idleTtlMs: 0,
+    transform: (stream) =>
+      stream.pipe(
+        Stream.mapAccum(
+          (): ReadonlyArray<ResourceStatsSample> => [],
+          (history, update) => {
+            const next = appendResourceStatsSamples(history, update.samples);
+            return [next, [next]] as const;
+          },
+        ),
+      ),
+  });
   // Keyed by a JSON array of environment ids so one notice can list every machine.
   const databaseCompactionRecommendations = Atom.family((environmentIdsKey: string) => {
     const sources = (JSON.parse(environmentIdsKey) as EnvironmentId[]).map((environmentId) => ({
@@ -1635,6 +1654,7 @@ export function createServerEnvironmentAtoms<R, E>(
     }),
     databaseStorage,
     databaseCompactionRecommendations,
+    resourceStats,
     reclaimDatabaseSpace: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:server:reclaim-database-space",
       tag: WS_METHODS.serverReclaimDatabaseSpace,

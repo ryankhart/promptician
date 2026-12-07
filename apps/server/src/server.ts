@@ -139,6 +139,7 @@ import * as ServerOwnership from "./serverOwnership.ts";
 import * as AgentAwarenessRelay from "./relay/AgentAwarenessRelay.ts";
 import * as FcmSender from "./notifications/FcmSender.ts";
 import * as SelfHostedPushNotifications from "./notifications/SelfHostedPushNotifications.ts";
+import * as ResourceStats from "./resourceStats/ResourceStats.ts";
 import { notificationsHttpApiLayer } from "./notifications/http.ts";
 import { hasCloudPublicConfig } from "./cloud/publicConfig.ts";
 import * as ServerSettings from "./serverSettings.ts";
@@ -790,6 +791,8 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
     Layer.provide(layerServerRestart),
   ),
   layerThreadPullRequestWorker,
+  // Fork: CPU, RAM, GPU and VRAM readout in the thread header.
+  ResourceStats.layer,
   // Fork: self-hosted push notifications for settled/attention threads.
   SelfHostedPushNotifications.layer.pipe(
     Layer.provide(FcmSender.layer.pipe(Layer.provide(ServerSecretStore.layer))),

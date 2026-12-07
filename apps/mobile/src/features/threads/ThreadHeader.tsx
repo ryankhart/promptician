@@ -9,6 +9,8 @@ import { serverEnvironment } from "../../state/server";
 import { shellEnvironment } from "../../state/shell";
 import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { useNavigation } from "@react-navigation/native";
+import { LEVEL_TINT, useHottestResourceStatsLevel } from "../resource-stats/ResourceStatsMeters";
 
 import { AppBar } from "../../components/ui/AppBar";
 import type { AppBarAction, AppBarMenu, AppBarMenuItem } from "../../components/ui/AppBar.types";
@@ -87,6 +89,20 @@ export function ThreadHeader(props: {
   const canOperate = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   const openInEditor = useAtomCommand(shellEnvironment.openInEditor, { reportFailure: false });
   const filesVisible = props.inspectorMode === "files" && panes.auxiliaryPaneVisible;
+  const navigation = useNavigation();
+  const hottestLevel = useHottestResourceStatsLevel(environmentId);
+  const resourceStatsAction: AppBarAction[] =
+    hottestLevel === null
+      ? []
+      : [
+          {
+            accessibilityLabel: gt`Machine load`,
+            icon: "gauge.medium",
+            tintColorClassName: LEVEL_TINT[hottestLevel],
+            separateBackground: false,
+            onPress: () => navigation.navigate("ThreadResourceStats", { environmentId }),
+          },
+        ];
   const settleAction: AppBarAction[] = props.settle
     ? [
         {
@@ -141,8 +157,8 @@ export function ThreadHeader(props: {
   // one overflow menu and only Settle stays a button.
   const collapseTools = layout.variant === "compact";
   const actions = collapseTools
-    ? [...settleAction, ...devinActions]
-    : [...settleAction, ...fileActions, ...devinActions];
+    ? [...settleAction, ...devinActions, ...resourceStatsAction]
+    : [...settleAction, ...fileActions, ...devinActions, ...resourceStatsAction];
   const menus = collapseTools
     ? overflowMenu(
         fileActions.map((action) => ({
