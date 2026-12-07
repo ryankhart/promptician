@@ -179,6 +179,10 @@
       "types": "./src/server/promptCompletion.ts",
       "import": "./src/server/promptCompletion.ts"
     },
+    "./server/threadWorkspaceChoice": {
+      "types": "./src/server/threadWorkspaceChoice.ts",
+      "import": "./src/server/threadWorkspaceChoice.ts"
+    },
     "./server/textGenerationOperations": {
       "types": "./src/server/textGenerationOperations.ts",
       "import": "./src/server/textGenerationOperations.ts"

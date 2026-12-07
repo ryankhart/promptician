@@ -279,7 +279,12 @@ import { useRememberedWorktreeRepositories } from "../worktreeRepositoryChoiceSt
 import { useOpenPanelPullRequestUrl } from "../hooks/useOpenPanelPullRequestUrl";
 import { isPreviewFocused } from "../lib/previewFocus";
 import { getTerminalFocusOwner } from "../lib/terminalFocus";
-import { draftModelSelectionApplies, threadHasStarted } from "../lib/chatThreadActions";
+import {
+  draftModelSelectionApplies,
+  resolveNewDraftStartFromOrigin,
+  threadHasStarted,
+} from "../lib/chatThreadActions";
+import { peekT3ProjectFile } from "../lib/t3ProjectFileDefaults";
 import {
   deriveLogicalProjectKeyFromSettings,
   selectProjectGroupingSettings,
@@ -2581,6 +2586,47 @@ export default function ChatView(props: ChatViewProps) {
     tracksGitRepositories: worktreeRepositoryChoices.tracksGitRepositories,
   });
   const rememberedWorktreeRepositories = useRememberedWorktreeRepositories(activeProject ?? null);
+  // Custom build: auto worktree. A plain repository's new thread offers it; a picked workspace
+  // or an existing worktree turns it off until the person picks Auto again.
+  const autoWorkspaceOffered =
+    settings.autoWorktreeEnabled === true &&
+    isLocalDraftThread &&
+    !envLocked &&
+    !activeProjectIsScratch &&
+    isGitRepo &&
+    !worktreeRepositoryChoices.tracksGitRepositories &&
+    multipleModelSelections === null;
+  const autoWorkspaceActive =
+    autoWorkspaceOffered &&
+    draftThread?.workspaceExplicit !== true &&
+    (draftThread?.worktreePath ?? null) === null;
+  const onAutoWorkspaceSelect = () => {
+    // Auto falls back to the project's default workspace, so an earlier pick is undone.
+    const projectFile = activeProject
+      ? (peekT3ProjectFile(activeProject.environmentId, activeProject.workspaceRoot) ?? null)
+      : null;
+    const defaultEnvMode =
+      resolveProjectSettings(
+        settings,
+        activeProject?.id ?? null,
+        activeProject ?? undefined,
+        projectFile,
+      ).settings.defaultThreadEnvMode ?? "local";
+    setDraftThreadContext(composerDraftTarget, {
+      workspaceExplicit: false,
+      worktreePath: null,
+      envMode: defaultEnvMode,
+      startFromOrigin: resolveNewDraftStartFromOrigin({
+        envMode: defaultEnvMode,
+        newWorktreesStartFromOrigin: activeProjectSettings.settings.newWorktreesStartFromOrigin,
+      }),
+      ...((draftThread?.worktreePath ?? null) !== null ? { branch: null } : {}),
+    });
+    scheduleComposerFocusStable();
+  };
+  const autoWorkspace = autoWorkspaceOffered
+    ? { active: autoWorkspaceActive, onSelect: onAutoWorkspaceSelect }
+    : null;
   const sendEnvMode = resolveSendEnvMode({
     requestedEnvMode: envMode,
     isGitRepo,
@@ -3389,6 +3435,7 @@ export default function ChatView(props: ChatViewProps) {
     runtimeMode,
     sendEnvMode,
     worktreeRepositories,
+    autoWorkspace: autoWorkspaceActive,
     startFromOrigin,
     localCheckoutBranchMismatch,
     logicalProjectEnvironments,
@@ -3708,12 +3755,17 @@ export default function ChatView(props: ChatViewProps) {
     ) {
       return;
     }
-    if (sendEnvMode !== "local") {
-      setDraftThreadContext(composerDraftTarget, { envMode: "local", startFromOrigin: false });
+    if (sendEnvMode !== "local" || autoWorkspaceActive) {
+      setDraftThreadContext(composerDraftTarget, {
+        envMode: "local",
+        startFromOrigin: false,
+        workspaceExplicit: true,
+      });
       return;
     }
     resendAfterWorkLocallyStable();
   }, [
+    autoWorkspaceActive,
     composerDraftTarget,
     feedbackUploadsInFlightRef,
     resendAfterWorkLocallyStable,
@@ -4467,6 +4519,7 @@ export default function ChatView(props: ChatViewProps) {
                                   showBranchControls={isGitRepo}
                                   {...(routeKind === "draft" && draftId ? { draftId } : {})}
                                   onEnvModeChange={onEnvModeChangeStable}
+                                  autoWorkspace={autoWorkspace}
                                   startFromOrigin={startFromOrigin}
                                   onStartFromOriginChange={onStartFromOriginChange}
                                   envMode={envMode}
@@ -4605,6 +4658,7 @@ export default function ChatView(props: ChatViewProps) {
                     : {})}
                   onEnvModeChange={onEnvModeChangeStable}
                   envMode={envMode}
+                  autoWorkspace={autoWorkspace}
                   {...(canOverrideServerThreadEnvMode
                     ? {
                         activeThreadBranchOverride: activeThreadBranch,

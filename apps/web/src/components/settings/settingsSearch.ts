@@ -1000,6 +1000,22 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("new worktrees start remote origin latest fetched branch local")],
   },
   {
+    id: "auto-worktree",
+    title: msg("Auto worktree"),
+    to: "/settings/worktrees",
+    scope: "environment-defaults",
+    searchTerms: [
+      msg("automatic worktree new thread workspace model decide pick local current checkout"),
+    ],
+  },
+  {
+    id: "auto-worktree-model",
+    title: msg("Auto worktree model"),
+    to: "/settings/worktrees",
+    scope: "environment-defaults",
+    searchTerms: [msg("automatic worktree model provider decide new thread workspace")],
+  },
+  {
     id: "worktree-branch-prefix",
     title: msg("Worktree branch prefix"),
     to: "/settings/worktrees",

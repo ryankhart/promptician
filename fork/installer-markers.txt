@@ -39,3 +39,4 @@ chat-prose-diff-panel
 from another device, such as their phone
 subscribeResourceStats
 dataAgentSection
+ThreadLaunchService.chooseAutoWorkspaceStrategy

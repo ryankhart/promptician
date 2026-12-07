@@ -161,6 +161,11 @@ type NewTaskFlowContextValue = {
   readonly worktreeRepositorySelection: WorktreeRepositorySelection;
   readonly setWorktreeRepositories: (repositoryPaths: ReadonlyArray<string>) => void;
   readonly canChooseWorkspace: boolean;
+  /** Custom build: auto worktree is on for this plain repository's new task. */
+  readonly autoWorkspaceOffered: boolean;
+  /** No workspace is picked, so a model on the server picks it when the task is sent. */
+  readonly autoWorkspaceActive: boolean;
+  readonly selectAutoWorkspace: () => void;
   readonly selectedBranchName: string | null;
   readonly selectedWorktreePath: string | null;
   /** Where the draft's agent will run: the selected worktree, else the project root. */
@@ -441,6 +446,13 @@ export function NewTaskFlowProvider(
     projectDefaults.serverConfig,
     workspaceCwd,
   );
+  const autoWorkspaceOffered =
+    selectedEnvironmentServerConfig?.settings.autoWorktreeEnabled === true &&
+    canChooseWorkspace &&
+    isGitRepo &&
+    !tracksGitRepositories;
+  const autoWorkspaceActive =
+    autoWorkspaceOffered && selectedProjectDraft.workspaceSelection === undefined;
   // Keep the user's explicit choice separate from the resolved display value:
   // only the explicit flag is ever written back to the draft, so the resolved
   // value keeps tracking the server setting when the config loads late.
@@ -682,6 +694,11 @@ export function NewTaskFlowProvider(
     return false;
   };
 
+  const selectAutoWorkspace = () => {
+    if (!selectedProjectDraftKey) return;
+    updateComposerDraftSettings(selectedProjectDraftKey, { workspaceSelection: undefined });
+  };
+
   const setWorkspaceMode = (mode: WorkspaceMode) => {
     if (!selectedProjectDraftKey) {
       return;
@@ -817,6 +834,7 @@ export function NewTaskFlowProvider(
     }
     const workspaceSelection = resolveWorkspaceSelection(draft.workspaceSelection);
     const mode = workspaceSelection.mode;
+    const autoWorkspace = autoWorkspaceOffered && draft.workspaceSelection === undefined;
     return {
       environmentId: selectedProject.environmentId,
       threadId: ThreadId.make(metadata.threadId),
@@ -837,6 +855,7 @@ export function NewTaskFlowProvider(
         projectTitle: selectedProject.title,
         projectCwd: selectedProject.workspaceRoot,
         workspaceMode: mode,
+        ...(autoWorkspace ? { autoWorkspace: true } : {}),
         ...(mode === "worktree" && workspaceSelection?.pullRequestReference
           ? { pullRequestReference: workspaceSelection.pullRequestReference }
           : {}),
@@ -933,6 +952,9 @@ export function NewTaskFlowProvider(
     worktreeRepositorySelection,
     setWorktreeRepositories,
     canChooseWorkspace,
+    autoWorkspaceOffered,
+    autoWorkspaceActive,
+    selectAutoWorkspace,
     selectedBranchName,
     selectedWorktreePath,
     workspaceCwd,

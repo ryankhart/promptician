@@ -604,13 +604,25 @@ export function NewTaskDraftScreen(props: {
     },
     m,
   );
-  const workspaceLabel = resolveNewTaskWorkspaceLabel(
-    {
-      workspaceMode: flow.workspaceMode,
-      worktreePath: flow.selectedWorktreePath,
-    },
-    m,
-  );
+  const workspaceLabel = flow.autoWorkspaceActive
+    ? gt({ context: "workspace picked by a model when the task is sent" })`Auto`
+    : resolveNewTaskWorkspaceLabel(
+        {
+          workspaceMode: flow.workspaceMode,
+          worktreePath: flow.selectedWorktreePath,
+        },
+        m,
+      );
+  // Custom build: with auto worktree on, the control cycles Auto, current checkout, new worktree.
+  const onWorkspacePress = () => {
+    if (flow.autoWorkspaceActive) {
+      flow.setWorkspaceMode("local");
+    } else if (flow.autoWorkspaceOffered && flow.workspaceMode === "worktree") {
+      flow.selectAutoWorkspace();
+    } else {
+      flow.setWorkspaceMode(flow.workspaceMode === "local" ? "worktree" : "local");
+    }
+  };
   const showBranchLoading =
     environmentConnected && flow.branchesLoading && flow.availableBranches.length === 0;
 
@@ -992,9 +1004,13 @@ export function NewTaskDraftScreen(props: {
     <View className="flex-row flex-wrap items-center gap-x-1 px-2">
       <ComposerInlineControl
         accessibilityHint={
-          flow.workspaceMode === "local"
-            ? gt`Switches to a new worktree`
-            : gt`Switches to the current checkout`
+          flow.autoWorkspaceActive
+            ? gt`Switches to the current checkout`
+            : flow.autoWorkspaceOffered && flow.workspaceMode === "worktree"
+              ? gt`Lets a model pick the current checkout or a new worktree when you send`
+              : flow.workspaceMode === "local"
+                ? gt`Switches to a new worktree`
+                : gt`Switches to the current checkout`
         }
         accessibilityLabel={workspaceLabel}
         disabled={isComposerInteractionLocked || !(flow.isGitRepo || flow.tracksGitRepositories)}
@@ -1007,7 +1023,7 @@ export function NewTaskDraftScreen(props: {
         )}
         label={workspaceLabel}
         maxWidth="100%"
-        onPress={() => flow.setWorkspaceMode(flow.workspaceMode === "local" ? "worktree" : "local")}
+        onPress={onWorkspacePress}
         showChevron={false}
       />
 

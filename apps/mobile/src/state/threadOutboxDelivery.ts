@@ -538,7 +538,8 @@ export const restoreRejectedQueuedMessage = Effect.fn("ThreadOutbox.restoreRejec
           ? { interactionMode: queuedMessage.interactionMode }
           : {}),
         ...(queuedMessage.freshContext ? { freshContext: true } : {}),
-        ...(queuedMessage.creation
+        // An auto worktree task goes back to Auto, not to the workspace it would have defaulted to.
+        ...(queuedMessage.creation && queuedMessage.creation.autoWorkspace !== true
           ? {
               workspaceSelection: {
                 mode: queuedMessage.creation.workspaceMode,
@@ -1214,6 +1215,7 @@ export function createThreadOutboxDelivery(): {
           ? {}
           : { worktreeRepositories: workspace.repositories }),
         worktreeBranchName: buildTemporaryWorktreeBranchName(randomHex),
+        ...(workspace.autoWorkspace === true ? { autoWorkspace: true } : {}),
       }),
     });
     if (AsyncResult.isFailure(deliveryResult) && !hasAccess()) return;

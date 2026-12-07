@@ -2,6 +2,11 @@ import * as WorktreeSetupTracker from "../project/WorktreeSetupTracker.ts";
 import * as ProjectCloneTracker from "../project/ProjectCloneTracker.ts";
 import * as TerminalManager from "../terminal/Manager.ts";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
+import { resolveAutoWorktreeModelSelection } from "@t3tools/shared/serverSettings";
+import {
+  THREAD_WORKSPACE_CHOICE_MAX_THREADS,
+  type ThreadWorkspaceChoiceThread,
+} from "@t3tools/provider-core/server/threadWorkspaceChoice";
 import {
   CommandId,
   type ChatAttachment,
@@ -75,6 +80,9 @@ import * as TaskFolders from "../workspace/TaskFolders.ts";
 
 // The agent waits for its branch name; a rate-limited provider would hold it for minutes.
 const BRANCH_NAME_TIMEOUT = "20 seconds";
+// The person's send waits for auto worktree's choice; past this the thread starts where they left it.
+const AUTO_WORKSPACE_TIMEOUT = "15 seconds";
+const ACTIVE_RUN_STATUSES = new Set(["queued", "preparing", "starting", "running", "waiting"]);
 
 export type ThreadLaunchWorkspaceStrategy =
   | { readonly type: "root"; readonly branch?: string | undefined }
@@ -278,6 +286,15 @@ export class ThreadLaunchService extends Context.Service<
      */
     readonly resolveClientWorkspaceStrategy: (
       input: Pick<ThreadLaunchInput, "projectId" | "workspaceStrategy">,
+    ) => Effect.Effect<ThreadLaunchWorkspaceStrategy>;
+    /**
+     * Custom build: with auto worktree on, a model moves a person's new thread between the project
+     * folder and a new worktree. Any failure keeps `workspaceStrategy`, as does a retried launch.
+     */
+    readonly chooseAutoWorkspaceStrategy: (
+      input: Pick<ThreadLaunchInput, "commandId" | "projectId" | "workspaceStrategy"> & {
+        readonly text: string;
+      },
     ) => Effect.Effect<ThreadLaunchWorkspaceStrategy>;
     readonly retryPreparation: (
       input: ThreadLaunchPreparationInput,
@@ -1897,6 +1914,100 @@ const make = Effect.gen(function* () {
       return taskPlan === null ? { type: "root" } : strategy;
     });
 
+  const chooseAutoWorkspaceStrategy: ThreadLaunchService["Service"]["chooseAutoWorkspaceStrategy"] =
+    Effect.fn("ThreadLaunchService.chooseAutoWorkspaceStrategy")(function* (input) {
+      const strategy = input.workspaceStrategy;
+      const chooseWorkspace = textGeneration.chooseThreadWorkspace;
+      if (
+        chooseWorkspace === undefined ||
+        strategy.type === "existing_worktree" ||
+        input.text.trim().length === 0
+      ) {
+        return strategy;
+      }
+      const choose = Effect.gen(function* () {
+        const settings = yield* serverSettings.getSettings;
+        if (!settings.autoWorktreeEnabled) return strategy;
+        if (Option.isSome(yield* receipts.getByCommandId(input.commandId))) return strategy;
+        if (yield* managedFolders.isScratchProject(input.projectId)) return strategy;
+        if (yield* isNonGitProject(input.projectId)) return strategy;
+        const project = yield* projects.getById(input.projectId);
+        if (Option.isNone(project)) return strategy;
+        const workspaceRoot = project.value.workspaceRoot;
+        const now = DateTime.toEpochMillis(yield* DateTime.now);
+        const listed = (yield* threads.listProjectThreads({
+          projectId: input.projectId,
+          includeSubagents: false,
+        })).filter((thread) => thread.settledOverride !== "settled");
+        const otherThreads: Array<ThreadWorkspaceChoiceThread> = [];
+        for (const entry of listed.slice(0, THREAD_WORKSPACE_CHOICE_MAX_THREADS)) {
+          const shell = yield* threads.getThreadShell(entry.id);
+          if (shell === null || shell.archivedAt !== null || shell.deletedAt !== null) continue;
+          // Shells carry no message text, so the newest message is read from the timeline.
+          const newest = (yield* threads.getTimelinePage(entry.id, {
+            beforePosition: Number.POSITIVE_INFINITY,
+            limit: 1,
+            view: "messages",
+          })).items[0];
+          const latestMessage =
+            newest !== undefined &&
+            (newest.item.type === "user_message" || newest.item.type === "assistant_message")
+              ? ((yield* threads.getThreadRecords(newest.sourceThreadId, ["messages"], {
+                  messageIds: [newest.item.messageId],
+                })).messages[0]?.text ?? null)
+              : null;
+          otherThreads.push({
+            title: shell.title,
+            branch: shell.branch,
+            inWorktree: shell.worktreePath !== null,
+            working:
+              (shell.activityRunStatus ?? null) !== null || ACTIVE_RUN_STATUSES.has(shell.status),
+            minutesSinceActivity: Math.max(
+              0,
+              Math.round((now - DateTime.toEpochMillis(shell.updatedAt)) / 60_000),
+            ),
+            latestMessage,
+          });
+        }
+        const fallback = strategy.type === "worktree" ? "worktree" : "project_folder";
+        const choice = yield* chooseWorkspace({
+          cwd: workspaceRoot,
+          projectTitle: project.value.title,
+          message: input.text,
+          fallback,
+          otherThreads,
+          modelSelection: resolveAutoWorktreeModelSelection(settings),
+          projectId: input.projectId,
+        }).pipe(Effect.timeout(AUTO_WORKSPACE_TIMEOUT));
+        yield* Effect.logInfo("auto worktree chose a workspace", {
+          projectId: input.projectId,
+          commandId: input.commandId,
+          workspace: choice.workspace,
+          reason: choice.reason,
+        });
+        if (choice.workspace === fallback) return strategy;
+        if (strategy.type === "worktree") return { type: "root" as const };
+        const baseRef = strategy.branch ?? (yield* git.currentBranch(workspaceRoot));
+        return baseRef === null
+          ? strategy
+          : {
+              type: "worktree" as const,
+              baseRef,
+              startFromOrigin: resolveProjectSettings(settings, input.projectId).settings
+                .newWorktreesStartFromOrigin,
+            };
+      });
+      return yield* choose.pipe(
+        Effect.catchCause((cause) =>
+          Effect.logWarning("auto worktree kept the requested workspace", {
+            projectId: input.projectId,
+            commandId: input.commandId,
+            cause: Cause.pretty(cause),
+          }).pipe(Effect.as(strategy)),
+        ),
+      );
+    });
+
   const childWorktreeRepositories: ThreadLaunchService["Service"]["childWorktreeRepositories"] =
     Effect.fn("ThreadLaunchService.childWorktreeRepositories")(function* (input) {
       const parentFolder =
@@ -1918,6 +2029,7 @@ const make = Effect.gen(function* () {
     isNonGitProject,
     childWorktreeRepositories,
     resolveClientWorkspaceStrategy,
+    chooseAutoWorkspaceStrategy,
     retryPreparation,
     prepareRun,
   });

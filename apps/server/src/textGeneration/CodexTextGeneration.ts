@@ -75,8 +75,11 @@ const CODEX_THREAD_SOURCE = {
   generateBranchName: "branch_name",
   generateReviewGuide: "review_guide",
   generateTranscriptionPostProcessing: "transcription_post_processing",
-  // Fork-only operation with no Codex source name.
+  // Fork-only operations with no Codex source name.
   rankPullRequests: undefined,
+  suggestNextPrompts: undefined,
+  completePrompt: undefined,
+  chooseThreadWorkspace: undefined,
 } as const satisfies Record<TextGenerationOperations.Operation, string | undefined>;
 // Without it `codex exec` tags these threads "user", like a user's own chat. Codex 0.150 added it.
 const codexThreadSourceArgs = (
@@ -282,7 +285,11 @@ export const makeCodexTextGeneration = Effect.fn("makeCodexTextGeneration")(func
     );
     // Custom build: prompt completions run on every typing pause, so they skip the project's
     // AGENTS.md chain by running in the schema file's own temp folder.
-    const workingDirectory = operation === "completePrompt" ? path.dirname(schemaPath) : cwd;
+    // Choosing a new thread's workspace reads only the prompt it is given, so it skips them too.
+    const workingDirectory =
+      operation === "completePrompt" || operation === "chooseThreadWorkspace"
+        ? path.dirname(schemaPath)
+        : cwd;
 
     const runCodexCommand = Effect.fn("runCodexJson.runCodexCommand")(function* () {
       const resolved = resolveRuntime

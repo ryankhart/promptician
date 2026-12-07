@@ -157,6 +157,9 @@ interface HarnessOptions {
   readonly runSetup?: ProjectSetupScriptRunner.ProjectSetupScriptRunner["Service"]["runForThread"];
   readonly generateTitle?: TextGeneration.TextGeneration["Service"]["generateThreadTitle"];
   readonly generateBranchName?: TextGeneration.TextGeneration["Service"]["generateBranchName"];
+  readonly chooseThreadWorkspace?: NonNullable<
+    TextGeneration.TextGeneration["Service"]["chooseThreadWorkspace"]
+  >;
   readonly serverSettings?: Parameters<typeof ServerSettings.layerTest>[0];
   readonly getLaunchSettings?: ServerSettings.ServerSettingsService["Service"]["getSettings"];
   readonly providers?: ReadonlyArray<ServerProvider>;
@@ -212,6 +215,10 @@ function makeHarness(options: HarnessOptions = {}) {
   const generateThreadTitle = vi.fn(
     options.generateTitle ?? (() => Effect.succeed({ title: "Generated title" })),
   );
+  const chooseThreadWorkspace = vi.fn(
+    options.chooseThreadWorkspace ??
+      ((input) => Effect.succeed({ workspace: input.fallback, reason: "default" })),
+  );
   const layerExternalServices = Layer.mergeAll(
     WorktreeSetupTracker.layer,
     Layer.mock(ProjectCloneTracker.ProjectCloneTracker)({ get: () => Effect.succeed(null) }),
@@ -264,6 +271,7 @@ function makeHarness(options: HarnessOptions = {}) {
     Layer.mock(TextGeneration.TextGeneration)({
       generateThreadTitle,
       generateBranchName,
+      chooseThreadWorkspace,
     }),
     layerServerSettings,
     ProviderRegistryMock.layer(options.providers),
@@ -359,6 +367,7 @@ function makeHarness(options: HarnessOptions = {}) {
     renameBranch,
     generateBranchName,
     generateThreadTitle,
+    chooseThreadWorkspace,
     runSetup,
     closeTerminal,
   };
@@ -1361,6 +1370,108 @@ it.effect("records the checkout's branch on a root launch that names none", () =
     const threads = yield* ThreadManagement.ThreadManagementService;
     const { thread } = yield* threads.getThreadProjection(launched.threadId);
     assert.equal(thread.branch, "fix/checkout-total");
+  }).pipe(Effect.provide(harness.layer));
+});
+
+it.effect("auto worktree moves an unpicked new thread into a worktree off the checkout", () => {
+  const harness = makeHarness({
+    serverSettings: { autoWorktreeEnabled: true },
+    git: { currentBranch: () => Effect.succeed("main") },
+    chooseThreadWorkspace: () =>
+      Effect.succeed({ workspace: "worktree", reason: "Another chat edits the folder." }),
+  });
+  return Effect.gen(function* () {
+    const launches = yield* ThreadLaunch.ThreadLaunchService;
+    yield* launches.launch(
+      launchInput({
+        command: "command:auto:busy",
+        thread: "thread:auto:busy",
+        message: "Refactor the parser",
+      }),
+    );
+    const strategy = yield* launches.chooseAutoWorkspaceStrategy({
+      commandId: CommandId.make("command:auto:new"),
+      projectId,
+      workspaceStrategy: { type: "root" },
+      text: "Add a settings toggle",
+    });
+    assert.deepStrictEqual(strategy, {
+      type: "worktree",
+      baseRef: "main",
+      startFromOrigin: true,
+    });
+    const request = harness.chooseThreadWorkspace.mock.calls[0]?.[0];
+    assert.equal(request?.message, "Add a settings toggle");
+    assert.equal(request?.fallback, "project_folder");
+    assert.deepStrictEqual(
+      request?.otherThreads.map((thread) => [thread.inWorktree, thread.latestMessage]),
+      [[false, "Refactor the parser"]],
+    );
+  }).pipe(Effect.provide(harness.layer));
+});
+
+it.effect("auto worktree moves an unpicked worktree thread back to the project folder", () => {
+  const harness = makeHarness({
+    serverSettings: { autoWorktreeEnabled: true },
+    chooseThreadWorkspace: () =>
+      Effect.succeed({ workspace: "project_folder", reason: "Only a question." }),
+  });
+  return Effect.gen(function* () {
+    const launches = yield* ThreadLaunch.ThreadLaunchService;
+    const strategy = yield* launches.chooseAutoWorkspaceStrategy({
+      commandId: CommandId.make("command:auto:question"),
+      projectId,
+      workspaceStrategy: { type: "worktree", baseRef: "main" },
+      text: "What does the parser do?",
+    });
+    assert.deepStrictEqual(strategy, { type: "root" });
+  }).pipe(Effect.provide(harness.layer));
+});
+
+it.effect("auto worktree leaves the workspace alone while it is off", () => {
+  const harness = makeHarness({
+    chooseThreadWorkspace: () => Effect.succeed({ workspace: "worktree", reason: "" }),
+  });
+  return Effect.gen(function* () {
+    const launches = yield* ThreadLaunch.ThreadLaunchService;
+    const strategy = yield* launches.chooseAutoWorkspaceStrategy({
+      commandId: CommandId.make("command:auto:off"),
+      projectId,
+      workspaceStrategy: { type: "root" },
+      text: "Add a settings toggle",
+    });
+    assert.deepStrictEqual(strategy, { type: "root" });
+    assert.equal(harness.chooseThreadWorkspace.mock.calls.length, 0);
+  }).pipe(Effect.provide(harness.layer));
+});
+
+it.effect("auto worktree keeps a retried launch's workspace and a failed choice's", () => {
+  const harness = makeHarness({
+    serverSettings: { autoWorktreeEnabled: true },
+    chooseThreadWorkspace: () =>
+      Effect.fail(new TextGenerationError({ operation: "chooseThreadWorkspace", detail: "down" })),
+  });
+  return Effect.gen(function* () {
+    const launches = yield* ThreadLaunch.ThreadLaunchService;
+    yield* launches.launch(
+      launchInput({ command: "command:auto:retry", thread: "thread:auto:retry", message: "Hi" }),
+    );
+    const retried = yield* launches.chooseAutoWorkspaceStrategy({
+      commandId: CommandId.make("command:auto:retry"),
+      projectId,
+      workspaceStrategy: { type: "root" },
+      text: "Hi",
+    });
+    assert.deepStrictEqual(retried, { type: "root" });
+    assert.equal(harness.chooseThreadWorkspace.mock.calls.length, 0);
+    const failed = yield* launches.chooseAutoWorkspaceStrategy({
+      commandId: CommandId.make("command:auto:failed"),
+      projectId,
+      workspaceStrategy: { type: "root" },
+      text: "Add a settings toggle",
+    });
+    assert.deepStrictEqual(failed, { type: "root" });
+    assert.equal(harness.chooseThreadWorkspace.mock.calls.length, 1);
   }).pipe(Effect.provide(harness.layer));
 });
 
@@ -3056,6 +3167,7 @@ it.effect("shared intake preserves durable attachment bytes after a lost launch 
         isNonGitProject: launches.isNonGitProject,
         childWorktreeRepositories: launches.childWorktreeRepositories,
         resolveClientWorkspaceStrategy: launches.resolveClientWorkspaceStrategy,
+        chooseAutoWorkspaceStrategy: launches.chooseAutoWorkspaceStrategy,
         retryPreparation: launches.retryPreparation,
         prepareRun: launches.prepareRun,
       }),

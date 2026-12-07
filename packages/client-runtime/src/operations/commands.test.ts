@@ -308,6 +308,49 @@ describe("V2 environment commands", () => {
     }).pipe(Effect.provide(layerTestRandom)),
   );
 
+  it.effect("asks the server to pick a new thread's workspace only when the draft left it", () =>
+    Effect.gen(function* () {
+      const launches: OrchestrationV2ThreadLaunchInput[] = [];
+      const supervisor = yield* makeSupervisor({ commands: [], projects: [], launches });
+      const launch = (autoWorkspace: boolean | undefined, suffix: string) =>
+        startThreadTurn({
+          commandId: CommandId.make(`launch-auto-${suffix}`),
+          threadId: v2ThreadId,
+          message: {
+            messageId: MessageId.make(`message-auto-${suffix}`),
+            role: "user",
+            text: "Add a toggle",
+            attachments: [],
+          },
+          runtimeMode: "full-access",
+          interactionMode: "default",
+          titleSeed: "Add a toggle",
+          bootstrap: {
+            ...(autoWorkspace === undefined ? {} : { autoWorkspace }),
+            createThread: {
+              projectId: ProjectId.make("project-1"),
+              title: "Thread",
+              modelSelection: v2Projection.thread.modelSelection,
+              runtimeMode: "full-access",
+              interactionMode: "default",
+              branch: "main",
+              worktreePath: null,
+              createdAt: "2026-06-20T00:00:00.000Z",
+            },
+          },
+        }).pipe(Effect.provideService(EnvironmentSupervisor.EnvironmentSupervisor, supervisor));
+
+      yield* launch(true, "on");
+      yield* launch(undefined, "unset");
+
+      expect(launches[0]).toMatchObject({
+        autoWorkspace: true,
+        workspaceStrategy: { type: "root", branch: "main" },
+      });
+      expect(launches[1]).not.toHaveProperty("autoWorkspace");
+    }).pipe(Effect.provide(layerTestRandom)),
+  );
+
   it.effect("sends title seed and delivery intent without fetching the full projection", () =>
     Effect.gen(function* () {
       const commands: OrchestrationV2Command[] = [];

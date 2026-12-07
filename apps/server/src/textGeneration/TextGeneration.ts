@@ -52,7 +52,8 @@ type TextGenerationOp =
   | "rankPullRequests"
   | "generateTranscriptionPostProcessing"
   | "suggestNextPrompts"
-  | "completePrompt";
+  | "completePrompt"
+  | "chooseThreadWorkspace";
 
 const resolveInstance = (
   registry: ProviderInstanceRegistry.ProviderInstanceRegistry["Service"],
@@ -263,6 +264,18 @@ export const make = Effect.gen(function* () {
           service.completePrompt === undefined
             ? Effect.succeed({ completion: "" })
             : service.completePrompt({ ...input, modelSelection }),
+      );
+    }),
+    // Custom build: auto worktree. A driver without the operation leaves the person's default.
+    chooseThreadWorkspace: Effect.fn("TextGeneration.chooseThreadWorkspace")(function (input) {
+      return generate(
+        "chooseThreadWorkspace",
+        input.modelSelection,
+        input.projectId,
+        (service, modelSelection) =>
+          service.chooseThreadWorkspace === undefined
+            ? Effect.succeed({ workspace: input.fallback, reason: "" })
+            : service.chooseThreadWorkspace({ ...input, modelSelection }),
       );
     }),
     rankPullRequests: Effect.fn("TextGeneration.rankPullRequests")(function* (input) {

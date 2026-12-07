@@ -4,6 +4,7 @@ import { useGT } from "gt-react";
 
 import { DraftInput } from "../ui/draft-input";
 import { AdvancedSettings } from "./AdvancedSettings";
+import { AutoWorktreeModelRow, AutoWorktreeRow } from "./AutoWorktreeSettings";
 import { BranchNamingSettings } from "./BranchNamingSettings";
 import { WorktreeSubmodulesRow } from "./ProjectDefaultsSettings";
 import { ScopedSwitch } from "./ScopedSwitch";
@@ -120,6 +121,9 @@ export function WorktreesSettingsPanel() {
       >
         {!isProjectScope && <WorktreesDirectoryRow />}
         <StartFromRemoteRow />
+        {/* Server settings with no per-project override. */}
+        {!isProjectScope && <AutoWorktreeRow />}
+        {!isProjectScope && <AutoWorktreeModelRow />}
         <AdvancedSettings targetIds={[searchableSetting("worktree-submodules").id]}>
           <WorktreeSubmodulesRow />
         </AdvancedSettings>

@@ -100,6 +100,34 @@ describe("project thread title", () => {
     });
   });
 
+  it("passes auto worktree's request along with the project folder launch", () => {
+    const spec = {
+      projectId: ProjectId.make("project"),
+      projectCwd: "/workspace",
+      threadId: "thread",
+      commandId: "command",
+      messageId: "message",
+      createdAt: "2026-09-04T00:00:00Z",
+      text: "Add a toggle",
+      uploadedAttachments: [],
+      modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.6-sol" },
+      runtimeMode: "full-access",
+      interactionMode: "default",
+      workspaceMode: "local",
+      branch: "main",
+      worktreePath: null,
+      startFromOrigin: false,
+      worktreeBranchName: "t3/new",
+    } satisfies ProjectThreadStartTurnSpec;
+
+    expect(
+      buildProjectThreadStartTurnInput({ ...spec, autoWorkspace: true }).bootstrap,
+    ).toMatchObject({
+      autoWorkspace: true,
+    });
+    expect(buildProjectThreadStartTurnInput(spec).bootstrap).not.toHaveProperty("autoWorkspace");
+  });
+
   it("shortens a long prompt without splitting an emoji", () => {
     expect(deriveThreadTitleFromPrompt(`${"a".repeat(68)}😀 and the rest of the prompt`)).toBe(
       `${"a".repeat(68)}...`,

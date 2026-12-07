@@ -12,6 +12,10 @@ import {
 import { buildPromptCompletionPrompt, sanitizePromptCompletion } from "./promptCompletion.ts";
 import type { ProviderTextGeneration } from "./textGeneration.ts";
 import {
+  buildThreadWorkspaceChoicePrompt,
+  sanitizeThreadWorkspaceChoiceReason,
+} from "./threadWorkspaceChoice.ts";
+import {
   buildBranchNamePrompt,
   buildCommitMessagePrompt,
   buildPrContentPrompt,
@@ -251,6 +255,21 @@ export function fromRunner(name: string, run: Runner): ProviderTextGeneration {
     return { completion: sanitizePromptCompletion(input.draft, generated.completion) };
   });
 
+  // Custom build: where a new thread works when auto worktree is on.
+  const chooseThreadWorkspace: NonNullable<ProviderTextGeneration["chooseThreadWorkspace"]> =
+    Effect.fn(`${name}.chooseThreadWorkspace`)(function* (input) {
+      const generated = yield* run({
+        operation: "chooseThreadWorkspace",
+        cwd: input.cwd,
+        modelSelection: input.modelSelection,
+        ...buildThreadWorkspaceChoicePrompt(input),
+      });
+      return {
+        workspace: generated.workspace,
+        reason: sanitizeThreadWorkspaceChoiceReason(generated.reason),
+      };
+    });
+
   return {
     generateCommitMessage,
     generatePrContent,
@@ -262,5 +281,6 @@ export function fromRunner(name: string, run: Runner): ProviderTextGeneration {
 
     suggestNextPrompts,
     completePrompt,
+    chooseThreadWorkspace,
   } satisfies ProviderTextGeneration;
 }

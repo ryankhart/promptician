@@ -2335,6 +2335,15 @@ export const layerWsRpc = (
             startup
               .enqueueCommand(
                 threadLaunch.resolveClientWorkspaceStrategy(input).pipe(
+                  // Empty text keeps the strategy: only a person's unpicked workspace is chosen.
+                  Effect.flatMap((workspaceStrategy) =>
+                    threadLaunch.chooseAutoWorkspaceStrategy({
+                      commandId: input.commandId,
+                      projectId: input.projectId,
+                      workspaceStrategy,
+                      text: input.autoWorkspace === true ? (input.initialMessage?.text ?? "") : "",
+                    }),
+                  ),
                   Effect.tap((workspaceStrategy) =>
                     threadLaunch.checkWorktreeBase({
                       commandId: input.commandId,

@@ -239,6 +239,8 @@ interface ComposerSendInput {
   readonly sendEnvMode: DraftThreadEnvMode;
   /** Tracked repositories a new worktree takes; undefined leaves the choice to the server. */
   readonly worktreeRepositories: ReadonlyArray<{ readonly path: string }> | undefined;
+  /** Custom build: the new thread's workspace is left to auto worktree on the server. */
+  readonly autoWorkspace: boolean;
   readonly startFromOrigin: boolean;
   readonly localCheckoutBranchMismatch: {
     readonly threadBranch: string;
@@ -342,6 +344,7 @@ export function useComposerSend(input: ComposerSendInput) {
     runtimeMode,
     sendEnvMode,
     worktreeRepositories,
+    autoWorkspace,
     startFromOrigin,
     localCheckoutBranchMismatch,
     logicalProjectEnvironments,
@@ -1090,7 +1093,9 @@ export function useComposerSend(input: ComposerSendInput) {
     // A project may set its worktrees up with its own commands, which run only once a person
     // has approved their text. Asking takes as long as the user does, so the draft is compared
     // across it like any other wait before a send.
-    if (baseBranchForWorktree || multipleModelSelections !== null) {
+    // Auto worktree may still start a worktree, so its layout is approved as for one.
+    let sendsAutoWorkspace = autoWorkspace && isLocalDraftThread;
+    if (baseBranchForWorktree || multipleModelSelections !== null || sendsAutoWorkspace) {
       const draftBeforeApproval = useComposerDraftStore
         .getState()
         .getComposerDraft(composerDraftTarget);
@@ -1115,7 +1120,11 @@ export function useComposerSend(input: ComposerSendInput) {
         if (showsWait && isCurrentRouteThread()) resetLocalDispatch();
       });
       if (layoutApproval.status === "cancelled") return;
-      if (layoutApproval.status === "blocked") {
+      // The server refuses a worktree whose layout nobody approved, so an Auto send that cannot
+      // get approval keeps the person's default instead of letting the model pick.
+      if (layoutApproval.status === "blocked" && sendsAutoWorkspace && !baseBranchForWorktree) {
+        sendsAutoWorkspace = false;
+      } else if (layoutApproval.status === "blocked") {
         setThreadError(threadIdForSend, layoutApproval.message);
         return;
       }
@@ -1590,6 +1599,7 @@ export function useComposerSend(input: ComposerSendInput) {
       const bootstrap =
         isLocalDraftThread || baseBranchForWorktree
           ? {
+              ...(sendsAutoWorkspace ? { autoWorkspace: true } : {}),
               ...(isLocalDraftThread
                 ? {
                     createThread: {
@@ -1659,11 +1669,14 @@ export function useComposerSend(input: ComposerSendInput) {
           backgroundDraftOpened = Boolean(
             await handleNewThread(
               scopeProjectRef(activeProject.environmentId, activeProject.id),
-              resolveBackgroundDraftWorkspaceOptions({
-                envMode: sendEnvMode,
-                branch: activeThreadBranch,
-                startFromOrigin,
-              }),
+              // An Auto draft's next composer stays on Auto rather than a pick nobody made.
+              sendsAutoWorkspace
+                ? undefined
+                : resolveBackgroundDraftWorkspaceOptions({
+                    envMode: sendEnvMode,
+                    branch: activeThreadBranch,
+                    startFromOrigin,
+                  }),
             ),
           );
         } catch (error) {

@@ -13,6 +13,10 @@ import type {
   NextPromptSuggestionsResult,
 } from "./nextPromptSuggestions.ts";
 import type { PromptCompletionInput, PromptCompletionResult } from "./promptCompletion.ts";
+import type {
+  ThreadWorkspaceChoiceInput,
+  ThreadWorkspaceChoiceResult,
+} from "./threadWorkspaceChoice.ts";
 import type { TextGenerationPolicy } from "./textGenerationPolicy.ts";
 import type { ChangeProducer, ThreadTitleForkSource } from "./textGenerationPrompts.ts";
 
@@ -190,4 +194,9 @@ export interface ProviderTextGeneration {
   readonly completePrompt?: (
     input: PromptCompletionInput,
   ) => Effect.Effect<PromptCompletionResult, TextGenerationError>;
+
+  /** Custom build: pick a new thread's workspace. Optional, so other drivers need nothing. */
+  readonly chooseThreadWorkspace?: (
+    input: ThreadWorkspaceChoiceInput,
+  ) => Effect.Effect<ThreadWorkspaceChoiceResult, TextGenerationError>;
 }

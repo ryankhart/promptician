@@ -4414,6 +4414,11 @@ export const OrchestrationV2ThreadLaunchInput = Schema.Struct({
   runtimeMode: RuntimeMode,
   interactionMode: ProviderInteractionMode,
   workspaceStrategy: OrchestrationV2ThreadLaunchWorkspaceStrategy,
+  /**
+   * Custom build: the person left the workspace at its default, so with auto worktree on the
+   * server may start the thread in the project folder or a new worktree instead.
+   */
+  autoWorkspace: Schema.optional(Schema.Boolean),
   initialMessage: Schema.optional(
     Schema.Struct({
       messageId: Schema.optional(MessageId),

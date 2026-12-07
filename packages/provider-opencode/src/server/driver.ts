@@ -214,6 +214,8 @@ function selectOpenCodeRuntimeTextGeneration(
 ): ProviderTextGeneration {
   const completeV1 = v1.completePrompt;
   const completeV2 = v2.completePrompt;
+  const chooseWorkspaceV1 = v1.chooseThreadWorkspace;
+  const chooseWorkspaceV2 = v2.chooseThreadWorkspace;
   return {
     generateCommitMessage: (input) =>
       byOpenCodeRuntime(resolve, {
@@ -254,6 +256,15 @@ function selectOpenCodeRuntimeTextGeneration(
       ? {
           completePrompt: (input) =>
             byOpenCodeRuntime(resolve, { v1: completeV1(input), v2: completeV2(input) }),
+        }
+      : {}),
+    ...(chooseWorkspaceV1 && chooseWorkspaceV2
+      ? {
+          chooseThreadWorkspace: (input) =>
+            byOpenCodeRuntime(resolve, {
+              v1: chooseWorkspaceV1(input),
+              v2: chooseWorkspaceV2(input),
+            }),
         }
       : {}),
   };

@@ -197,6 +197,8 @@ interface StartThreadBootstrap {
     readonly repositories?: ReadonlyArray<{ readonly path: string }>;
   };
   readonly runSetupScript?: boolean;
+  /** Custom build: the person left the workspace at its default, so auto worktree may change it. */
+  readonly autoWorkspace?: boolean;
 }
 
 export interface StartThreadTurnInput extends ThreadCommandInput {
@@ -880,6 +882,9 @@ export const startThreadTurn = Effect.fn("EnvironmentCommands.startThreadTurn")(
       runtimeMode: input.runtimeMode,
       interactionMode: input.interactionMode,
       workspaceStrategy,
+      ...(input.bootstrap?.autoWorkspace === true && bootstrap !== undefined
+        ? { autoWorkspace: true }
+        : {}),
       initialMessage: {
         messageId: input.message.messageId,
         text: input.message.text,
