@@ -247,6 +247,7 @@ function SendActionButton(props: {
   readonly accessibilityLabel: string;
   readonly presentation: ComposerSendPresentation;
   readonly disabled: boolean;
+  readonly label?: string;
   readonly onSend: (followUp?: ActiveTurnComposerAction) => void;
 }) {
   const { presentation } = props;
@@ -257,6 +258,7 @@ function SendActionButton(props: {
       accessibilityLabel={props.accessibilityLabel}
       size={props.size}
       icon={presentation.icon}
+      {...(props.label === undefined ? {} : { label: props.label })}
       variant="primary"
       disabled={props.disabled}
       onPress={() => props.onSend()}
@@ -1319,7 +1321,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                     presentation={voicePresentation}
                     isAvailable={voiceInput.isAvailable}
                     disabled={isSubmissionLocked}
-                    plain={offersDictationSend}
+                    labelled={offersDictationSend}
                     onStart={voiceInput.start}
                     onConfirm={voiceInput.stop}
                     onCancel={voiceInput.cancel}
@@ -1328,6 +1330,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                     <SendActionButton
                       size={usesLargeControls ? "large" : "regular"}
                       accessibilityLabel={sendLabel}
+                      label={gt`Send`}
                       presentation={sendPresentation}
                       disabled={!canSendAfterDictation}
                       onSend={sendAfterDictation}

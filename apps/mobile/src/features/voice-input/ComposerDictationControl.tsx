@@ -322,6 +322,39 @@ function VoiceActionButton(props: {
   );
 }
 
+function VoiceLabelButton(props: {
+  readonly size?: "regular" | "large";
+  readonly accessibilityLabel: string;
+  readonly disabled: boolean;
+  readonly label: string;
+  readonly onPress: () => void;
+}) {
+  const { scale } = useAndroidControlSizing();
+  return (
+    <Pressable
+      accessibilityLabel={props.accessibilityLabel}
+      accessibilityRole="button"
+      accessibilityState={{ disabled: props.disabled }}
+      className="h-[44px] shrink-0 items-center justify-center px-1 active:opacity-70"
+      disabled={props.disabled}
+      onPress={props.onPress}
+      style={{ opacity: props.disabled ? 0.4 : 1 }}
+    >
+      <View
+        className="items-center justify-center rounded-full border border-border"
+        style={{
+          height: Math.round((props.size === "large" ? 44 : 30) * scale),
+          paddingHorizontal: Math.round(13 * scale),
+        }}
+      >
+        <Text className="text-sm font-t3-bold text-foreground" numberOfLines={1}>
+          {props.label}
+        </Text>
+      </View>
+    </Pressable>
+  );
+}
+
 export function ComposerDictationError(props: {
   readonly error: string | null;
   readonly onDismiss: () => void;
@@ -428,13 +461,25 @@ export function ComposerDictationPrimaryAction(props: {
   readonly presentation: VoiceComposerPresentation;
   readonly isAvailable: boolean;
   readonly disabled?: boolean;
-  /** A send button sits beside it and takes the filled look. */
-  readonly plain?: boolean;
+  /** A Send button sits beside it, so both say what they do in words. */
+  readonly labelled?: boolean;
   readonly onStart: () => void;
   readonly onConfirm: () => void;
   readonly onCancel: () => void;
 }) {
   const gt = useGT();
+  if (props.presentation.trailingAction === "confirm" && props.labelled) {
+    const skipsCleanup = props.state.phase === "post-processing";
+    return (
+      <VoiceLabelButton
+        size={props.size}
+        accessibilityLabel={skipsCleanup ? gt`Skip cleanup` : gt`Finish dictation and review`}
+        disabled={!props.presentation.confirmationEnabled}
+        label={skipsCleanup ? gt`Skip cleanup` : gt`Review`}
+        onPress={props.onConfirm}
+      />
+    );
+  }
   if (props.presentation.trailingAction === "confirm") {
     return (
       <VoiceActionButton
@@ -450,7 +495,7 @@ export function ComposerDictationPrimaryAction(props: {
         icon="checkmark"
         loading={!props.presentation.confirmationEnabled}
         onPress={props.onConfirm}
-        variant={props.plain ? "plain" : "primary"}
+        variant="primary"
       />
     );
   }

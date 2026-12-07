@@ -288,6 +288,8 @@ export function ComposerActionButton(props: {
   readonly accessibilityLabel: string;
   readonly disabled?: boolean;
   readonly icon: ComponentProps<typeof SymbolView>["name"];
+  /** Shows this word in a pill instead of the icon. */
+  readonly label?: string;
   readonly onPress: () => void;
   readonly variant?: "primary" | "danger";
   // Menu injects onLongPress on Android and onTouchStart/onPress on iOS.
@@ -297,6 +299,46 @@ export function ComposerActionButton(props: {
   const { scale, smallIconSize } = useAndroidControlSizing();
   const circleSize = Math.round((props.size === "large" ? 44 : 30) * scale);
   const fadeIcon = props.disabled === true && props.variant !== "danger";
+  if (props.label !== undefined) {
+    return (
+      <Pressable
+        accessibilityLabel={props.accessibilityLabel}
+        accessibilityRole="button"
+        accessibilityState={{ disabled: props.disabled }}
+        className="h-[44px] shrink-0 items-center justify-center px-1 active:opacity-70"
+        disabled={props.disabled}
+        onPress={props.onPress}
+        onLongPress={props.onLongPress}
+        onTouchStart={props.onTouchStart}
+      >
+        <View
+          style={{ height: circleSize, paddingHorizontal: Math.round(14 * scale) }}
+          className={cn(
+            "items-center justify-center rounded-full",
+            props.variant === "danger"
+              ? "bg-danger"
+              : props.disabled
+                ? "bg-foreground/12"
+                : "bg-primary",
+          )}
+        >
+          <Text
+            className={cn(
+              "text-sm font-t3-bold",
+              props.variant === "danger"
+                ? "text-danger-foreground"
+                : props.disabled
+                  ? "text-foreground-muted"
+                  : "text-primary-foreground",
+            )}
+            numberOfLines={1}
+          >
+            {props.label}
+          </Text>
+        </View>
+      </Pressable>
+    );
+  }
   return (
     <Pressable
       accessibilityLabel={props.accessibilityLabel}
