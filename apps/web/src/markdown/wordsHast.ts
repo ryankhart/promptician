@@ -14,6 +14,7 @@ import { expandGithubEmojiAliases } from "@t3tools/client-runtime/pull-request-m
 import { resolveChangeRequestMediaUrl } from "@t3tools/client-runtime/pull-request-references";
 import { expandIndentedCodeTabs } from "@t3tools/shared/markdownListIndentation";
 import { GITHUB_ALERT_MARKER } from "@t3tools/shared/markdownGithubAlerts";
+import { isForAgentsHeading, isForReaderHeading } from "@t3tools/shared/agentReplySections";
 import { absoluteFilePathMatches } from "@t3tools/shared/markdownLinks";
 import {
   rehypeNormalizeLocalFileLinks,
@@ -23,6 +24,7 @@ import {
 
 import { rehypeChipPunctuation } from "../components/chat/markdownChipPunctuation";
 import { rehypeHeadingIds } from "../components/chat/markdownFragments";
+import { hastPlainTextDeep } from "../components/chat/markdownHast.logic";
 import { rehypeTextDirection } from "../components/chat/markdownTextDirection";
 
 /** What a kind of message adds to chat Markdown. Pass a stable object: renderers cache by it. */
@@ -63,6 +65,8 @@ export interface WordsHastOptions {
   readonly escapeHtml: boolean;
   /** `★ Insight ───` blocks render as insight callouts. */
   readonly insights: boolean;
+  /** A top-level "For agents" section renders folded shut. */
+  readonly agentSections?: boolean;
   readonly extensions: MarkdownExtensions;
 }
 
@@ -935,6 +939,57 @@ function restoreMath(node: Root | Element, math: Map<string, Element>) {
   }
 }
 
+const HEADING_RANK: Record<string, number> = { h1: 1, h2: 2, h3: 3, h4: 4, h5: 5, h6: 6 };
+
+/**
+ * Folds a top-level "For agents" section into `<details>`, closed, up to the next heading of the
+ * same or higher rank, the reader's "For Ryan" heading, or the footnotes list.
+ */
+function foldAgentSections(hast: Root) {
+  const children = hast.children;
+  const folded: Root["children"] = [];
+  for (let index = 0; index < children.length; index++) {
+    const heading = children[index]!;
+    const rank = heading.type === "element" ? HEADING_RANK[heading.tagName] : undefined;
+    if (
+      heading.type !== "element" ||
+      rank === undefined ||
+      !isForAgentsHeading(hastPlainTextDeep(heading))
+    ) {
+      folded.push(heading);
+      continue;
+    }
+    let end = index + 1;
+    for (; end < children.length; end++) {
+      const next = children[end]!;
+      if (next.type !== "element") continue;
+      if (isFootnotesSection(next)) break;
+      const nextRank = HEADING_RANK[next.tagName];
+      if (
+        nextRank !== undefined &&
+        (nextRank <= rank || isForReaderHeading(hastPlainTextDeep(next)))
+      )
+        break;
+    }
+    const body = children.slice(index + 1, end) as ElementContent[];
+    const last = body.findLast((node) => node.position) ?? heading;
+    folded.push({
+      type: "element",
+      tagName: "details",
+      properties: { dataAgentSection: "" },
+      children: [
+        { type: "element", tagName: "summary", properties: {}, children: heading.children },
+        ...body,
+      ],
+      ...(heading.position && last.position
+        ? { position: { start: heading.position.start, end: last.position.end } }
+        : {}),
+    });
+    index = end - 1;
+  }
+  hast.children = folded;
+}
+
 const addHeadingIds = rehypeHeadingIds();
 const addTextDirection = rehypeTextDirection();
 const preserveImageSourceMeta = rehypePreserveImageSourceMeta();
@@ -1306,6 +1361,7 @@ export function wordsHast(text: string, options: WordsHastOptions): Root {
   if (extensions.inert) makeInert(hast);
   if (extensions.preview) return flattenPreview(hast, extensions.preview);
   addHeadingIds(hast);
+  if (options.agentSections) foldAgentSections(hast);
   addTextDirection(hast as never);
   groupChipPunctuation(hast as never);
   return hast;

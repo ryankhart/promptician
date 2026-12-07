@@ -4,6 +4,11 @@ import remarkParse from "remark-parse";
 import { msg } from "gt-react-native";
 import { m, type MessageResolver } from "../i18n/messages";
 
+import {
+  isForAgentsHeading,
+  isForReaderHeading,
+  mayHaveForAgentsHeading,
+} from "@t3tools/shared/agentReplySections";
 import { decodeHtmlEntities, markdownHtmlTags, splitLeadingBom } from "./markdownDocument";
 
 export type MarkdownDetailsSegment =
@@ -16,22 +21,27 @@ export type MarkdownDetailsSegment =
       readonly sourceOffset: number;
     };
 
-type OpenFold = { start: number; openTagEnd: number; open: boolean };
+type OpenFold = { start: number; openTagEnd: number; open: boolean; summary?: string };
 
 const parser = unified().use(remarkParse);
 const DETAILS_TAG = /^<(\/?)details\b/i;
 const SUMMARY = /^\s*<summary\b[^>]*>([\s\S]*?)<\/summary\s*>/i;
 
+const mdastText = (node: RootContent): string =>
+  "value" in node ? node.value : "children" in node ? node.children.map(mdastText).join("") : "";
+
 /**
  * Splits top-level `<details>` blocks out of chat Markdown so they can render as folds.
  * Tags inside code, or a fold opened inline in a paragraph, stay Markdown. A fold whose
- * closing tag has not streamed yet runs to the end.
+ * closing tag has not streamed yet runs to the end. A top-level "For agents" section folds
+ * closed too, up to the next heading of the same or higher rank or the "For Ryan" heading.
  */
 export function splitMarkdownDetails(
   markdown: string,
   resolve: MessageResolver = m,
 ): ReadonlyArray<MarkdownDetailsSegment> {
-  if (!/<details\b/i.test(markdown)) return [{ kind: "markdown", markdown, sourceOffset: 0 }];
+  if (!/<details\b/i.test(markdown) && !mayHaveForAgentsHeading(markdown))
+    return [{ kind: "markdown", markdown, sourceOffset: 0 }];
 
   const [bom] = splitLeadingBom(markdown);
   const folds: Array<OpenFold & { end: number; closeTagLength: number }> = [];
@@ -72,7 +82,41 @@ export function splitMarkdownDetails(
       }
     }
   };
-  for (const node of parser.parse(markdown).children) scan(node, false);
+  const nodes = parser.parse(markdown).children;
+  for (let index = 0; index < nodes.length; index++) {
+    const node = nodes[index]!;
+    const start = node.position?.start.offset;
+    const headingEnd = node.position?.end.offset;
+    if (
+      depth > 0 ||
+      node.type !== "heading" ||
+      start === undefined ||
+      headingEnd === undefined ||
+      !isForAgentsHeading(mdastText(node))
+    ) {
+      scan(node, false);
+      continue;
+    }
+    let end = index + 1;
+    for (; end < nodes.length; end++) {
+      const next = nodes[end]!;
+      if (
+        next.type === "heading" &&
+        (next.depth <= node.depth || isForReaderHeading(mdastText(next)))
+      )
+        break;
+    }
+    const nextStart = nodes[end]?.position?.start.offset;
+    folds.push({
+      start: bom.length + start,
+      openTagEnd: bom.length + headingEnd,
+      open: false,
+      summary: mdastText(node).trim(),
+      end: nextStart === undefined ? markdown.length : bom.length + nextStart,
+      closeTagLength: 0,
+    });
+    index = end - 1;
+  }
   if (current) folds.push({ ...current, end: markdown.length, closeTagLength: 0 });
   if (folds.length === 0) return [{ kind: "markdown", markdown, sourceOffset: 0 }];
 
@@ -87,9 +131,11 @@ export function splitMarkdownDetails(
       });
     }
     let body = markdown.slice(fold.openTagEnd, fold.end - fold.closeTagLength);
-    const summary = SUMMARY.exec(body);
+    const summary = fold.summary === undefined ? SUMMARY.exec(body) : null;
     if (summary) body = body.slice(summary[0].length);
-    const label = summary ? decodeHtmlEntities(summary[1]!.replace(/<[^>]*>/g, "")).trim() : "";
+    const label =
+      fold.summary ??
+      (summary ? decodeHtmlEntities(summary[1]!.replace(/<[^>]*>/g, "")).trim() : "");
     segments.push({
       kind: "details",
       summary:

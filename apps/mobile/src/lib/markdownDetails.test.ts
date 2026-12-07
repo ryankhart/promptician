@@ -120,6 +120,49 @@ describe("splitMarkdownDetails", () => {
       splitMarkdownDetails('<details title="is open">\n<summary>Plan</summary>\n</details>'),
     ).toMatchObject([{ kind: "details", open: false }]);
   });
+
+  it("folds a For agents section up to the For Ryan heading", () => {
+    const markdown =
+      "Intro.\n\n## For agents\n\nIds and paths.\n\n### Checks\n\nAll green.\n\n### **For Ryan** 👋\n\nShort.\n\n✅ Done";
+    expect(splitMarkdownDetails(markdown)).toEqual([
+      { kind: "markdown", markdown: "Intro.\n\n", sourceOffset: 0 },
+      {
+        kind: "details",
+        summary: "For agents",
+        body: "\n\nIds and paths.\n\n### Checks\n\nAll green.\n\n",
+        open: false,
+        sourceOffset: 8,
+      },
+      {
+        kind: "markdown",
+        markdown: "### **For Ryan** 👋\n\nShort.\n\n✅ Done",
+        sourceOffset: 63,
+      },
+    ]);
+  });
+
+  it("ends a For agents fold at the next heading of the same rank, or the reply's end", () => {
+    expect(splitMarkdownDetails("# 🤖 FOR AGENTS:\n\nDetail.\n\n# Next\n\nKept.")).toMatchObject([
+      { kind: "details", summary: "🤖 FOR AGENTS:", body: "\n\nDetail.\n\n" },
+      { kind: "markdown", markdown: "# Next\n\nKept." },
+    ]);
+    expect(splitMarkdownDetails("## For agents\n\nStill streaming")).toMatchObject([
+      { kind: "details", body: "\n\nStill streaming" },
+    ]);
+  });
+
+  it("leaves a For agents heading in code, quotes, or other words as Markdown", () => {
+    for (const markdown of [
+      "```md\n## For agents\n```\n\nText.",
+      "> ## For agents\n>\n> quoted",
+      "## For agents only\n\nText.",
+      "Notes for agents follow.",
+    ]) {
+      expect(splitMarkdownDetails(markdown)).toEqual([
+        { kind: "markdown", markdown, sourceOffset: 0 },
+      ]);
+    }
+  });
 });
 
 describe("withReferenceDefinitions", () => {

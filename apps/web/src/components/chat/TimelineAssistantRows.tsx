@@ -82,6 +82,7 @@ export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind
                       key={part.key}
                       text={part.text}
                       renderInsights
+                      foldAgentSections
                       previewMarkdownFences
                       cwd={ctx.markdownCwd}
                       agentDirectories={agentDirectories}
@@ -102,6 +103,7 @@ export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind
               <ChatMarkdown
                 text={messageText}
                 renderInsights
+                foldAgentSections
                 previewMarkdownFences
                 cwd={ctx.markdownCwd}
                 agentDirectories={agentDirectories}

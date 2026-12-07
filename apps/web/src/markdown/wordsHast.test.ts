@@ -716,4 +716,19 @@ describe("wordsHast", () => {
     expect(preserved).toContain('id="user-content-user-content-fnref-1-2"');
     expect(preserved).not.toContain('id="user-content-user-content-fnref-1"');
   });
+
+  it("folds a top-level For agents section into closed details", () => {
+    const reply =
+      "Intro\n\n## **For agents** 🤖\n\nDetail\n\n### Checks\n\nGreen\n\n### For Ryan\n\nShort\n\n## Later";
+    expect(wordsHtml(reply, { agentSections: true })).toBe(
+      '<p dir="ltr">Intro</p>\n<details data-agent-section="" dir="ltr"><summary><strong>For agents</strong> 🤖</summary>\n<p>Detail</p>\n<h3 id="user-content-checks">Checks</h3>\n<p>Green</p>\n</details><h3 id="user-content-for-ryan" dir="ltr">For Ryan</h3>\n<p dir="ltr">Short</p>\n<h2 id="user-content-later" dir="ltr">Later</h2>',
+    );
+    expect(wordsHtml(reply)).toContain('<h2 id="user-content-for-agents-" dir="ltr">');
+    expect(wordsHtml("> ## For agents\n\nText", { agentSections: true })).not.toContain("<details");
+    const footnoted = wordsHtml("Text[^1]\n\n[^1]: Note\n\n## For agents\n\nDetail", {
+      agentSections: true,
+    });
+    expect(footnoted).toContain("<section");
+    expect(footnoted.indexOf("</details>")).toBeLessThan(footnoted.indexOf("<section"));
+  });
 });
