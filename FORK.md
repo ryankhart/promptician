@@ -54,6 +54,8 @@ The desktop app's update button reads this repository's releases, so one click i
 
 Pushing a new commit to `main` also builds and publishes a release, unless nothing but docs changed since the last release (Markdown files at the top level, `docs/` and `.github/readme/`). Docs-only changes go out with the next build; run the workflow with **force_build** to release them sooner.
 
+When a new MT Code release needs merging by hand, set the repository variable `MTCODE_MERGE_PAUSED` to `true` (`gh variable set MTCODE_MERGE_PAUSED --body true`): runs then skip step 1 and keep releasing the fork's own commits on the MT Code release already merged. Push the hand-made merge to `main`, then delete the variable.
+
 ## Branches and versions
 
 - `main` (default): the latest MT Code release merged with this fork's commits. Commit IDs and dates on it never change, so a link to a commit keeps working.

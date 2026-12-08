@@ -28,3 +28,10 @@ rejects unsupported project merge methods
 # which reads the "C:" of a Windows path as a remote host); they pass on a local Windows PC.
 verifies the sha256, unpacks into the cache, and reuses a verified unpack
 rejects an archive whose sha256 does not match the pin
+# Added 2026-12-08: fail on unmodified munim-v0.1.69 on this PC (Windows path separators in
+# the expected worktree path, a layout command that needs a POSIX shell, and a formula test
+# that renders an image placeholder). They only ran once fork commits touched their files.
+fetched commit and remote PR base
+gets no worktree from a project's layout command
+approved layout command only when the thread that asked is in Full access
+does not load external resources or execute HTML from a formula
