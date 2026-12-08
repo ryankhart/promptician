@@ -185,6 +185,7 @@ Read aloud on the phone uses a small speech service on the paired PC (port 3776 
 - **Phone app no longer crashes after pairing.** MT Code's computer-task code needs `crypto.getRandomValues`, which the phone's JavaScript engine lacks; this build supplies it.
 - **Settling a waiting question can't send the agent a blank answer.** Stop withdraws the question properly instead of answering it empty.
 - **Copy buttons work in inline pages on the phone.**
+- **Long dictations on Android no longer cut off.** A dictation of a few minutes used to stop with "Speech recognition fell behind capture." Now you can talk up to the 5-minute limit even when the phone's speech recognition runs slower than you talk; it keeps transcribing the rest after you stop.
 - **Links point at this fork.** If the desktop app fails to start, its "Download and reinstall" and "File a bug report" links go to this repository, so reinstalling can't swap in MT Code and switch your updates to MT Code's releases. If you choose to file a report from **Triage an issue** in the command palette, it goes to this repository's issues. The phone set-up QR code and the **Android** button in **Settings → About** lead to this fork's releases, where the APK is, instead of the official T3 Code app's store page.
 
 ## Download
