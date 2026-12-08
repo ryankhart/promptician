@@ -89,18 +89,23 @@ internal class LivePcmCapture(
     onFinished: (Throwable?) -> Unit
   ) = coroutineScope {
     val started = clock.markNow()
-    val chunks = Channel<ByteArray>(100)
+    // Unbounded: on-device speech can run slower than real time, and a fixed queue then ended
+    // long dictations with "fell behind capture". Recordings are capped at the duration limit
+    // (5 minutes is about 9.6 MB), and the backlog is transcribed after the microphone stops.
+    val chunks = Channel<ByteArray>(Channel.UNLIMITED)
     var sent = 0L
     val sender = launch {
-      var deadline = 0L
+      var lastSend = 0L
       for (chunk in chunks) {
-        deadline = maxOf(
-          deadline + (chunk.size * 1000L + 31999) / 32000,
-          started.elapsedNow().inWholeMilliseconds
-        )
-        delay((deadline - started.elapsedNow().inWholeMilliseconds).coerceAtLeast(0))
+        val chunkMs = (chunk.size * 1000L + 31999) / 32000
+        // Each chunk is due when its audio would have finished playing live. The schedule is
+        // measured from the start of capture, not from the previous write, so write time and timer
+        // overshoot can't add up into a backlog that overflows the queue on long dictations.
+        // After a slow write, catch up at no more than 4/3 real time to keep STREAMING near live.
+        val due = maxOf((sent + chunk.size) * 1000L / 32000, lastSend + chunkMs * 3 / 4)
+        delay((due - started.elapsedNow().inWholeMilliseconds).coerceAtLeast(0))
+        lastSend = started.elapsedNow().inWholeMilliseconds
         output.write(chunk, chunk.size)
-        deadline = started.elapsedNow().inWholeMilliseconds
         sent += chunk.size
       }
     }
