@@ -52,6 +52,8 @@ export interface AppBarMenu {
   readonly status?: string;
   readonly separateBackground?: boolean;
   readonly items: ReadonlyArray<AppBarMenuItem>;
+  /** Android workspace bar: holding the menu's button clears its filters. */
+  readonly onClear?: () => void;
 }
 
 export interface AppBarConfirm {

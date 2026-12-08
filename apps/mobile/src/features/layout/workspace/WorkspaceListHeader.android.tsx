@@ -108,6 +108,7 @@ export function WorkspaceListHeader(props: WorkspaceListHeaderProps) {
                       ]
                     : []),
                 ],
+                onClear: props.filter.onClear,
               },
             ]
           : undefined

@@ -21,6 +21,7 @@ function toNativeHeaderMenuItems(items: ReadonlyArray<AppBarMenuItem>): NativeHe
       ? {
           type: "submenu" as const,
           label: item.title ?? "",
+          inline: item.inline,
           items: toNativeHeaderMenuItems(item.items),
         }
       : {

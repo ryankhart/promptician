@@ -18,12 +18,13 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
-import { Pressable, View } from "react-native";
+import { View } from "react-native";
 
 import { NativeWorkspaceTabActivityContext } from "../../native/v5-workspace-context";
 import { AndroidAnchoredMenu } from "./AndroidAnchoredMenu.android";
 import { AndroidHeaderIconButton } from "./AndroidScreenHeader.android";
 import { AppText } from "./AppText";
+import { HoldToClearPressable } from "./HoldToClearPressable.android";
 import { NativeAppBar } from "./NativeAppBar.android";
 import { useControlTheme } from "./useControlTheme";
 import { useToolbarLayout } from "./useToolbarLayout";
@@ -59,6 +60,8 @@ export interface WorkspaceAppBarProps {
     readonly customized: boolean;
     readonly actions: MenuAction[];
     readonly onSelect: (id: string) => void;
+    /** Set while filtering: holding the button clears every filter. */
+    readonly onClear?: () => void;
   };
 }
 
@@ -179,11 +182,11 @@ function WorkspaceAppBarView(props: WorkspaceAppBarProps) {
           />
         ) : (
           // The bar draws the icon; this takes the touch so the menu can anchor to the slot.
-          <Pressable
+          <HoldToClearPressable
             accessibilityLabel={filter.accessibilityLabel}
-            accessibilityRole="button"
-            android_ripple={{ borderless: true, radius: 20 }}
+            clearAccessibilityLabel={gt`Reset filters`}
             onPress={open}
+            onClear={filter.onClear}
             style={{ width: ACTION_SIZE, height: ACTION_SIZE }}
           />
         )

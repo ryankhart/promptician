@@ -301,6 +301,13 @@ export function HomeRouteScreen() {
         }}
         filter={{
           customized: selectedEnvironmentId !== null || selectedProjectKey !== null,
+          onClear:
+            selectedEnvironmentId !== null || selectedProjectKey !== null
+              ? () => {
+                  setSelectedEnvironmentId(null);
+                  setSelectedProjectKey(null);
+                }
+              : undefined,
           items: buildHomeListFilterMenuItems(
             {
               environments,

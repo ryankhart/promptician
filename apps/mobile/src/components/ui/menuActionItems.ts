@@ -77,3 +77,19 @@ export function findAppBarMenuItem(
   }
   return undefined;
 }
+
+/** Inline groups show as a heading over their rows, so picking one is a single tap. */
+export function menuPopupEntries(
+  actions: readonly MenuAction[],
+): ({ readonly id: string; readonly heading: string } | { readonly action: MenuAction })[] {
+  return actions.flatMap((action, index) =>
+    action.displayInline && (action.subactions?.length ?? 0) > 0
+      ? [
+          { id: action.id ?? String(index), heading: action.title },
+          ...action
+            .subactions!.filter((subaction) => !(subaction.attributes?.hidden ?? false))
+            .map((subaction) => ({ action: subaction })),
+        ]
+      : [{ action }],
+  );
+}

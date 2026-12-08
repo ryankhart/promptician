@@ -734,6 +734,13 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
       }}
       filter={{
         customized: options.selectedEnvironmentId !== null || selectedProjectKey !== null,
+        onClear:
+          options.selectedEnvironmentId !== null || selectedProjectKey !== null
+            ? () => {
+                setSelectedEnvironmentId(null);
+                setSelectedProjectKey(null);
+              }
+            : undefined,
         items: buildHomeListFilterMenuItems(
           {
             environments,
