@@ -2,23 +2,22 @@ import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentId } from "@t3tools/contracts";
 import { AsyncResult } from "effect/reactivity";
 import * as Option from "effect/Option";
-import { createContext, memo, use, useEffect, type ReactNode } from "react";
-import { ActivityIndicator, Pressable, type ColorValue } from "react-native";
-
+import { createContext, useEffect, useSyncExternalStore, type ReactNode } from "react";
+import { useGT } from "gt-react-native";
+import { Pressable } from "react-native";
 import { SymbolView } from "../../components/ui/AppSymbol";
+import * as Dialog from "../../components/ui/Dialog";
+import { readAloudButtonAction, type ReadAloudHighlight } from "@t3tools/client-runtime/read-aloud";
 import { usePreparedConnection } from "../../state/session";
 import { mobilePreferencesAtom } from "../../state/preferences";
-import {
-  startReadAloud,
-  stopReadAloud,
-  stopReadAloudFor,
-  useReadAloudState,
-} from "./readAloudPlayer";
+import { readAloudController, warmReadAloud } from "./playback";
+import { stopReadAloudFor } from "./readAloudPlayer";
 import {
   DEFAULT_READ_ALOUD_VOICE,
   readAloudBaseUrl,
   resolveReadAloudServerUrl,
 } from "./readAloudServer";
+import { useReadAloudSettings } from "./useReadAloudSettings";
 
 export function useReadAloudServerUrl(environmentId: EnvironmentId | null): string | null {
   const prepared = usePreparedConnection(environmentId);
@@ -49,61 +48,71 @@ export function ReadAloudOwner(props: { readonly ownerKey: string; readonly chil
   return <ReadAloudOwnerContext value={ownerKey}>{props.children}</ReadAloudOwnerContext>;
 }
 
-/** Speaker button on a reply: reads it aloud with the PC's natural voice. */
-export const ReadAloudButton = memo(function ReadAloudButton(props: {
-  readonly messageId: string;
-  readonly markdown: string;
-  readonly environmentId: EnvironmentId;
-  readonly tintColor?: ColorValue;
-  readonly iconSize?: number;
-  readonly buttonSize?: number;
-}) {
-  const serverUrl = useReadAloudServerUrl(props.environmentId);
-  const voice = useReadAloudVoice();
-  const readAloud = useReadAloudState();
-  const mine = readAloud.messageId === props.messageId;
-  const loading = mine && readAloud.status === "loading";
-  const playing = mine && readAloud.status === "playing";
-  const ownerKey = use(ReadAloudOwnerContext);
+/**
+ * The block and word being read in message `id` (the button's id), as markdown ranges of the
+ * text that message renders plus text cues, or null while another message or none is read.
+ */
+export function useReadAloudHighlight(id: string): ReadAloudHighlight | null {
+  return useSyncExternalStore(readAloudController.subscribeHighlight, () => {
+    const highlight = readAloudController.getHighlight();
+    return highlight?.id === id ? highlight : null;
+  });
+}
 
+/** Shows `title` and the error when reading message `id` failed. */
+export function alertReadAloudError(id: string, title: string) {
+  const result = readAloudController.getSnapshot();
+  if (result.id === id && result.status === "error") Dialog.alert(title, result.error);
+}
+
+export function ReadAloudButton({
+  id,
+  text,
+  buttonSize,
+  iconSize,
+}: {
+  id: string;
+  text: string;
+  buttonSize: number;
+  iconSize: number;
+}) {
+  const settings = useReadAloudSettings();
+  const state = useSyncExternalStore(
+    readAloudController.subscribe,
+    readAloudController.getSnapshot,
+  );
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Loading the environment's local model while replies are on screen hides its startup from the first click.
+  useEffect(() => warmReadAloud(settings), [settings]);
+  const gt = useGT();
+  if (settings.provider === "off") return null;
+  const action = readAloudButtonAction(state, id);
+  const reading = action !== "read";
+  const label =
+    action === "cancel"
+      ? gt`Cancel speech generation`
+      : action === "stop"
+        ? gt`Stop reading`
+        : action === "resume"
+          ? gt`Resume reading`
+          : gt`Read aloud`;
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={playing || loading ? "Stop reading aloud" : "Read aloud"}
-      disabled={props.markdown.trim().length === 0}
-      hitSlop={8}
-      onPress={() => {
-        if (mine && readAloud.status !== "idle") {
-          stopReadAloud();
-          return;
-        }
-        void startReadAloud({
-          messageId: props.messageId,
-          markdown: props.markdown,
-          serverUrl,
-          voice,
-          ownerKey,
-        });
+      accessibilityLabel={label}
+      accessibilityState={{ selected: reading }}
+      className="items-center justify-center"
+      style={{ width: buttonSize, height: buttonSize }}
+      onPress={async () => {
+        await readAloudController.toggle(id, text, settings);
+        alertReadAloudError(id, gt`Could not read aloud`);
       }}
-      style={({ pressed }) => ({
-        width: props.buttonSize ?? 30,
-        height: props.buttonSize ?? 30,
-        alignItems: "center",
-        justifyContent: "center",
-        borderRadius: 9,
-        opacity: pressed ? 0.52 : 1,
-      })}
     >
-      {loading ? (
-        <ActivityIndicator size="small" color={props.tintColor} />
-      ) : (
-        <SymbolView
-          name={playing ? "stop.fill" : "speaker.wave.2"}
-          size={props.iconSize ?? 13}
-          tintColor={props.tintColor}
-          tintColorClassName={props.tintColor ? undefined : "accent-foreground"}
-        />
-      )}
+      {/* The same speaker as web; the player above the composer shows what is being read. */}
+      <SymbolView
+        name="speaker.wave.2"
+        size={iconSize}
+        tintColorClassName={reading ? "accent-foreground" : "accent-foreground-secondary"}
+      />
     </Pressable>
   );
-});
+}

@@ -1,5 +1,4 @@
 import { uuidv4 } from "../../lib/uuid";
-import { ThreadUndoNotice } from "./ThreadUndoNotice";
 import { use } from "react";
 import { NativePrimaryColumnContext } from "../../native/v5-workspace-context";
 import { useNavigation } from "@react-navigation/native";
@@ -13,21 +12,30 @@ import type {
   EnvironmentThreadShell,
 } from "@t3tools/client-runtime/state/shell";
 import { pickableProjectGroups } from "@t3tools/client-runtime/state/project-grouping";
+import {
+  enterThreadSelection,
+  exitThreadSelection,
+  IDLE_THREAD_SELECTION,
+  type ThreadSelectionState,
+} from "@t3tools/client-runtime/state/thread-selection";
+import { useThreadSearchHistory } from "./useThreadSearchHistory";
 
 import { useProjects } from "../../state/entities";
 import { threadListEnvironmentsAtom } from "../../state/presentation";
 import { useQueuedThreadKeys } from "../../state/use-thread-outbox";
 import { countPinnedThreadsNeedingAttention } from "../threads/threadListV2";
 import { useThreadListNow } from "../threads/use-thread-list-now";
-import { steadyNavigationThreadShellsAtom } from "../../state/threads";
+import {
+  searchThreadShellsAtom,
+  steadyNavigationThreadShellsAtom,
+  useThreadListOnScreen,
+} from "../../state/threads";
 import { useLaunchingThreads, usePendingNewTasks } from "../../state/use-pending-new-tasks";
 import { useWorkspaceState } from "../../state/workspace";
-import { useSavedRemoteConnections } from "../../state/use-remote-environment-registry";
 import {
   useAdaptiveWorkspaceLayout,
   useWorkspacePaneState,
 } from "../layout/AdaptiveWorkspaceLayout";
-import { AndroidHomeFabLayout } from "./AndroidHomeFab";
 import { HomeScreen } from "./HomeScreen";
 import {
   PinnedThreadsDrawerContent,
@@ -59,6 +67,7 @@ import { WorkspaceListHeader } from "../layout/workspace/WorkspaceListHeader";
 import { buildHomeListFilterMenuItems, homeListFilterEnvironments } from "./home-list-filter-menu";
 
 const NO_PENDING_TASKS: ReturnType<typeof usePendingNewTasks> = [];
+const NOOP_SELECTION_CHANGE = () => {};
 
 export function HomeRouteScreen() {
   const gt = useGT();
@@ -71,27 +80,39 @@ export function HomeRouteScreen() {
   const projects = useProjects();
   // Stop rebuilding the streaming thread list while Thread covers Home.
   const visible = useHomeRouteVisible();
-  const threads = useLaunchingThreads(
-    useAtomValueWhileVisible(steadyNavigationThreadShellsAtom, visible),
-  );
-  const { environments: workspaceEnvironments, state: catalogState } = useWorkspaceState();
-  const { savedConnectionsById } = useSavedRemoteConnections();
-  const navigation = useNavigation();
-  const selectTab = useSelectWorkspaceTab();
-  const workspace = useWorkspaceTabControls();
   const threadsTab = useWorkspaceTabsSelector((state) => state.tabs.threads);
   const [localSearchQuery, setLocalSearchQuery] = useState("");
   const searchQuery =
     Platform.OS === "android" ? primarySidebarSearchQuery : (threadsTab?.query ?? localSearchQuery);
+  // From the query, not its setters, which the native search bar and recents bypass. Results
+  // read live rows, so the held list is off screen and catches up meanwhile.
+  const searching = searchQuery.trim().length > 0;
+  useThreadListOnScreen(
+    visible && !searching && (!layout.usesSplitView || Boolean(nativePrimaryColumn)),
+  );
+  const threads = useLaunchingThreads(
+    useAtomValueWhileVisible(
+      searching ? searchThreadShellsAtom : steadyNavigationThreadShellsAtom,
+      visible,
+    ),
+  );
+  const { environments: workspaceEnvironments, state: catalogState } = useWorkspaceState();
+  const navigation = useNavigation();
+  const selectTab = useSelectWorkspaceTab();
+  const workspace = useWorkspaceTabControls();
+  const [selection, setSelection] = useState<ThreadSelectionState>(IDLE_THREAD_SELECTION);
+  const [hasSelectableThreads, setHasSelectableThreads] = useState(false);
   const setSearchQuery = (query: string) => {
     if (Platform.OS === "android") setPrimarySidebarSearchQuery(query);
     else if (workspace) workspace.dispatch({ type: "query", query, tab: "threads" });
     else setLocalSearchQuery(query);
   };
+  const { remember: rememberQuery } = useThreadSearchHistory(setSearchQuery);
   // Split layouts keep the query; only the stacked layout opens the thread over the list.
   // Android's search field keeps its own open state, which a cleared query would leave open.
   const clearsSearchOnOpen = Platform.OS !== "android" && !layout.usesSplitView;
   const selectThreadRoute = (params: ReactNavigation.RootParamList["Thread"]) => {
+    rememberQuery(searchQuery);
     if (searchQuery !== "" && clearsSearchOnOpen && workspace)
       runWhenHomeCovered(() => workspace.cancelSearch("threads"));
     selectDetail({ name: "Thread", params });
@@ -110,6 +131,7 @@ export function HomeRouteScreen() {
     });
   };
 
+  const threadListActions = useThreadListActions();
   const {
     archiveThread,
     confirmDeleteThread,
@@ -123,7 +145,7 @@ export function HomeRouteScreen() {
     renameThread,
     regenerateThreadTitle,
     unsettleThread,
-  } = useThreadListActions();
+  } = threadListActions;
   const pendingTasks = usePendingNewTasks();
   const { openPendingTask, confirmDeletePendingTask } =
     usePendingTaskListActions(selectThreadRoute);
@@ -184,7 +206,21 @@ export function HomeRouteScreen() {
       })
     : 0;
 
+
+  const selectionResetKey = `${selectedEnvironmentId ?? "all"}:${selectedProjectKey ?? "all"}:${searchQuery.trim()}`;
+  const [lastSelectionResetKey, setLastSelectionResetKey] = useState(selectionResetKey);
+  const resetSelection = lastSelectionResetKey !== selectionResetKey;
+  if (resetSelection) {
+    setLastSelectionResetKey(selectionResetKey);
+  }
+  const effectiveSelection =
+    (resetSelection || !visible) && selection.active ? exitThreadSelection() : selection;
+  if (effectiveSelection !== selection) {
+    setSelection(effectiveSelection);
+  }
+
   const homeScreenProps = {
+    bulkActions: threadListActions,
     catalogState,
     environments,
     onAddConnection: () => openSettings(navigation, "SettingsEnvironmentNew"),
@@ -203,6 +239,7 @@ export function HomeRouteScreen() {
     onEnvironmentChange: setSelectedEnvironmentId,
     onProjectChange: setSelectedProjectKey,
     onOpenSettings: () => selectTab("settings"),
+    onOpenThread: selectThreadRoute,
     onSearchQueryChange: setSearchQuery,
     onSelectThread: handleSelectThread,
     onSelectPendingTask: openPendingTask,
@@ -223,7 +260,6 @@ export function HomeRouteScreen() {
     projectGroupingMode: listOptions.projectGroupingMode,
     projects,
     projectSortOrder: listOptions.projectSortOrder,
-    savedConnectionsById,
     searchQuery,
     selectedEnvironmentId,
     selectedProjectKey,
@@ -242,61 +278,69 @@ export function HomeRouteScreen() {
   }
 
   return (
-    <AndroidHomeFabLayout onStartNewTask={startNewTask}>
-      <>
-        <WorkspaceListHeader
-          accessibilityLabel={gt`T3 Code, Threads`}
-          onOpenEnvironments={() => openSettings(navigation, "SettingsEnvironments")}
-          pinnedThreads={
-            pinnedDrawer
-              ? {
-                  accessibilityLabel:
-                    pinnedAttentionCount > 0
-                      ? gt("Pinned threads, {count} unread", { count: pinnedAttentionCount })
-                      : gt("Pinned threads"),
-                  onPress: pinnedDrawer.open,
-                  badgeCount: pinnedAttentionCount,
-                }
-              : undefined
-          }
-          search={{
-            value: searchQuery,
-            onChangeText: setSearchQuery,
-            placeholder: gt({ context: "search field placeholder" })`Search`,
-            accessibilityLabel: gt`Search threads`,
-          }}
-          filter={{
-            customized: selectedEnvironmentId !== null || selectedProjectKey !== null,
-            items: buildHomeListFilterMenuItems(
-              {
-                environments,
-                projects: projectFilterOptions,
-                selectedEnvironmentId,
-                selectedProjectKey,
-                onEnvironmentChange: setSelectedEnvironmentId,
-                onProjectChange: setSelectedProjectKey,
-              },
-              m,
-            ),
-          }}
-        />
+    <>
+      <WorkspaceListHeader
+        accessibilityLabel={gt`T3 Code, Threads`}
+        onOpenEnvironments={() => openSettings(navigation, "SettingsEnvironments")}
+        pinnedThreads={
+          pinnedDrawer
+            ? {
+                accessibilityLabel:
+                  pinnedAttentionCount > 0
+                    ? gt("Pinned threads, {count} unread", { count: pinnedAttentionCount })
+                    : gt("Pinned threads"),
+                onPress: pinnedDrawer.open,
+                badgeCount: pinnedAttentionCount,
+              }
+            : undefined
+        }
+        search={{
+          value: searchQuery,
+          onChangeText: setSearchQuery,
+          placeholder: gt({ context: "search field placeholder" })`Search`,
+          accessibilityLabel: gt`Search threads`,
+        }}
+        filter={{
+          customized: selectedEnvironmentId !== null || selectedProjectKey !== null,
+          items: buildHomeListFilterMenuItems(
+            {
+              environments,
+              projects: projectFilterOptions,
+              selectedEnvironmentId,
+              selectedProjectKey,
+              onEnvironmentChange: setSelectedEnvironmentId,
+              onProjectChange: setSelectedProjectKey,
+              ...(hasSelectableThreads && !effectiveSelection.active
+                ? { onSelectThreads: () => setSelection(enterThreadSelection()) }
+                : {}),
+            },
+            m,
+          ),
+        }}
+      />
 
-        <PinnedThreadsSwipeArea>
-          <HomeScreen {...homeScreenProps} pinnedSection={pinnedDrawer ? "exclude" : "include"} />
-        </PinnedThreadsSwipeArea>
-        <PinnedThreadsDrawerContent>
-          {pinnedDrawer?.shown ? (
-            <HomeScreen
-              {...homeScreenProps}
-              pinnedSection="only"
-              pendingTasks={NO_PENDING_TASKS}
-              searchQuery=""
-              visible
-            />
-          ) : null}
-        </PinnedThreadsDrawerContent>
-        <ThreadUndoNotice visible={visible} onOpenThread={selectThreadRoute} />
-      </>
-    </AndroidHomeFabLayout>
+      <PinnedThreadsSwipeArea>
+        <HomeScreen
+          {...homeScreenProps}
+          onSelectionChange={setSelection}
+          onHasSelectableThreadsChange={setHasSelectableThreads}
+          pinnedSection={pinnedDrawer ? "exclude" : "include"}
+          selection={effectiveSelection}
+        />
+      </PinnedThreadsSwipeArea>
+      <PinnedThreadsDrawerContent>
+        {pinnedDrawer?.shown ? (
+          <HomeScreen
+            {...homeScreenProps}
+            onSelectionChange={NOOP_SELECTION_CHANGE}
+            pinnedSection="only"
+            pendingTasks={NO_PENDING_TASKS}
+            searchQuery=""
+            selection={IDLE_THREAD_SELECTION}
+            visible
+          />
+        ) : null}
+      </PinnedThreadsDrawerContent>
+    </>
   );
 }

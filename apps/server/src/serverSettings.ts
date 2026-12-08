@@ -65,6 +65,7 @@ import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import * as SqlClient from "effect/sql/SqlClient";
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
+import { redactConfiguredUrl } from "@t3tools/shared/httpObservability";
 import { resolveSymlinkTarget } from "@t3tools/shared/symlink";
 import * as ServerConfig from "./config.ts";
 import { type DeepPartial, deepMerge } from "@t3tools/shared/Struct";
@@ -117,14 +118,7 @@ const textDecoder = new TextDecoder();
 const normalizeProviderInstances = (settings: ServerSettings): ServerSettings => {
   let changed = false;
   const providerInstances: Record<string, ProviderInstanceConfig> = {};
-  for (const [instanceId, stored] of Object.entries(settings.providerInstances)) {
-    const hasOldDefaultName =
-      (stored.driver === "cursor" && stored.displayName === "Cursor") ||
-      (stored.driver === "grok" && stored.displayName === "Grok");
-    const instance = hasOldDefaultName
-      ? { ...stored, displayName: PROVIDER_DISPLAY_NAMES[stored.driver] ?? stored.displayName }
-      : stored;
-    changed ||= instance !== stored;
+  for (const [instanceId, instance] of Object.entries(settings.providerInstances)) {
     const config = instance.config;
     // Leave malformed flags for driver schema validation rather than silently repairing them.
     if (
@@ -214,6 +208,57 @@ const assertWorktreesDirectory = (value: string, path: Path.Path) =>
     ),
   );
 
+// Older builds named these providers "Cursor" and "Grok". The flag is saved with the next write,
+// so the rename happens once and users can pick those names again.
+function migrateProviderDisplayNames(settings: ServerSettings): ServerSettings {
+  if (settings.providerDisplayNamesMigrated) return settings;
+  const providerInstances = Object.fromEntries(
+    Object.entries(settings.providerInstances).map(([instanceId, instance]) => [
+      instanceId,
+      (instance.driver === "cursor" && instance.displayName === "Cursor") ||
+      (instance.driver === "grok" && instance.displayName === "Grok")
+        ? {
+            ...instance,
+            displayName: PROVIDER_DISPLAY_NAMES[instance.driver] ?? instance.displayName,
+          }
+        : instance,
+    ]),
+  );
+  return { ...settings, providerInstances, providerDisplayNamesMigrated: true };
+}
+
+// MT Code renamed environments through `environmentLabel` before upstream added
+// `environmentName`, which is now the only stored name. A patch that still sends the
+// legacy field renames through `environmentName`, and outgoing settings mirror the name
+// into `environmentLabel` so the fork's clients read back what they wrote.
+export function foldEnvironmentLabelPatch(patch: ServerSettingsPatch): ServerSettingsPatch {
+  if (patch.environmentLabel === undefined) return patch;
+  const { environmentLabel, ...rest } = patch;
+  return {
+    ...rest,
+    environmentName: patch.environmentName ?? environmentLabel,
+    environmentLabel: "",
+  };
+}
+
+function mirrorEnvironmentLabel(settings: ServerSettings): ServerSettings {
+  return settings.environmentLabel === settings.environmentName
+    ? settings
+    : { ...settings, environmentLabel: settings.environmentName };
+}
+
+// Carry an existing legacy rename over so the upstream dialog and CLI see it.
+function migrateEnvironmentLabel(settings: ServerSettings): ServerSettings {
+  const legacyLabel = settings.environmentLabel.trim();
+  if (legacyLabel === "") return settings;
+  return {
+    ...settings,
+    environmentLabel: "",
+    environmentName:
+      settings.environmentName.trim() === "" ? legacyLabel : settings.environmentName,
+  };
+}
+
 const normalizeServerSettings = (
   settings: ServerSettings,
   path: Path.Path,
@@ -256,6 +301,7 @@ export function redactServerSettingsForClient(
       );
   return redactMcpServerSecrets({
     ...shaped,
+    observability: mapObservabilityUrls(shaped.observability, redactConfiguredUrl),
     secretProviders: withoutUnknownSecretProviderConfigs(shaped),
     // Older clients decode only "cliproxy" sources and reject the whole settings payload otherwise.
     usageLimitSources: client.httpUsageLimitSources
@@ -266,6 +312,29 @@ export function redactServerSettingsForClient(
           ),
         ),
   });
+}
+
+const mapObservabilityUrls = (
+  observability: ServerSettings["observability"],
+  f: (url: string, key: keyof ServerSettings["observability"]) => string,
+): ServerSettings["observability"] => ({
+  otlpTracesUrl: f(observability.otlpTracesUrl, "otlpTracesUrl"),
+  otlpMetricsUrl: f(observability.otlpMetricsUrl, "otlpMetricsUrl"),
+  otlpLogsUrl: f(observability.otlpLogsUrl, "otlpLogsUrl"),
+});
+
+/** A client shown a saved OTLP URL redacted can send that form back; it keeps the saved URL. */
+function withEchoedObservabilityUrls(
+  current: ServerSettings,
+  next: ServerSettings,
+): ServerSettings {
+  return {
+    ...next,
+    observability: mapObservabilityUrls(next.observability, (url, key) => {
+      const saved = current.observability[key];
+      return url !== saved && url === redactConfiguredUrl(saved) ? saved : url;
+    }),
+  };
 }
 
 /** A client shown a reference as a saved secret sends that marker back; it keeps the reference. */
@@ -301,10 +370,22 @@ export function applyProviderInstanceMutation(
   const providerInstances = { ...settings.providerInstances };
   if (mutation.operation === "upsert" || mutation.operation === "create") {
     providerInstances[mutation.instanceId] = mutation.instance;
-  } else {
-    delete providerInstances[mutation.instanceId];
+    return { ...settings, providerInstances };
   }
-  return { ...settings, providerInstances };
+  const driver = providerInstances[mutation.instanceId]?.driver;
+  delete providerInstances[mutation.instanceId];
+  // Resetting a built-in default keeps its per-project switches; a custom id may be reused.
+  if (driver === undefined || mutation.instanceId === defaultInstanceIdForDriver(driver)) {
+    return { ...settings, providerInstances };
+  }
+  // A new instance given the same id must not inherit the removed one's per-project switch.
+  const projectSettingsOverrides = { ...settings.projectSettingsOverrides };
+  for (const [projectId, entry] of Object.entries(settings.projectSettingsOverrides)) {
+    if (entry?.providerInstances?.[mutation.instanceId] === undefined) continue;
+    const { [mutation.instanceId]: _removed, ...others } = entry.providerInstances;
+    projectSettingsOverrides[ProjectId.make(projectId)] = { ...entry, providerInstances: others };
+  }
+  return { ...settings, providerInstances, projectSettingsOverrides };
 }
 
 /** `settings` with one server in a project's overrides set, or removed with `null`; the rest is kept. */
@@ -446,9 +527,13 @@ const makeTest = Effect.fn("serverSettings.makeTest")(function* (
     },
     path,
   );
-  const currentSettingsRef = yield* Ref.make<ServerSettings>(initialSettings);
+  const currentSettingsRef = yield* Ref.make<ServerSettings>(
+    migrateEnvironmentLabel(initialSettings),
+  );
   const writeSemaphore = yield* Semaphore.make(1);
-  const getSettings = Ref.get(currentSettingsRef).pipe(Effect.map(resolveTextGenerationProvider));
+  const toEffective = (settings: ServerSettings) =>
+    mirrorEnvironmentLabel(resolveTextGenerationProvider(settings));
+  const getSettings = Ref.get(currentSettingsRef).pipe(Effect.map(toEffective));
 
   const updateTestSettings = (
     update: (current: ServerSettings) => Effect.Effect<ServerSettings, ServerSettingsError>,
@@ -458,7 +543,7 @@ const makeTest = Effect.fn("serverSettings.makeTest")(function* (
         Effect.flatMap(update),
         Effect.flatMap((settings) => normalizeServerSettings(settings, path)),
         Effect.tap((nextSettings) => Ref.set(currentSettingsRef, nextSettings)),
-        Effect.map(resolveTextGenerationProvider),
+        Effect.map(toEffective),
       ),
     );
 
@@ -469,13 +554,16 @@ const makeTest = Effect.fn("serverSettings.makeTest")(function* (
     getSettings,
     updateSettings: (patch) =>
       updateTestSettings((currentSettings) =>
-        Effect.succeed(applyServerSettingsPatch(currentSettings, patch)),
+        Effect.succeed(applyServerSettingsPatch(currentSettings, foldEnvironmentLabelPatch(patch))),
       ),
     updateProviderInstance: (mutation, patch = {}) =>
       updateTestSettings((currentSettings) =>
         Effect.gen(function* () {
           yield* ensureProviderInstanceMutationAllowed(currentSettings, mutation, "test settings");
-          const patched = applyServerSettingsPatch(currentSettings, patch);
+          const patched = applyServerSettingsPatch(
+            currentSettings,
+            foldEnvironmentLabelPatch(patch),
+          );
           return applyProviderInstanceMutation(patched, mutation);
         }),
       ),
@@ -556,15 +644,19 @@ const decodeLegacyProviderSettingsJsonExit = Schema.decodeUnknownExit(LegacyProv
 
 /**
  * An MCP server written the way other agents' configs and server docs write one, as
- * `{command, args, env}` or `{url, headers, oauth}`, read as T3's shape. Its env, headers and
- * OAuth client secret count as secrets, so the load moves them to the secret store and rewrites
- * the entry.
+ * `{command, args, env}` or `{url, headers, oauth}`, read as T3's shape. Headers (often a login)
+ * and the OAuth client secret read as sensitive: clients see them redacted, and saving the
+ * redacted entry moves the value to the secret store.
  */
 function readMcpServerSnippet(entry: unknown): unknown {
   if (!Predicate.isObject(entry) || "transport" in entry) return entry;
-  const variables = (values: unknown) =>
+  const variables = (values: unknown, sensitive?: true) =>
     Predicate.isObject(values)
-      ? Object.entries(values).map(([name, value]) => ({ name, value }))
+      ? Object.entries(values).map(([name, value]) => ({
+          name,
+          value,
+          ...(sensitive && { sensitive }),
+        }))
       : values;
   const enabled = "enabled" in entry ? { enabled: entry.enabled } : {};
   if (typeof entry.command === "string") {
@@ -579,10 +671,10 @@ function readMcpServerSnippet(entry: unknown): unknown {
     const transport = {
       type: "http",
       url,
-      headers: variables(entry.headers),
+      headers: variables(entry.headers, true),
       oauth:
         Predicate.isObject(oauth) && typeof oauth.clientSecret === "string"
-          ? { ...oauth, clientSecret: { value: oauth.clientSecret } }
+          ? { ...oauth, clientSecret: { value: oauth.clientSecret, sensitive: true } }
           : oauth,
     };
     return { ...enabled, transport: withoutUndefined(transport) };
@@ -757,9 +849,20 @@ function migrateLegacyProviderSettings(
     if (Array.isArray(blob)) continue;
     const driver = kind;
     const instanceId = defaultInstanceIdForDriver(driver);
-    if (Object.hasOwn(providerInstances, instanceId)) continue;
-
     const { enabled: rawEnabled, ...config } = blob as Record<string, unknown>;
+    const existing = providerInstances[instanceId];
+    if (existing !== undefined) {
+      // Older builds saved enabled-only default instances and still read config from the legacy blob.
+      if (
+        existing.config === undefined &&
+        existing.driver === driver &&
+        Object.keys(config).length > 0
+      ) {
+        providerInstances[instanceId] = { ...existing, config };
+      }
+      continue;
+    }
+
     const explicitEnabled = typeof rawEnabled === "boolean" ? rawEnabled : undefined;
     const enabled =
       explicitEnabled ??
@@ -975,12 +1078,14 @@ const make = Effect.gen(function* () {
   } = yield* ManagedPolicy.ManagedPolicy;
   // Locks are laid over every settings value that leaves this service, never persisted.
   const toEffective = (settings: ServerSettings) =>
-    resolveTextGenerationProvider(
-      clampProviderRuntimeModeDefaults(
-        managedProviders.applyLimits(managed.applyLocks(settings)),
-        managedPolicy?.limits?.maxRuntimeMode,
+    mirrorEnvironmentLabel(
+      resolveTextGenerationProvider(
+        clampProviderRuntimeModeDefaults(
+          managedProviders.applyLimits(managed.applyLocks(settings)),
+          managedPolicy?.limits?.maxRuntimeMode,
+        ),
+        managedProviders.isDriverAllowed,
       ),
-      managedProviders.isDriverAllowed,
     );
   const writeSemaphore = yield* Semaphore.make(1);
   const cacheKey = "settings" as const;
@@ -1127,7 +1232,7 @@ const make = Effect.gen(function* () {
 
     // A file that failed to decode must stay on disk for the user to repair.
     const settingsFileTrusted = Option.isNone(parseFailure);
-    const providerHistory = yield* sql<{
+    const readProviderHistory = sql<{
       readonly providerName: string;
       readonly providerInstanceId: string | null;
     }>`
@@ -1181,7 +1286,7 @@ const make = Effect.gen(function* () {
     const restored =
       legacyProviders === undefined
         ? settings
-        : migrateLegacyProviderSettings(settings, legacyProviders, providerHistory);
+        : migrateLegacyProviderSettings(settings, legacyProviders, yield* readProviderHistory);
     // A bad directory must not take every setting down with it. Fall back to
     // the default worktrees directory, the way a malformed file falls back to
     // defaults, and leave the strict check to writes where the user sees it.
@@ -1197,8 +1302,12 @@ const make = Effect.gen(function* () {
         issue: directoryIssue,
       });
     }
-    const loaded = normalizeProviderInstances(
-      directoryIssue === null ? restored : { ...restored, worktreesDirectory: "" },
+    const loaded = migrateEnvironmentLabel(
+      migrateProviderDisplayNames(
+        normalizeProviderInstances(
+          directoryIssue === null ? restored : { ...restored, worktreesDirectory: "" },
+        ),
+      ),
     );
     const folded = settingsFileTrusted
       ? foldLegacyProjectSettings(loaded, legacyProjectRows)
@@ -1562,7 +1671,10 @@ const make = Effect.gen(function* () {
         // a removed provider's reference is cleared below rather than restored by persistence.
         const updated = withoutRedirectedSecrets(
           current,
-          withEchoedSecretReferences(current, yield* update(current)),
+          withEchoedObservabilityUrls(
+            current,
+            withEchoedSecretReferences(current, yield* update(current)),
+          ),
         );
         // Vet before secrets: a variable the policy hides from clients is not one they removed.
         // Normalizing also enforces the fork's worktreesDirectory home-containment rule.
@@ -1787,21 +1899,25 @@ const make = Effect.gen(function* () {
     start,
     ready: Deferred.await(startedDeferred),
     getSettings: getMaterializedSettings,
-    updateSettings: (patch) =>
-      updateAndPersistSettings(patch, (current) =>
+    updateSettings: (rawPatch) => {
+      const patch = foldEnvironmentLabelPatch(rawPatch);
+      return updateAndPersistSettings(patch, (current) =>
         ensureSecretProviderWritesAllowed(patch, settingsPath).pipe(
           Effect.as(applyServerSettingsPatch(current, patch)),
         ),
-      ),
-    updateProviderInstance: (mutation, patch = {}) =>
-      updateAndPersistSettings(patch, (current) =>
+      );
+    },
+    updateProviderInstance: (mutation, rawPatch = {}) => {
+      const patch = foldEnvironmentLabelPatch(rawPatch);
+      return updateAndPersistSettings(patch, (current) =>
         Effect.gen(function* () {
           yield* ensureSecretProviderWritesAllowed(patch, settingsPath);
           yield* ensureProviderInstanceMutationAllowed(current, mutation, settingsPath);
           const patched = applyServerSettingsPatch(current, patch);
           return applyProviderInstanceMutation(patched, mutation);
         }),
-      ),
+      );
+    },
     updateProjectMcpServer: (projectId, name, server) =>
       updateAndPersistSettings({}, (current) =>
         Effect.succeed(setProjectMcpServer(current, projectId, name, server)),

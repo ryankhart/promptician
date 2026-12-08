@@ -2,7 +2,7 @@ import "vite-plus/test/config";
 import { defineConfig } from "vite-plus";
 import * as NodeURL from "node:url";
 import { remoteCacheUrl } from "./infra/task-cache/src/remoteCache.ts";
-import { cachedTestTasks } from "./scripts/lib/cached-tests.ts";
+import { cachedTestInclude, cachedTestTasks } from "./scripts/lib/cached-tests.ts";
 import { cliTestFiles } from "./scripts/lib/cli-test-files.ts";
 
 const TEST_EXCLUDE = [
@@ -20,6 +20,7 @@ const TEST_EXCLUDE = [
 const TEST_CONFIG_PACKAGES = [
   "apps/desktop",
   "apps/mobile",
+  "apps/mobile-nitro",
   "apps/server",
   "apps/web",
   "packages/client-runtime",
@@ -42,6 +43,7 @@ const ownedTestProjects = await (async () => {
   return new Set(files.map(owner));
 })();
 const includesTestProject = (project: string) => ownedTestProjects?.has(project) ?? true;
+const cachedInclude = await cachedTestInclude();
 
 const RESTRICTED_IMPORT_PATHS = [
   {
@@ -127,7 +129,8 @@ export default defineConfig({
   test: {
     environment: "node",
     // Fixture subprocesses must not inherit the outer task runner’s cache policy.
-    env: { VP_REMOTE_CACHE: "off", VP_REMOTE_CACHE_URL: "" },
+    env: { VP_REMOTE_CACHE: "off", VP_REMOTE_CACHE_URL: "", T3_CACHED_TEST_INCLUDE: "" },
+    ...(cachedInclude ? { include: cachedInclude } : {}),
     exclude: TEST_EXCLUDE,
     hookTimeout: 60_000,
     testTimeout: 60_000,
@@ -214,6 +217,8 @@ export default defineConfig({
       "apps/mobile/modules/t3-highlights/Vendor/**",
       "apps/mobile/modules/t3-highlights/cpp/generated/**",
       "apps/mobile/modules/t3-highlights/nitrogen/generated/**",
+      "apps/mobile-nitro/Modules/T3Highlights/lexer/Vendor/**",
+      "apps/mobile-nitro/Modules/T3Highlights/lexer/generated/**",
       "*.icon/**",
     ],
     sortPackageJson: {},
@@ -612,7 +617,12 @@ export default defineConfig({
       // Registered always so a disable comment for intentional English counts as used.
       // `vp run i18n:untranslated` counts what it flags.
       {
-        files: ["apps/web/src/**", "apps/mobile/src/**", "packages/client-runtime/src/**"],
+        files: [
+          "apps/web/src/**",
+          "apps/mobile/src/**",
+          "apps/mobile-nitro/src/**",
+          "packages/client-runtime/src/**",
+        ],
         excludeFiles: [
           "**/*.{test,spec,bench}.{ts,tsx}",
           "**/{test,testkit,testing,fixtures}/**",

@@ -52,6 +52,7 @@ function refreshFailureMessage(cause: Cause.Cause<unknown>): string {
 // status once, shared by every sheet that shows it.
 const selectedThreadStatusRevalidation = createVcsStatusRevalidationAtomFamily({
   refreshStatus: vcsEnvironment.refreshStatus,
+  makeInput: (cwd) => ({ cwd, omitResult: true }),
   connected: environmentConnectedAtom,
   onRefreshed: (result) =>
     setPendingConnectionError(
@@ -156,7 +157,7 @@ export function useSelectedThreadGitActions(repository?: GitRepositoryTarget) {
     const execute = () =>
       refreshStatus({
         environmentId: selectedThread.environmentId,
-        input: { cwd },
+        input: { cwd, omitResult: true },
       });
     const result = options?.quiet
       ? await execute()
@@ -421,6 +422,7 @@ export function useSelectedThreadGitActions(repository?: GitRepositoryTarget) {
           onSshPasswordPrompt: sshPasswordPrompts.request,
           ...(input.commitMessage ? { commitMessage: input.commitMessage } : {}),
           ...(input.featureBranch ? { featureBranch: input.featureBranch } : {}),
+          ...(input.expectedBranch !== undefined ? { expectedBranch: input.expectedBranch } : {}),
           ...(input.filePaths?.length ? { filePaths: [...input.filePaths] } : {}),
           // A pull request the action opens is linked to the thread it ran beside.
           threadId: thread.id,

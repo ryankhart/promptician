@@ -5,9 +5,11 @@ import type { MarkdownStyle } from "react-native-enriched-markdown";
 import { buildProseInlineDiff, type InlineDiffLine } from "@t3tools/shared/proseInlineDiff";
 
 import { Menu } from "../components/ui/Menu";
+import { CopyTextButton } from "../features/threads/CopyTextButton";
 import { useMarkdownCodeHighlight } from "../features/threads/markdownCodeHighlightState";
 import { copyTextWithHaptic } from "../lib/copyTextWithHaptic";
 import { type HighlightScheme, withTokenStarts } from "../lib/highlights";
+import { themeColorWithAlpha } from "../lib/mobileTheme";
 import { CodeBlockFrame, CodeBlockHeaderButton } from "./CodeBlockFrame";
 import { fencedCodeMarkdown } from "./codeBlockMarkdown";
 import {
@@ -208,11 +210,13 @@ export function HighlightedCodeBlock(props: {
             active={wrapped}
             onPress={() => setWrapped((value) => !value)}
           />
-          <CodeBlockHeaderButton
-            icon="doc.on.doc"
-            label={gt`Copy code`}
-            textStyle={textStyle}
-            onPress={() => copyTextWithHaptic(code)}
+          <CopyTextButton
+            accessibilityLabel={gt`Copy code`}
+            text={code}
+            buttonSize={18}
+            iconSize={14}
+            tintColor={themeColorWithAlpha(textStyle.codeColor, 0.6)}
+            copiedTintColor={textStyle.codeColor}
           />
         </>
       }

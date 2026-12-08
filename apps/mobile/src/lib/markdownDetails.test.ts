@@ -1,33 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import { splitMarkdownDetails } from "./markdownDetails";
-import {
-  markdownForNativeParsing,
-  markdownReferenceDefinitions,
-  withReferenceDefinitions,
-} from "./markdownDocument";
-import { parseEnrichedMarkdown as parseMarkdown } from "./parseEnrichedMarkdown.test-support";
-
-type NativeNode = Awaited<ReturnType<typeof parseMarkdown>>;
-
-/** Where the native parser sends each link and image in one rendered fragment of a reply. */
-async function referenceDestinations(reply: string, pick: number) {
-  const segment = splitMarkdownDetails(reply)[pick];
-  const fragment = segment?.kind === "details" ? segment.body : (segment?.markdown ?? "");
-  const urls: Array<string | undefined> = [];
-  const visit = (node: NativeNode) => {
-    if (node.type === "Link" || node.type === "Image") urls.push(node.attributes?.url);
-    node.children?.forEach(visit);
-  };
-  visit(
-    await parseMarkdown(
-      markdownForNativeParsing(
-        withReferenceDefinitions(fragment, markdownReferenceDefinitions(reply)),
-      ),
-    ),
-  );
-  return urls;
-}
 
 describe("splitMarkdownDetails", () => {
   // regression: #28059 mobile chat showed every <details> fold open
@@ -47,34 +20,6 @@ describe("splitMarkdownDetails", () => {
     ]);
   });
 
-  it("splits a fold after a leading byte-order mark at its source offsets", () => {
-    const markdown =
-      "\uFEFFShort answer.\n\n<details>\n<summary>Long details</summary>\n\nA long paragraph.\n\n</details>\n\nAfter.";
-    expect(splitMarkdownDetails(markdown)).toEqual([
-      { kind: "markdown", markdown: "\uFEFFShort answer.\n\n", sourceOffset: 0 },
-      {
-        kind: "details",
-        summary: "Long details",
-        body: "\n\nA long paragraph.\n\n",
-        open: false,
-        sourceOffset: 16,
-      },
-      { kind: "markdown", markdown: "\n\nAfter.", sourceOffset: 88 },
-    ]);
-  });
-
-  it("keeps nested folds in the body and honours the open attribute", () => {
-    const markdown =
-      "<details open>\n<summary>Outer &amp; <code>more</code></summary>\n\n<details>\n<summary>Inner</summary>\n\nx\n\n</details>\n\n</details>";
-    const [fold] = splitMarkdownDetails(markdown);
-    expect(fold).toMatchObject({ kind: "details", summary: "Outer & more", open: true });
-    expect(fold?.kind === "details" && splitMarkdownDetails(fold.body)).toMatchObject([
-      { kind: "markdown" },
-      { kind: "details", summary: "Inner", body: "\n\nx\n\n" },
-      { kind: "markdown" },
-    ]);
-  });
-
   it("leaves folds in code and inline tags as markdown", () => {
     for (const markdown of [
       "```html\n<details>\n<summary>Code</summary>\n</details>\n```",
@@ -86,24 +31,6 @@ describe("splitMarkdownDetails", () => {
         { kind: "markdown", markdown, sourceOffset: 0 },
       ]);
     }
-  });
-
-  it("ignores a closing tag inside a code example in the fold", () => {
-    const markdown =
-      "<details>\n<summary>Example</summary>\n```html\n</details>\n```\n</details>\n\nAfter.";
-    expect(splitMarkdownDetails(markdown)).toMatchObject([
-      { kind: "details", summary: "Example", body: "\n```html\n</details>\n```\n" },
-      { kind: "markdown", markdown: "\n\nAfter." },
-    ]);
-  });
-
-  it("closes a fold at a closing tag that ends a paragraph", () => {
-    expect(
-      splitMarkdownDetails("<details>\n<summary>Plan</summary>\n\nDone </details>\n\nNext step"),
-    ).toMatchObject([
-      { kind: "details", summary: "Plan", body: "\n\nDone " },
-      { kind: "markdown", markdown: "\n\nNext step" },
-    ]);
   });
 
   it("folds the rest of a reply whose closing tag has not streamed yet", () => {

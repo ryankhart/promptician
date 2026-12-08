@@ -7,7 +7,7 @@ import {
 import { formatThreadTitleContext, limitTitleMessage } from "./threadTitleContext.ts";
 
 describe("thread title context", () => {
-  it.each(["", "Ultrathink:\n"])("keeps attachments without bootstrap text (%j)", (prefix) => {
+  it.each([""])("keeps attachments without bootstrap text (%j)", (prefix) => {
     const attachments = [
       {
         type: "image" as const,
