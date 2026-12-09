@@ -72,6 +72,10 @@ jobs:
             while read -r id; do gh workflow disable "$id" || true; done
 
       - name: Fetch MT Code releases
+        env:
+          # Repository variable: "true" keeps building on the MT Code release already
+          # merged while a newer one is merged by hand.
+          MERGE_PAUSED: ${{ vars.MTCODE_MERGE_PAUSED }}
         run: |
           git config user.name "$BOT_NAME"
           git config user.email "$BOT_EMAIL"
@@ -80,6 +84,10 @@ jobs:
           git fetch --no-tags "$MTCODE_REMOTE" '+refs/tags/munim-v*:refs/tags/munim-v*'
           base=$(bash fork/mt-base.sh HEAD)
           latest=$(git tag -l 'munim-v*' | sed 's/^munim-v//' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)
+          if [ "$MERGE_PAUSED" = "true" ] && [ "munim-v$latest" != "$base" ]; then
+            echo "::notice::MT Code merges are paused (MTCODE_MERGE_PAUSED): building on $base, not munim-v$latest"
+            latest=${base#munim-v}
+          fi
           echo "BASE_TAG=$base" >> "$GITHUB_ENV"
           echo "LATEST_TAG=munim-v$latest" >> "$GITHUB_ENV"
           echo "Current base: $base; latest MT Code release: munim-v$latest"

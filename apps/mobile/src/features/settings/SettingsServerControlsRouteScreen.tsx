@@ -461,6 +461,21 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
 
             {props.page === "worktrees" ? (
               <>
+                <SettingsSection title={gt`New threads`}>
+                  <SettingsSwitchRow
+                    icon="arrow.branch"
+                    label={gt`Auto worktree`}
+                    subtitle={managedSubtitle(
+                      "autoWorktreeEnabled",
+                      projectSelected
+                        ? gt`Environment-wide setting. Select All projects to change it.`
+                        : gt`When you send a new thread's first message without picking a workspace, a model reads it and this project's unsettled threads, then starts the thread in the current checkout or a new worktree. Picking a workspace still wins.`,
+                    )}
+                    value={uniform("autoWorktreeEnabled")}
+                    disabled={disabledFor("autoWorktreeEnabled")}
+                    onValueChange={(value) => write({ autoWorktreeEnabled: value })}
+                  />
+                </SettingsSection>
                 <SettingsSection title={gt`New worktrees`}>
                   <SettingsSwitchRow
                     icon="arrow.triangle.branch"

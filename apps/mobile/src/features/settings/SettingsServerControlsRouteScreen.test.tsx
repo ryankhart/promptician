@@ -205,6 +205,25 @@ describe("SettingsServerControlsRouteScreen", () => {
     });
   });
 
+  it("turns Auto worktree on from the Worktrees page, environment-wide only", () => {
+    act(() => root.render(<SettingsWorktreesRouteScreen />));
+    const autoWorktree = () =>
+      [...container.querySelectorAll<HTMLButtonElement>('[role="switch"]')].find(
+        (button) => button.textContent === "Auto worktree",
+      )!;
+
+    expect(autoWorktree().getAttribute("aria-checked")).toBe("false");
+    act(() => autoWorktree().click());
+    expect(mocks.updateSettings).toHaveBeenCalledWith({
+      environmentId: "local",
+      input: { patch: { autoWorktreeEnabled: true } },
+    });
+
+    mocks.projectSelected = true;
+    act(() => root.render(<SettingsWorktreesRouteScreen key="project" />));
+    expect(autoWorktree().disabled).toBe(true);
+  });
+
   it("disables auto-settle when a selected environment cannot save settings", () => {
     const remote = environment("remote", "Remote");
     // Auto-settle rows skip a server without auto-settlement, but the page still saves to it.
