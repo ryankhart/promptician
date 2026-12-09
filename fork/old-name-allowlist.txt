@@ -51,5 +51,7 @@ server	T3 Code server
 # the official build's name, client names given to provider programs (Codex, Antigravity, Muse)
 # and the git author of local checkpoints and of peer handoff snapshots (MT Code 0.1.69).
 # Desktop: the default name and the run-time swap.
-server	T3 Code	17
+server	T3 Code	18
 desktop	T3 Code	4
+# Linux only: a comment in the .desktop file the AppImage writes for link handling.
+desktop	# Written by T3 Code: opens links in the AppImage without mounting it again.
