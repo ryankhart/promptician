@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
 type PressHandlers = {
   readonly onPressIn?: (event: {
-    readonly nativeEvent: { readonly locationX: number; readonly locationY: number };
+    readonly nativeEvent: { readonly pageX: number; readonly pageY: number };
   }) => void;
   readonly onPressOut?: () => void;
   readonly onPress?: () => void;
@@ -49,6 +49,9 @@ vi.mock("expo-haptics", () => ({
   ImpactFeedbackStyle: { Light: "light" },
   NotificationFeedbackType: { Success: "success" },
 }));
+vi.mock("./OverlayPortal", () => ({
+  OverlayPortal: (props: { readonly children?: ReactNode }) => <>{props.children}</>,
+}));
 vi.mock("./useControlTheme", () => ({
   useControlTheme: () => ({ colors: { "--color-primary": "#3b82f6" } }),
 }));
@@ -89,8 +92,7 @@ function renderButton(onClear?: () => void) {
     ),
   );
   const press = () => pressable.current!;
-  const enter = () =>
-    act(() => press().onPressIn?.({ nativeEvent: { locationX: 10, locationY: 20 } }));
+  const enter = () => act(() => press().onPressIn?.({ nativeEvent: { pageX: 10, pageY: 20 } }));
   const pressIn = () => {
     act(() => touch.current!.onTouchStart?.());
     enter();

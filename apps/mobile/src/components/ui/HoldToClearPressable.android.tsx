@@ -9,13 +9,16 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 
+import { OverlayPortal } from "./OverlayPortal";
 import { useControlTheme } from "./useControlTheme";
 
 // A tap must not start the bubble, so it waits a beat before growing.
 export const HOLD_TO_CLEAR_DELAY_MS = 300;
 export const HOLD_TO_CLEAR_GROW_MS = 600;
-const BUBBLE_SIZE = 64;
+// Wide enough to show around a thumb and across the button beside it.
+const BUBBLE_SIZE = 240;
 export const POP_MS = 200;
+const SHRINK_MS = 120;
 
 /**
  * A button whose press runs `onPress`, and, when `onClear` is set, whose hold grows a bubble from
@@ -30,10 +33,12 @@ export function HoldToClearPressable(props: {
 }) {
   const { colors } = useControlTheme();
   const reducedMotion = useReducedMotion();
-  const [origin, setOrigin] = useState({ x: 0, y: 0 });
+  // Where the finger is, in window coordinates; set while the bubble may show.
+  const [bubble, setBubble] = useState<{ readonly x: number; readonly y: number } | null>(null);
   const grow = useSharedValue(0);
   const pop = useSharedValue(0);
   const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Set once the bubble starts, so letting go then cancels instead of opening the menu.
   const holding = useRef(false);
   const popped = useRef(false);
@@ -50,13 +55,14 @@ export function HoldToClearPressable(props: {
   useEffect(
     () => () => {
       if (holdTimer.current !== null) clearTimeout(holdTimer.current);
+      if (hideTimer.current !== null) clearTimeout(hideTimer.current);
     },
     [],
   );
 
   const bubbleStyle = useAnimatedStyle(() => ({
-    opacity: pop.get() > 0 ? 1 - pop.get() : grow.get() === 0 ? 0 : 0.35 + grow.get() * 0.4,
-    transform: [{ scale: pop.get() > 0 ? 1 + pop.get() * 0.45 : grow.get() }],
+    opacity: pop.get() > 0 ? 1 - pop.get() : grow.get() === 0 ? 0 : 0.45 + grow.get() * 0.45,
+    transform: [{ scale: pop.get() > 0 ? 1 + pop.get() * 0.3 : grow.get() }],
   }));
 
   return (
@@ -76,33 +82,35 @@ export function HoldToClearPressable(props: {
         holding.current = false;
       }}
     >
-      {/* Stays mounted after the clear removes onClear, so the pop can finish. */}
-      {!reducedMotion ? (
-        <Animated.View
-          pointerEvents="none"
-          style={[
-            {
-              position: "absolute",
-              left: origin.x - BUBBLE_SIZE / 2,
-              top: origin.y - BUBBLE_SIZE / 2,
-              width: BUBBLE_SIZE,
-              height: BUBBLE_SIZE,
-              borderRadius: BUBBLE_SIZE / 2,
-              borderWidth: 2,
-              borderColor: colors["--color-primary"],
-              overflow: "hidden",
-            },
-            bubbleStyle,
-          ]}
-        >
-          <View
-            style={{
-              flex: 1,
-              backgroundColor: colors["--color-primary"],
-              opacity: 0.25,
-            }}
-          />
-        </Animated.View>
+      {/* In the window overlay so it spreads over the bar and the list below it. */}
+      {bubble && !reducedMotion ? (
+        <OverlayPortal>
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              {
+                position: "absolute",
+                left: bubble.x - BUBBLE_SIZE / 2,
+                top: bubble.y - BUBBLE_SIZE / 2,
+                width: BUBBLE_SIZE,
+                height: BUBBLE_SIZE,
+                borderRadius: BUBBLE_SIZE / 2,
+                borderWidth: 3,
+                borderColor: colors["--color-primary"],
+                overflow: "hidden",
+              },
+              bubbleStyle,
+            ]}
+          >
+            <View
+              style={{
+                flex: 1,
+                backgroundColor: colors["--color-primary"],
+                opacity: 0.3,
+              }}
+            />
+          </Animated.View>
+        </OverlayPortal>
       ) : null}
       <Pressable
         accessibilityLabel={props.accessibilityLabel}
@@ -117,8 +125,9 @@ export function HoldToClearPressable(props: {
         onPressIn={(event) => {
           if (holding.current || clearing.current || !onClear) return;
           popped.current = false;
-          const { locationX, locationY } = event.nativeEvent;
-          setOrigin({ x: locationX, y: locationY });
+          if (hideTimer.current !== null) clearTimeout(hideTimer.current);
+          const { pageX, pageY } = event.nativeEvent;
+          setBubble({ x: pageX, y: pageY });
           grow.set(0);
           pop.set(0);
           stopTimer();
@@ -139,6 +148,7 @@ export function HoldToClearPressable(props: {
               // After the pop: the list redrawing for the clear would otherwise swallow it.
               setTimeout(() => {
                 clearing.current = false;
+                setBubble(null);
                 onClear();
               }, POP_MS);
             }, HOLD_TO_CLEAR_GROW_MS);
@@ -146,7 +156,10 @@ export function HoldToClearPressable(props: {
         }}
         onPressOut={() => {
           stopTimer();
-          if (!popped.current) grow.set(withTiming(0, { duration: 120 }));
+          if (popped.current) return;
+          grow.set(withTiming(0, { duration: SHRINK_MS }));
+          if (hideTimer.current !== null) clearTimeout(hideTimer.current);
+          hideTimer.current = setTimeout(() => setBubble(null), SHRINK_MS);
         }}
         onPress={() => {
           if (holding.current || clearing.current) return;
