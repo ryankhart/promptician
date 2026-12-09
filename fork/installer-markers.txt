@@ -8,11 +8,10 @@ Add to your message
 w-0 border-b border-border/60 font-medium text-muted-foreground
 t3/compose
 Promptician is adding its Chrome extension
-Welcome to Promptician
+Promptician collects pseudonymous product usage data
 sidebar-row-status-rail
 Get extensions from the Chrome Web Store
 --color-sidebar-tray-edge
-Its old folder still holds files
 data-previous-prompt
 Can't snooze while the thread is waiting on you
 data-next-prompt
