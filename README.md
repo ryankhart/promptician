@@ -45,7 +45,7 @@ It's built in three layers:
 2. **[MT Code](https://github.com/munimtechnologies/mtcode)**, Munim Technologies' fork of T3 Code. It adds a lot on top (Computer Use, realtime voice, a plugin marketplace and more) and merges T3 Code regularly. See [everything MT Code adds](https://github.com/munimtechnologies/mtcode#mt-code-vs-t3-code).
 3. **This fork**: the features below, kept as a short stack of commits on top of each MT Code release and rebuilt automatically.
 
-You get everything T3 Code and MT Code do, plus the extras here. The app goes by Promptician and has its own icon, an indigo tile with a P and a typing cursor, on Windows, in the browser tab and on the phone. The name also shows in its pop-ups and messages, on the Codex sign-in page, in the `t3` command's help and on the Chrome extension it adds. Underneath it's MT Code's build, so it shares MT Code's settings folder (`~/.mt`) and an existing MT Code install upgrades in place.
+You get everything T3 Code and MT Code do, plus the extras here. The app goes by Promptician and has its own icon, an indigo tile with a P and a typing cursor, on Windows, in the browser tab and on the phone. The name also shows in its pop-ups and messages, on the Codex sign-in page, in the `t3` command's help and on the Chrome extension it adds. MCP server sign-in pages show it too, unless you gave that server a client ID of your own. Underneath it's MT Code's build, so it shares MT Code's settings folder (`~/.mt`) and an existing MT Code install upgrades in place.
 
 ## What's new in this fork
 
