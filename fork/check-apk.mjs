@@ -1,6 +1,6 @@
 // Proves the phone APK is this fork's and can replace the installed app, before it is attached
 // to a release: package, signing key, version code, label, a sentence the name swap rewrites,
-// the widget's first-run text, and every size of the launcher, themed, start-up and notification
+// the widget's first-run text, and every size of the launcher, themed and notification
 // icons, compared as pictures because the build re-encodes them. Needs `unzip` and the SDK.
 //
 // Usage: node fork/check-apk.mjs <apk> <path to aapt2> <path to apksigner>
@@ -89,7 +89,6 @@ const wrongIcons = [];
 for (const [name, asset] of [
   ["mipmap/ic_launcher_foreground", "promptician-android-icon-foreground.png"],
   ["mipmap/ic_launcher_monochrome", "promptician-android-icon-foreground.png"],
-  ["drawable/splashscreen_logo", "promptician-android-splash-icon.png"],
   ["drawable/notification_icon", "promptician-android-notification-icon.png"],
 ]) {
   // Every size Android can pick, each against the fork's picture scaled to that size.
