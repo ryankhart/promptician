@@ -8,6 +8,7 @@ import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
+import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
@@ -207,18 +208,24 @@ export const layer = Layer.effect(
       args: ReadonlyArray<string>,
       input?: string,
     ) {
-      return yield* spawner.spawn(
+      const child = yield* spawner.spawn(
         ChildProcess.make(yield* python, ["-I", "-c", SCRIPT, ...args], {
           stdin: input === undefined ? "ignore" : Stream.make(new TextEncoder().encode(input)),
           stdout: "pipe",
-          stderr: "ignore",
+          stderr: "pipe",
           env: { PYTHONIOENCODING: "utf-8" },
           extendEnv: true,
         }),
       );
+      const stderr = yield* child.stderr.pipe(
+        Stream.decodeText(),
+        Stream.mkString,
+        Effect.forkScoped,
+      );
+      return { child, stderr };
     });
 
-    const lines = (child: ChildProcessSpawner.ChildProcessHandle) =>
+    const lines = ({ child, stderr }: Effect.Success<ReturnType<typeof run>>) =>
       child.stdout.pipe(
         Stream.decodeText(),
         Stream.splitLines,
@@ -226,7 +233,13 @@ export const layer = Layer.effect(
         Stream.concat(
           Stream.fromEffect(child.exitCode).pipe(
             Stream.flatMap((code) =>
-              Number(code) === 0 ? Stream.empty : Stream.fail(unavailable(`exit ${code}`)),
+              Number(code) === 0
+                ? Stream.empty
+                : Stream.fromEffect(Fiber.join(stderr)).pipe(
+                    Stream.flatMap((text) =>
+                      Stream.fail(unavailable(`exit ${code}: ${text.trim().slice(-500)}`)),
+                    ),
+                  ),
             ),
           ),
         ),
@@ -234,8 +247,7 @@ export const layer = Layer.effect(
 
     const loadCatalog = Effect.scoped(
       Effect.gen(function* () {
-        const child = yield* run(["voices"]);
-        const voices = yield* lines(child).pipe(
+        const voices = yield* lines(yield* run(["voices"])).pipe(
           Stream.mapEffect((line) => decodeVoice(line)),
           Stream.runCollect,
         );
@@ -256,9 +268,9 @@ export const layer = Layer.effect(
       Stream.unwrap(
         Effect.gen(function* () {
           const voice = EDGE_VOICE_NAME.test(request.voice) ? request.voice : EDGE_DEFAULT_VOICE;
-          const child = yield* run(["speak", voice, edgeRate(request.speed)], request.text);
+          const spoken = yield* run(["speak", voice, edgeRate(request.speed)], request.text);
           const place = edgeWordPlacer(request.text);
-          return lines(child).pipe(
+          return lines(spoken).pipe(
             Stream.mapEffect((line) => decodeLine(line)),
             Stream.flatMap((line): Stream.Stream<SpeechSynthesisPart> => {
               if ("a" in line) return Stream.make(Uint8Array.from(Buffer.from(line.a, "base64")));
@@ -273,6 +285,7 @@ export const layer = Layer.effect(
           orElse: () => Stream.fail(unavailable("stalled")),
         }),
         Stream.mapError((error) => (isSynthesisError(error) ? error : unavailable(error))),
+        Stream.tapError((error) => Effect.logWarning("Edge speech failed", { cause: error.cause })),
         Stream.withSpan("EdgeSpeech.stream"),
       );
 
