@@ -1,6 +1,33 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import { splitMarkdownDetails } from "./markdownDetails";
+import {
+  markdownForNativeParsing,
+  markdownReferenceDefinitions,
+  withReferenceDefinitions,
+} from "./markdownDocument";
+import { parseEnrichedMarkdown as parseMarkdown } from "./parseEnrichedMarkdown.test-support";
+
+type NativeNode = Awaited<ReturnType<typeof parseMarkdown>>;
+
+/** Where the native parser sends each link and image in one rendered fragment of a reply. */
+async function referenceDestinations(reply: string, pick: number) {
+  const segment = splitMarkdownDetails(reply)[pick];
+  const fragment = segment?.kind === "details" ? segment.body : (segment?.markdown ?? "");
+  const urls: Array<string | undefined> = [];
+  const visit = (node: NativeNode) => {
+    if (node.type === "Link" || node.type === "Image") urls.push(node.attributes?.url);
+    node.children?.forEach(visit);
+  };
+  visit(
+    await parseMarkdown(
+      markdownForNativeParsing(
+        withReferenceDefinitions(fragment, markdownReferenceDefinitions(reply)),
+      ),
+    ),
+  );
+  return urls;
+}
 
 describe("splitMarkdownDetails", () => {
   // regression: #28059 mobile chat showed every <details> fold open

@@ -12,7 +12,6 @@ Welcome to Promptician
 sidebar-row-status-rail
 Get extensions from the Chrome Web Store
 --color-sidebar-tray-edge
-started under No project can move to a project
 Its old folder still holds files
 data-previous-prompt
 Can't snooze while the thread is waiting on you
@@ -40,3 +39,4 @@ from another device, such as their phone
 subscribeResourceStats
 dataAgentSection
 ThreadLaunchService.chooseAutoWorkspaceStrategy
+Edge voices

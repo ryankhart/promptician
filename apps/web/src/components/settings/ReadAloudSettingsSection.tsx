@@ -627,8 +627,8 @@ export function ReadAloudSettingsSection() {
         }));
   const source = remote ? `${settings.provider}:${settings.environmentId}` : settings.provider;
   const cloudProvider =
-    remote && settings.provider !== "local"
-      ? (settings.provider as CloudSpeechSynthesisProvider)
+    remote && settings.provider !== "local" && settings.provider !== "edge"
+      ? settings.provider
       : null;
   const [keys, refreshKeys] = useCloudRead(cloudProvider ? prepared : null, getCloudSpeechKeys);
   const keyMissing =
@@ -674,9 +674,9 @@ export function ReadAloudSettingsSection() {
                       (entry) => entry.environmentId === rest.join(":"),
                     );
                     if (!environment) return;
-                    if (provider === "local")
+                    if (provider === "local" || provider === "edge")
                       change({
-                        provider: "local",
+                        provider,
                         environmentId: environment.environmentId,
                         model: "",
                         voice: "",
@@ -765,18 +765,20 @@ export function ReadAloudSettingsSection() {
                           Cloud via <Var>{environment.label}</Var>
                         </T>
                       </SelectGroupLabel>
-                      {CloudSpeechSynthesisProvider.literals.map((provider) => (
-                        <SelectItem
-                          key={provider}
-                          value={`${provider}:${environment.environmentId}`}
-                          aria-label={gt`${{ provider: READ_ALOUD_LABELS[provider] }} via ${{ environment: environment.label }}`}
-                        >
-                          <span className="flex items-center gap-2">
-                            <SpeechProviderIcon provider={provider} />
-                            {READ_ALOUD_LABELS[provider]}
-                          </span>
-                        </SelectItem>
-                      ))}
+                      {(["edge", ...CloudSpeechSynthesisProvider.literals] as const).map(
+                        (provider) => (
+                          <SelectItem
+                            key={provider}
+                            value={`${provider}:${environment.environmentId}`}
+                            aria-label={gt`${{ provider: READ_ALOUD_LABELS[provider] }} via ${{ environment: environment.label }}`}
+                          >
+                            <span className="flex items-center gap-2">
+                              <SpeechProviderIcon provider={provider} />
+                              {READ_ALOUD_LABELS[provider]}
+                            </span>
+                          </SelectItem>
+                        ),
+                      )}
                     </SelectGroup>
                   ))}
                   {remote && !selectedEnvironment && (
@@ -864,6 +866,26 @@ export function ReadAloudSettingsSection() {
                     label={gt`Read-aloud model`}
                     placeholder={gt`Search speech models`}
                     empty={<T>No speech model matches.</T>}
+                  />
+                </div>
+              }
+            />
+          )}
+          {settings.provider === "edge" && catalog.models.length > 0 && (
+            <SettingsRow
+              title={gt({ context: "language of the Edge read-aloud voices" })`Language`}
+              description={gt`Lists the Edge voices for this language. Multilingual voices read other languages too.`}
+              control={
+                <div className="w-64 max-w-full">
+                  <CatalogCombobox
+                    items={catalog.models}
+                    value={model}
+                    onChange={(next) => {
+                      if (next && next !== model) change({ model: next, voice: "" });
+                    }}
+                    label={gt`Read-aloud language`}
+                    placeholder={gt`Search languages`}
+                    empty={<T>No language matches.</T>}
                   />
                 </div>
               }

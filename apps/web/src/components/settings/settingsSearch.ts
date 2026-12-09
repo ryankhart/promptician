@@ -710,7 +710,7 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Read aloud"),
     to: "/settings/voice",
     searchTerms: [
-      msg("tts text to speech speak read aloud Grok OpenRouter ElevenLabs voice playback"),
+      msg("tts text to speech speak read aloud Edge Grok OpenRouter ElevenLabs voice playback"),
     ],
   },
   {
@@ -1652,13 +1652,6 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Computer History timeline"),
     to: "/settings/computer-history",
     targetId: "computer-history-timeline",
-  },
-  {
-    id: "read-aloud-voice",
-    title: "Read-aloud voice",
-    to: "/settings/general",
-    searchTerms: ["read aloud speak speech tts text to speech voice edge natural ava speaker"],
-    desktopOnly: true,
   },
   {
     id: "external-terminal",

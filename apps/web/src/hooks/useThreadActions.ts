@@ -13,7 +13,6 @@ import {
   AuthSourceControlWriteScope,
   EnvironmentAuthorizationError,
   EnvironmentId,
-  ProjectId,
   type ScopedThreadRef,
   ThreadId,
   sessionGrantsScope,
@@ -30,7 +29,7 @@ import { useComposerDraftStore } from "../composerDraftStore";
 import { environmentSession, readEnvironmentScope } from "../state/session";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { environmentServerConfigsAtom } from "../state/server";
-import { isScratchProject, threadHasScratchFolder } from "@t3tools/client-runtime/state/projects";
+import { isScratchProject } from "@t3tools/client-runtime/state/projects";
 import { orchestrationEnvironment } from "../state/orchestration";
 import { projectEnvironment } from "../state/projects";
 import { threadEnvironment } from "../state/threads";
@@ -47,7 +46,6 @@ import {
   readEnvironmentSupportsAutoSettleOptOut,
   readEnvironmentThreadRefs,
   readProject,
-  readProjects,
   readThreadShell,
   readThreadShells,
   waitForThreadShell,
@@ -292,42 +290,6 @@ export function canTurnThreadIntoProject(threadRef: ScopedThreadRef): boolean {
   return project !== null && isScratchProject(project, config.scratchWorkspaceRoot);
 }
 
-export interface ThreadMoveTarget {
-  readonly id: string;
-  readonly title: string;
-}
-
-/**
- * Projects a thread with its own No project folder can move to: same environment, real, not
- * archived. Pinned first. A thread filed under a project while it kept its own folder is
- * offered that project too, so picking it finishes the move.
- */
-export function threadMoveTargets(threadRef: ScopedThreadRef): ReadonlyArray<ThreadMoveTarget> {
-  const thread = readThreadShell(threadRef);
-  const config = appAtomRegistry.get(environmentServerConfigsAtom).get(threadRef.environmentId);
-  if (!thread || config?.environment.capabilities.threadProjectFromScratch !== true) return [];
-  const threadProject = readProject({
-    environmentId: threadRef.environmentId,
-    projectId: thread.projectId,
-  });
-  if (!threadHasScratchFolder(thread, threadProject, config.scratchWorkspaceRoot)) return [];
-  return readProjects()
-    .filter(
-      (project) =>
-        project.environmentId === threadRef.environmentId &&
-        (project.id !== thread.projectId || thread.worktreePath !== null) &&
-        project.isScratch !== true &&
-        project.archivedAt == null &&
-        !isScratchProject(project, config.scratchWorkspaceRoot),
-    )
-    .toSorted(
-      (a, b) =>
-        Number(b.pinnedAt != null) - Number(a.pinnedAt != null) ||
-        a.title.localeCompare(b.title, undefined, { sensitivity: "base" }),
-    )
-    .map((project) => ({ id: project.id, title: project.title }));
-}
-
 function threadOperationFailure(target: ScopedThreadRef) {
   return readEnvironmentScope(target.environmentId, AuthOrchestrationOperateScope)
     ? null
@@ -388,9 +350,6 @@ export function useThreadActions() {
   );
   const markThreadUnread = useMarkThreadUnread();
   const createProjectFromThread = useAtomCommand(projectEnvironment.createFromThread, {
-    reportFailure: false,
-  });
-  const moveThreadToProjectCommand = useAtomCommand(projectEnvironment.moveThread, {
     reportFailure: false,
   });
   const stopThreadSession = useOrchestrationCommand(threadEnvironment.stopSession);
@@ -1163,11 +1122,6 @@ export function useThreadActions() {
       createProjectFromThread({
         environmentId: target.environmentId,
         input: { threadId: target.threadId },
-      }),
-    moveThreadToProject: (target: ScopedThreadRef, projectId: string) =>
-      moveThreadToProjectCommand({
-        environmentId: target.environmentId,
-        input: { threadId: target.threadId, projectId: ProjectId.make(projectId) },
       }),
   };
 }

@@ -18,7 +18,7 @@ const SYMBOL_BY_ACTION_ID: Readonly<Record<string, string>> = {
   "regenerate-title": "arrow.clockwise",
   "mark-unread": "circle.fill",
   "turn-into-project": "folder.badge.plus",
-  "move-to-project": "folder.fill",
+  "move-workspace": "folder.fill",
   "auto-settle": "timer",
   copy: "doc.on.doc",
   "copy-path": "folder",

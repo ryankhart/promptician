@@ -89,12 +89,7 @@ import { ReturnPulseOverlay } from "./ReturnPulseOverlay";
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import { menuActionsFromThreadMenu } from "./thread-action-menu";
 import { useThreadMenuUtilities } from "./use-thread-menu-utilities";
-import {
-  moveThreadToProject,
-  turnThreadIntoProject,
-  useThreadProjectActions,
-} from "./turnThreadIntoProject";
-import { parseMoveToProjectMenuEvent } from "./thread-move-targets";
+import { turnThreadIntoProject, useThreadProjectActions } from "./turnThreadIntoProject";
 import { useCanMoveThreadWorkspace } from "./useThreadWorkspace";
 import { threadCanArchive } from "../home/threadArchive";
 import { threadCanStartHandoff } from "@t3tools/client-runtime/state/peerLinks";
@@ -1374,7 +1369,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
     ],
     [gt, snoozePresets],
   );
-  const { canTurnIntoProject, moveTargets } = useThreadProjectActions(thread);
+  const { canTurnIntoProject } = useThreadProjectActions(thread);
   const menuActions = useMemo<MenuAction[]>(() => {
     const items = buildThreadActionMenuItems(
       {
@@ -1402,7 +1397,6 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
         canContinueElsewhere,
         canTurnIntoProject,
         canMoveWorkspace,
-        moveTargets,
         ...(props.reorderSupported === true
           ? {
               // Settled rows are ordered by when they settled, so only the arrange sheet applies.
@@ -1420,7 +1414,9 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
       },
       m,
     );
-    const actions = menuActionsFromThreadMenu(items, { nestAfterFirstGroup: Platform.OS === "ios" });
+    const actions = menuActionsFromThreadMenu(items, {
+      nestAfterFirstGroup: Platform.OS === "ios",
+    });
     return onStartMultiSelect
       ? [
           {
@@ -1442,7 +1438,6 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
     canUnsettle,
     isRegeneratingTitle,
     m,
-    moveTargets,
     props.autoSettleOptOutSupported,
     props.canMoveDown,
     props.canMoveUp,
@@ -1482,11 +1477,6 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
       if (nativeEvent.event === "rename") handleRename();
       if (nativeEvent.event === "regenerate-title") handleRegenerateTitle();
       if (nativeEvent.event === "turn-into-project") void turnThreadIntoProject(thread);
-      const moveToProjectId = parseMoveToProjectMenuEvent(nativeEvent.event);
-      if (moveToProjectId !== null) {
-        void moveThreadToProject(thread, moveToProjectId);
-        return;
-      }
       if (runMenuUtility(nativeEvent.event, thread, props.project?.workspaceRoot || null)) return;
       if (nativeEvent.event === "share-guest") {
         navigation.navigate("ThreadGuestShare", {
@@ -1529,7 +1519,6 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
     },
     [
       gt,
-      m,
       onNewThreadOnBranch,
       onStartMultiSelect,
       thread,

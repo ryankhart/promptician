@@ -8,7 +8,6 @@ import {
   settlePromise,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import { threadMoveNote } from "@t3tools/client-runtime/state/projects";
 import {
   canSnooze,
   effectiveSnoozed,
@@ -64,7 +63,7 @@ import { readSidebarProjectFilter } from "../sidebarProjectFilter";
 import { useCopyToClipboard } from "./useCopyToClipboard";
 import { useNewThreadHandler } from "./useHandleNewThread";
 import { useClientSettings } from "./useSettings";
-import { canTurnThreadIntoProject, threadMoveTargets, useThreadActions } from "./useThreadActions";
+import { canTurnThreadIntoProject, useThreadActions } from "./useThreadActions";
 
 function failureToast(title: string, error: unknown) {
   toastManager.add(
@@ -111,7 +110,6 @@ export function useThreadActionMenu(input: {
     deleteThread,
     markThreadUnread,
     turnThreadIntoProject,
-    moveThreadToProject,
   } = useThreadActions();
   const regenerateThreadTitle = useOrchestrationCommand(threadEnvironment.regenerateTitle, {
     reportFailure: false,
@@ -182,7 +180,6 @@ export function useThreadActionMenu(input: {
         canContinueElsewhere:
           threadCanStartHandoff(thread.handoff) && readCanMoveThreads(threadRef.environmentId),
         canTurnIntoProject: canTurnThreadIntoProject(threadRef),
-        moveTargets: threadMoveTargets(threadRef),
         canOpenProjectSettings: findThreadProject(thread) !== undefined,
       },
       m,
@@ -211,19 +208,6 @@ export function useThreadActionMenu(input: {
         m(msg("Thread action unavailable")),
         new Error(m(msg("This connection cannot change threads."))),
       );
-      return;
-    }
-    if (action.startsWith("move-to-project:")) {
-      const result = await moveThreadToProject(threadRef, action.slice("move-to-project:".length));
-      if (result._tag === "Success") {
-        toastManager.add({
-          type: "success",
-          title: "Moved to project",
-          description: threadMoveNote(result.value) ?? thread.title,
-        });
-      } else if (!isAtomCommandInterrupted(result)) {
-        failureToast("Could not move thread to the project", squashAtomCommandFailure(result));
-      }
       return;
     }
     if (action.startsWith("snooze:")) {
@@ -386,7 +370,7 @@ export function useThreadActionMenu(input: {
       case "archive": {
         if (confirmThreadArchive) {
           const confirmed = await settlePromise(() =>
-            api.dialogs.confirm(m(msg('Archive thread "{title}"?', { title: thread.title }))),
+            api.dialogs.confirm(m(msg`Archive thread "${{ title: thread.title }}"?`)),
           );
           if (confirmed._tag === "Failure" || !confirmed.value) return;
         }
@@ -411,7 +395,7 @@ export function useThreadActionMenu(input: {
           const confirmed = await settlePromise(() =>
             api.dialogs.confirm(
               [
-                m(msg('Delete thread "{title}"?', { title: thread.title })),
+                m(msg`Delete thread "${{ title: thread.title }}"?`),
                 m(msg("This permanently clears conversation history for this thread.")),
               ].join("\n"),
               { variant: "destructive" },

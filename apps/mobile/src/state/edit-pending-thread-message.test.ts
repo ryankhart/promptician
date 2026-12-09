@@ -100,7 +100,7 @@ describe("editing a pending message", () => {
     expect(state.held).toEqual({});
 
     // A spoken message comes back as what was said; the queued copy removed is still the original.
-    state.draft = { text: "Existing draft", attachments: [] };
+    state.draft = { text: "Existing draft", attachments: [], freshContext: undefined };
     const spoken = { ...message, text: `${TALK_MODE_INSTRUCTION}Queued task` };
     expect(await editPendingThreadMessage(spoken)).toBe(true);
     expect(state.draft.text).toBe("Existing draft\n\nQueued task");

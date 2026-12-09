@@ -302,7 +302,7 @@ export function threadListV2NeedsAttention(
   thread: Parameters<typeof resolveThreadListV2RowStatus>[0],
 ): boolean {
   const status = resolveThreadListV2RowStatus(thread);
-  if (status === "ready") return threadHasUnseenCompletion(thread);
+  if (status === "ready") return hasUnseenCompletion(thread);
   return status !== "working" && status !== "waiting";
 }
 
@@ -895,8 +895,8 @@ export function buildThreadListV2Items(input: {
       snoozedShelfHeaderIndex: null,
       settledCount: 0,
       settledShelfHeaderIndex: null,
-      nextSnoozeWakeAt,
-      contentOnlyThreadKeys,
+      nextSnoozeWakeAt: partition.nextSnoozeWakeAt,
+      contentOnlyThreadKeys: new Set<string>(),
     };
   }
   const last = items.at(-1);

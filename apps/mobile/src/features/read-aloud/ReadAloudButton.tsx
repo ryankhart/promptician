@@ -1,52 +1,11 @@
-import { useAtomValue } from "@effect/atom-react";
-import type { EnvironmentId } from "@t3tools/contracts";
-import { AsyncResult } from "effect/reactivity";
-import * as Option from "effect/Option";
-import { createContext, useEffect, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { useGT } from "gt-react-native";
 import { Pressable } from "react-native";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import * as Dialog from "../../components/ui/Dialog";
 import { readAloudButtonAction, type ReadAloudHighlight } from "@t3tools/client-runtime/read-aloud";
-import { usePreparedConnection } from "../../state/session";
-import { mobilePreferencesAtom } from "../../state/preferences";
 import { readAloudController, warmReadAloud } from "./playback";
-import { stopReadAloudFor } from "./readAloudPlayer";
-import {
-  DEFAULT_READ_ALOUD_VOICE,
-  readAloudBaseUrl,
-  resolveReadAloudServerUrl,
-} from "./readAloudServer";
 import { useReadAloudSettings } from "./useReadAloudSettings";
-
-export function useReadAloudServerUrl(environmentId: EnvironmentId | null): string | null {
-  const prepared = usePreparedConnection(environmentId);
-  return resolveReadAloudServerUrl(
-    Option.isSome(prepared)
-      ? readAloudBaseUrl(prepared.value.target._tag, prepared.value.httpBaseUrl)
-      : null,
-  );
-}
-
-export function useReadAloudVoice(): string {
-  const preferences = useAtomValue(mobilePreferencesAtom);
-  return AsyncResult.isSuccess(preferences)
-    ? (preferences.value.readAloudVoice ?? DEFAULT_READ_ALOUD_VOICE)
-    : DEFAULT_READ_ALOUD_VOICE;
-}
-
-const ReadAloudOwnerContext = createContext<string | null>(null);
-
-/**
- * Wraps a thread's replies: leaving the thread stops a reply from it that is still being read,
- * since the Stop button goes away with the thread.
- */
-export function ReadAloudOwner(props: { readonly ownerKey: string; readonly children: ReactNode }) {
-  const { ownerKey } = props;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- stops audio from this thread when its screen goes away or shows another thread.
-  useEffect(() => () => stopReadAloudFor(ownerKey), [ownerKey]);
-  return <ReadAloudOwnerContext value={ownerKey}>{props.children}</ReadAloudOwnerContext>;
-}
 
 /**
  * The block and word being read in message `id` (the button's id), as markdown ranges of the

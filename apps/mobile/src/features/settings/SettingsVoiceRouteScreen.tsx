@@ -35,7 +35,6 @@ import {
 } from "../voice-input/voiceDestination";
 import { LocalModelChoice } from "./VoiceModelSection";
 import { CloudVoiceChoice } from "./CloudVoiceSection";
-import { ReadAloudVoiceSection } from "../read-aloud/ReadAloudVoiceSection";
 import { AssistantSection } from "../assistant/AssistantSection";
 import { DictationStyleSection } from "../voice-input/DictationStyleSection";
 import type { VoiceGrant } from "../voice-input/voiceGrantStorage";
@@ -403,14 +402,6 @@ export function SettingsVoiceRouteScreen() {
         </Text>
         <DictationStyleSection />
         <ReadAloudSection />
-        <ReadAloudVoiceSection
-          environmentId={
-            (
-              environments.find((environment) => environment.connection.phase === "connected") ??
-              environments[0]
-            )?.environmentId ?? null
-          }
-        />
         <AssistantSection />
       </ScrollView>
     </SettingsScreen>

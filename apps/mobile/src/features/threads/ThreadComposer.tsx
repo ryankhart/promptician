@@ -145,7 +145,7 @@ import {
 } from "../voice-input/ComposerDictationControl";
 import { useVoiceInputController } from "../voice-input/useVoiceInputController";
 import { continueReadAloud, startReadAloud } from "../read-aloud/readAloudPlayer";
-import { useReadAloudServerUrl, useReadAloudVoice } from "../read-aloud/ReadAloudButton";
+import { useReadAloudServerUrl, useReadAloudVoice } from "../talk-mode/talkSpeech";
 import { warmSpeech } from "../read-aloud/readAloudServer";
 import { TalkModeBar } from "../talk-mode/TalkModeBar";
 import type { TalkAnswer } from "../talk-mode/talkAnswer";

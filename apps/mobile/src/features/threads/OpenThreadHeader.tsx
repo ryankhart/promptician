@@ -1,4 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
+import { useNavigation } from "@react-navigation/native";
+import { threadCanStartHandoff } from "@t3tools/client-runtime/state/peerLinks";
 import { buildThreadActionMenuItems } from "@t3tools/client-runtime/thread-action-menu";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import {
@@ -25,14 +27,10 @@ import { threadCanArchive } from "../home/threadArchive";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
 import { CustomSnoozeSheet } from "./CustomSnoozeSheet";
 import { menuActionsFromThreadMenu } from "./thread-action-menu";
-import { parseMoveToProjectMenuEvent } from "./thread-move-targets";
 import { resolveThreadListV2SnoozeMenuSelection } from "./threadListV2";
 import { ThreadHeader } from "./ThreadHeader";
-import {
-  moveThreadToProject,
-  turnThreadIntoProject,
-  useThreadProjectActions,
-} from "./turnThreadIntoProject";
+import { turnThreadIntoProject, useThreadProjectActions } from "./turnThreadIntoProject";
+import { useCanMoveThreadWorkspace } from "./useThreadWorkspace";
 import { useThreadListV2ShelfPreferences } from "./use-thread-list-v2-shelf-preferences";
 import { useThreadMenuUtilities } from "./use-thread-menu-utilities";
 
@@ -56,7 +54,13 @@ export function OpenThreadHeader(
   const m = useMessages();
   const listEnvironments = useAtomValue(threadListEnvironmentsAtom);
   const canOperate = useEnvironmentScope(thread.environmentId, AuthOrchestrationOperateScope);
-  const { canTurnIntoProject, moveTargets } = useThreadProjectActions(thread);
+  const { canTurnIntoProject } = useThreadProjectActions(thread);
+  const canMoveWorkspace =
+    useCanMoveThreadWorkspace(thread.environmentId) &&
+    thread.lineage.relationshipToParent !== "subagent" &&
+    threadCanStartHandoff(thread.handoff) &&
+    thread.archivedAt === null;
+  const navigation = useNavigation();
   const runMenuUtility = useThreadMenuUtilities();
   const selectDetail = useSelectWorkspaceDetail();
   const { workingShelfEnabled } = useThreadListV2ShelfPreferences();
@@ -111,7 +115,7 @@ export function OpenThreadHeader(
       },
       snoozePresets,
       canTurnIntoProject,
-      moveTargets,
+      canMoveWorkspace,
       // Just the arrange sheet: one-step moves need the list around the thread.
       ...(canArrange ? { arrange: {} } : {}),
       canOpenProjectSettings: false,
@@ -121,11 +125,6 @@ export function OpenThreadHeader(
 
   const handleSelect = (event: string) => {
     if (runMenuUtility(event, thread, projectCwd)) return;
-    const moveToProjectId = parseMoveToProjectMenuEvent(event);
-    if (moveToProjectId !== null) {
-      void moveThreadToProject(thread, moveToProjectId);
-      return;
-    }
     if (event === "snooze:custom") {
       setCustomSnoozeOpen(true);
       return;
@@ -186,6 +185,13 @@ export function OpenThreadHeader(
         return;
       case "turn-into-project":
         void turnThreadIntoProject(thread);
+        return;
+      case "move-workspace":
+        navigation.navigate("ThreadWorkspace", {
+          environmentId: thread.environmentId,
+          threadId: thread.id,
+          mode: "project",
+        });
         return;
       case "auto-settle:enabled":
       case "auto-settle:disabled":

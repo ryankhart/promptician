@@ -4,7 +4,7 @@ import {
   isForAgentsHeading,
   isForReaderHeading,
   mayHaveForAgentsHeading,
-} from "./agentReplySections";
+} from "./agentReplySections.ts";
 
 it("reads For agents headings loosely", () => {
   for (const text of [

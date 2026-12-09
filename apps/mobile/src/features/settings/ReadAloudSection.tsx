@@ -121,7 +121,7 @@ export function ReadAloudSection() {
     if (!prepared || settings.provider === "system" || settings.provider === "off") return;
     const abort = new AbortController();
     const keys =
-      settings.provider === "local"
+      settings.provider === "local" || settings.provider === "edge"
         ? null
         : runSpeech(getCloudSpeechKeys(prepared), abort.signal).catch(() => null);
     void Promise.all([
@@ -280,7 +280,11 @@ export function ReadAloudSection() {
               catalog.supportsModelSelection &&
               catalog.models.length > 0 && (
                 <ListActionRow
-                  label={gt({ context: "text-to-speech model setting" })`Model`}
+                  label={
+                    settings.provider === "edge"
+                      ? gt({ context: "language of the Edge read-aloud voices" })`Language`
+                      : gt({ context: "text-to-speech model setting" })`Model`
+                  }
                   detail={selectedModel?.name || model || gt`Choose a model`}
                   onPress={() => setSheet("model")}
                 />
@@ -491,7 +495,9 @@ export function ReadAloudSection() {
             sheet === "source"
               ? gt`Speech provider`
               : sheet === "model"
-                ? gt({ context: "text-to-speech model setting" })`Model`
+                ? settings.provider === "edge"
+                  ? gt({ context: "language of the Edge read-aloud voices" })`Language`
+                  : gt({ context: "text-to-speech model setting" })`Model`
                 : sheet === "speed"
                   ? gt`Speed`
                   : gt({ context: "the speaker voice used to read text aloud" })`Voice`
@@ -550,6 +556,22 @@ export function ReadAloudSection() {
                     key={environment.environmentId}
                     title={gt`Cloud via ${{ environment: environment.label }}`}
                   >
+                    <ListChoiceRow
+                      label={READ_ALOUD_LABELS.edge}
+                      selected={
+                        settings.provider === "edge" &&
+                        settings.environmentId === environment.environmentId
+                      }
+                      onPress={() => {
+                        change({
+                          provider: "edge",
+                          environmentId: environment.environmentId,
+                          model: "",
+                          voice: "",
+                        });
+                        setSheet(null);
+                      }}
+                    />
                     {CloudSpeechSynthesisProvider.literals.map((provider) => (
                       <ListChoiceRow
                         key={provider}

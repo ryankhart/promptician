@@ -4248,8 +4248,6 @@ const OrchestrationV2InternalCommand = Schema.Union([
     commandId: CommandId,
     threadId: ThreadId,
     projectId: ProjectId,
-    /** Keep working in the current folder instead of the project root (filing a scratch thread under a project). */
-    keepFolder: Schema.optional(Schema.Boolean),
   }),
   /**
    * After a push, the thread's watches forget whether their checks were running, since the push

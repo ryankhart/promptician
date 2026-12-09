@@ -1,7 +1,7 @@
 import type { OrchestrationV2RunStatus } from "@t3tools/contracts";
 import { TALK_MODE_INSTRUCTION } from "@t3tools/shared/composerContextReferences";
 
-import type { ThreadFeedEntry } from "../../lib/threadActivity";
+import type { ThreadFeedEntry } from "@t3tools/client-runtime/work-log/thread-feed";
 
 export interface TalkReply {
   readonly id: string;

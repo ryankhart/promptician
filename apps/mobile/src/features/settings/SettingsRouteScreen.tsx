@@ -172,7 +172,7 @@ function LocalSettingsRouteScreen() {
               {
                 id: "SettingsNotifications",
                 icon: "bell.badge",
-                label: gt("Notifications"),
+                label: gt`Notifications`,
                 target: "SettingsNotifications",
               } satisfies SettingsPageRow,
             ]

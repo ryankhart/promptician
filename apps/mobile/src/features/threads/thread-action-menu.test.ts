@@ -27,7 +27,7 @@ const items = buildThreadActionMenuItems({
     { id: "hour", label: "In 1 hour", whenLabel: "3:00 PM", snoozedUntil: "2026-08-07T15:00:00Z" },
   ],
   arrange: { moves: { canMoveUp: false, canMoveDown: true } },
-  moveTargets: [{ id: "p1", title: "Other project" }],
+  canMoveWorkspace: true,
   canOpenProjectSettings: false,
 });
 
@@ -47,7 +47,7 @@ describe("menuActionsFromThreadMenu", () => {
       "move-down",
       "rename",
       "regenerate-title",
-      "move-to-project",
+      "move-workspace",
       "auto-settle",
       "copy",
       "archive",
@@ -57,8 +57,7 @@ describe("menuActionsFromThreadMenu", () => {
     expect(byId.get("move-up")?.attributes).toEqual({ disabled: true });
     expect(byId.get("archive")?.attributes).toEqual({ disabled: true });
     expect(byId.get("delete")?.attributes).toEqual({ destructive: true });
-    // Some phone menus still open a disabled submenu, so its choices must be disabled too.
-    expect(byId.get("move-to-project")?.subactions?.[0]?.attributes).toEqual({ disabled: true });
+    expect(byId.get("move-workspace")?.attributes).toEqual({ disabled: true });
     expect(byId.get("snooze")?.subactions?.[0]).toMatchObject({
       id: "snooze:hour",
       title: "In 1 hour",

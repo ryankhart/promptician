@@ -206,7 +206,6 @@ export function HomeRouteScreen() {
       })
     : 0;
 
-
   const selectionResetKey = `${selectedEnvironmentId ?? "all"}:${selectedProjectKey ?? "all"}:${searchQuery.trim()}`;
   const [lastSelectionResetKey, setLastSelectionResetKey] = useState(selectionResetKey);
   const resetSelection = lastSelectionResetKey !== selectionResetKey;
@@ -287,8 +286,8 @@ export function HomeRouteScreen() {
             ? {
                 accessibilityLabel:
                   pinnedAttentionCount > 0
-                    ? gt("Pinned threads, {count} unread", { count: pinnedAttentionCount })
-                    : gt("Pinned threads"),
+                    ? gt`Pinned threads, ${{ count: pinnedAttentionCount }} unread`
+                    : gt`Pinned threads`,
                 onPress: pinnedDrawer.open,
                 badgeCount: pinnedAttentionCount,
               }

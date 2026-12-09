@@ -29,6 +29,7 @@ import {
   DESKTOP_EXTRA_RESOURCES,
   DESKTOP_FILE_EXCLUSIONS,
   packWindowsServerAsar,
+  parseWslRuntimeArchiveMembers,
   preflightWindowsDesktopBuild,
   renderMacEntitlements,
   renderMacPasskeyEntitlements,

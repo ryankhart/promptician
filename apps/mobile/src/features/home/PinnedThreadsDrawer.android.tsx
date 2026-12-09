@@ -192,7 +192,7 @@ function DrawerPanel(props: {
         </Animated.View>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={gt("Close pinned threads")}
+          accessibilityLabel={gt`Close pinned threads`}
           onPress={drawer.close}
           style={StyleSheet.absoluteFill}
         />
@@ -215,7 +215,7 @@ function DrawerPanel(props: {
               numberOfLines={1}
               className="text-header-foreground"
             >
-              {gt("Pinned threads")}
+              {gt`Pinned threads`}
             </AppText>
           </View>
           <View className="flex-1" style={{ paddingLeft: insets.left }}>

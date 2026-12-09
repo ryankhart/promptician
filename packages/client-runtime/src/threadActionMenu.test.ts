@@ -92,35 +92,6 @@ describe("buildThreadActionMenuItems", () => {
     expect(items.filter((item) => item.disabled).map((item) => item.id)).toEqual(["rename"]);
   });
 
-  it("lists move targets as a submenu, and hides it when there are none", () => {
-    const items = buildThreadActionMenuItems({
-      ...baseState,
-      moveTargets: [
-        { id: "p1", title: "Web Tweaks" },
-        { id: "p2", title: "TripLedger" },
-      ],
-    });
-    const move = items.find((item) => item.id === "move-to-project");
-    expect(move?.label).toBe("Move to project");
-    expect(move?.disabled).toBe(false);
-    expect(move?.children?.map((child) => [child.id, child.label])).toEqual([
-      ["move-to-project:p1", "Web Tweaks"],
-      ["move-to-project:p2", "TripLedger"],
-    ]);
-    expect(
-      buildThreadActionMenuItems({ ...baseState, moveTargets: [] }).some(
-        (item) => item.id === "move-to-project",
-      ),
-    ).toBe(false);
-    expect(
-      buildThreadActionMenuItems({
-        ...baseState,
-        isRunning: true,
-        moveTargets: [{ id: "p1", title: "Web Tweaks" }],
-      }).find((item) => item.id === "move-to-project")?.disabled,
-    ).toBe(true);
-  });
-
   it("orders list arranging after snooze and leaves out what a place can't do", () => {
     const ids = (state: ThreadActionMenuState) =>
       buildThreadActionMenuItems(state).map((item) => item.id);

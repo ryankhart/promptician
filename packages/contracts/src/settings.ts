@@ -552,8 +552,6 @@ export const VoiceTranscriptionDestination = Schema.Union([
 ]);
 export type VoiceTranscriptionDestination = typeof VoiceTranscriptionDestination.Type;
 
-export const DEFAULT_READ_ALOUD_VOICE = "en-US-AvaMultilingualNeural";
-
 export const NewThreadButtonTarget = Schema.Literals(["pick-project", "no-project"]);
 export type NewThreadButtonTarget = typeof NewThreadButtonTarget.Type;
 
@@ -747,10 +745,6 @@ export const ClientSettingsSchema = Schema.Struct({
   // Custom build: a sent prompt stays at the top while its reply is written below, and a
   // chat opens at its last prompt instead of at the end.
   readFromLastPrompt: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
-  // Voice for the read-aloud button on replies (an edge-tts voice name).
-  readAloudVoice: Schema.String.pipe(
-    Schema.withDecodingDefault(Effect.succeed(DEFAULT_READ_ALOUD_VOICE)),
-  ),
   sidebarProjectGroupingMode: SidebarProjectGroupingMode.pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_SIDEBAR_PROJECT_GROUPING_MODE)),
   ),
@@ -2871,7 +2865,6 @@ export const ClientSettingsPatch = Schema.Struct({
   sidebarWorkingShelfEnabled: Schema.optionalKey(Schema.Boolean),
   newThreadButtonTarget: Schema.optionalKey(NewThreadButtonTarget),
   readFromLastPrompt: Schema.optionalKey(Schema.Boolean),
-  readAloudVoice: Schema.optionalKey(Schema.String),
   sidebarProjectGroupingMode: Schema.optionalKey(SidebarProjectGroupingMode),
   sidebarProjectGroupingOverrides: Schema.optionalKey(
     Schema.Record(TrimmedNonEmptyString, SidebarProjectGroupingMode),
