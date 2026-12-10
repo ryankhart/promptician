@@ -451,6 +451,16 @@ const SETTINGS_SEARCH_ITEMS = [
     ],
   },
   {
+    id: "sidebar-thread-list-layout",
+    title: msg("Thread list layout"),
+    to: "/settings/appearance",
+    searchTerms: [
+      msg(
+        "pinned pins pin drawer tabs boxes chips sidebar thread list layout shelves working snoozed settled scroll",
+      ),
+    ],
+  },
+  {
     id: "sidebar-row-layout",
     title: msg("Sidebar thread rows"),
     to: "/settings/appearance",

@@ -48,6 +48,7 @@ import { PanelAnimationsPreview } from "./PanelAnimationsPreview";
 import { TypographySection } from "./TypographySettings";
 import { ThreadDetailsItemsRow } from "./ThreadDetailsItemsRow";
 import { SidebarRowLayoutRow } from "./SidebarRowLayoutRow";
+import { SidebarThreadListLayoutRow } from "./SidebarThreadListLayoutRow";
 import { ChatWidthSlider } from "../chat/ChatLayoutControl";
 import { RightPanelNarrowLayoutRow } from "./RightPanelNarrowLayoutRow";
 
@@ -405,6 +406,7 @@ export function AppearanceSettingsPanel() {
           }
         />
         <ThreadDetailsItemsRow />
+        <SidebarThreadListLayoutRow />
         <SidebarRowLayoutRow />
         <SettingsRow
           {...searchableSetting("effort-display")}

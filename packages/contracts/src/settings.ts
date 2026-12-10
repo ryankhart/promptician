@@ -99,6 +99,24 @@ export type SidebarThreadSortOrder = typeof SidebarThreadSortOrder.Type;
 export const DEFAULT_SIDEBAR_THREAD_SORT_ORDER: SidebarThreadSortOrder = "updated_at";
 export const DEFAULT_SIDEBAR_ACTIVE_THREAD_SORT_ORDER: SidebarThreadSortOrder = "updated_at";
 
+// Custom build: where pinned threads and the Working/Snoozed/Settled shelves sit in the thread list.
+export const SidebarThreadListLayout = Schema.Literals([
+  "list",
+  "clear",
+  "boxes",
+  "tabs",
+  "chips",
+  "drawer",
+]);
+export type SidebarThreadListLayout = typeof SidebarThreadListLayout.Type;
+export const DEFAULT_SIDEBAR_THREAD_LIST_LAYOUT: SidebarThreadListLayout = "list";
+export const SidebarClearPinnedLimit = Schema.Int.check(
+  Schema.isBetween({ minimum: 0, maximum: 50 }),
+);
+export const DEFAULT_SIDEBAR_CLEAR_PINNED_LIMIT = 3;
+export const SidebarChipLines = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 6 }));
+export const DEFAULT_SIDEBAR_CHIP_LINES = 2;
+
 export const SidebarProjectGroupingMode = Schema.Literals([
   "repository",
   "repository_path",
@@ -762,6 +780,18 @@ export const ClientSettingsSchema = Schema.Struct({
   // message and never as the thread's raw updatedAt metadata timestamp.
   sidebarActiveThreadSortOrder: SidebarThreadSortOrder.pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_SIDEBAR_ACTIVE_THREAD_SORT_ORDER)),
+  ),
+  sidebarThreadListLayout: SidebarThreadListLayout.pipe(
+    Schema.withDecodingDefault(Effect.succeed(DEFAULT_SIDEBAR_THREAD_LIST_LAYOUT)),
+  ),
+  // "Clear" layout: pinned rows shown before "Show more"; 0 shows them all.
+  sidebarClearPinnedLimit: SidebarClearPinnedLimit.pipe(
+    Schema.withDecodingDefault(Effect.succeed(DEFAULT_SIDEBAR_CLEAR_PINNED_LIMIT)),
+  ),
+  sidebarBoxesShowPinned: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
+  sidebarBoxesShowTray: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
+  sidebarChipLines: SidebarChipLines.pipe(
+    Schema.withDecodingDefault(Effect.succeed(DEFAULT_SIDEBAR_CHIP_LINES)),
   ),
   timestampFormat: TimestampFormat.pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_TIMESTAMP_FORMAT)),
@@ -2872,6 +2902,11 @@ export const ClientSettingsPatch = Schema.Struct({
   sidebarProjectSortOrder: Schema.optionalKey(SidebarProjectSortOrder),
   sidebarThreadSortOrder: Schema.optionalKey(SidebarThreadSortOrder),
   sidebarActiveThreadSortOrder: Schema.optionalKey(SidebarThreadSortOrder),
+  sidebarThreadListLayout: Schema.optionalKey(SidebarThreadListLayout),
+  sidebarClearPinnedLimit: Schema.optionalKey(SidebarClearPinnedLimit),
+  sidebarBoxesShowPinned: Schema.optionalKey(Schema.Boolean),
+  sidebarBoxesShowTray: Schema.optionalKey(Schema.Boolean),
+  sidebarChipLines: Schema.optionalKey(SidebarChipLines),
   timestampFormat: Schema.optionalKey(TimestampFormat),
   voiceMicrophone: Schema.optionalKey(Schema.String),
   voiceMicrophones: Schema.optionalKey(Schema.Array(VoiceMicrophoneEntry)),

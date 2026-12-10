@@ -39,3 +39,4 @@ subscribeResourceStats
 dataAgentSection
 ThreadLaunchService.chooseAutoWorkspaceStrategy
 Edge voices
+t3code:sidebar:clear-pinned

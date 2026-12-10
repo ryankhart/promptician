@@ -116,6 +116,10 @@ Working, Snoozed and Settled threads sit together in one raised card at the bott
   <img alt="The sidebar's Working, Snoozed and Settled shelves in the dark and light themes, with blue bars beside running threads" src="./.github/readme/fork/sidebar-tray.png" width="528">
 </p>
 
+### Six thread list layouts
+
+Lots of pinned threads can push the rest of the list off screen. **Settings → Appearance → Thread list layout** offers six ways to lay out the sidebar, each with a small sketch, and each device keeps its own pick: **One list** (the usual list, still the default), **Clearer list** (pinned threads in a tinted band you can fold, showing a few before Show more, and a Threads header that stays at the top while you scroll), **Stacked boxes** (pinned, the rest, and Working/Snoozed/Settled in their own scrolling boxes; drag the borders to resize them and double-click a border to reset it), **Tabs** (Pinned · Threads · Shelves, with counts), **Pinned chips** (pinned threads as small chips above the list, limited to a set number of lines), and **Pinned drawer** (like the phone: pinned threads leave the list and open in a panel from the pin button that takes the sidebar toggle's place, with a badge for pinned threads that need you). Switching only changes the view; pins, their order, snoozes and settled threads stay as they are.
+
 ### Edge voices for read aloud, and how much work a run took
 
 Read aloud (**Settings → Voice → Read aloud**) gets one more choice, **Edge voices**: Microsoft Edge's free natural voices, made on your PC, with each word highlighted as it is read. Pick a language and voice there. It needs [`edge-tts`](https://github.com/rany2/edge-tts) on the PC (`uv tool install edge-tts`). A collapsed run shows how many steps it took.
