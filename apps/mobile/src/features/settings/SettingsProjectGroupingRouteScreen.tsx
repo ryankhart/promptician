@@ -15,6 +15,9 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { ListChoiceRow as SettingsChoiceRow } from "../../components/ui/ListChoiceRow";
 import { SettingsSection } from "./components/SettingsSection";
 import { LanguageSettingsSection } from "./SettingsLanguageRouteScreen";
+import { ThreadListLayoutSettingsSection } from "./ThreadListLayoutSettingsSection";
+import { useAdaptiveWorkspaceLayout } from "../layout/AdaptiveWorkspaceLayout";
+import { Platform } from "react-native";
 import {
   NewThreadButtonSettingsSection,
   ReadFromLastPromptSettingsSection,
@@ -48,6 +51,9 @@ export function SettingsProjectGroupingRouteScreen() {
   const gt = useGT();
   const m = useMessages();
   const insets = useSafeAreaInsets();
+  // Only Android phones move pinned threads out of the list, so only they get the layouts.
+  const workspaceLayout = useAdaptiveWorkspaceLayout();
+  const showsThreadListLayouts = Platform.OS === "android" && !workspaceLayout.layout.usesSplitView;
   const preferencesResult = useAtomValue(mobilePreferencesAtom);
   const savePreferences = useAtomCommand(saveMobilePreferences);
   const preferencesReady = AsyncResult.isSuccess(preferencesResult) && !preferencesResult.waiting;
@@ -80,6 +86,7 @@ export function SettingsProjectGroupingRouteScreen() {
             />
           ))}
         </SettingsSection>
+        {showsThreadListLayouts ? <ThreadListLayoutSettingsSection /> : null}
         <WorkingSectionSettings />
         <NewThreadSettingsSection />
         <NewThreadButtonSettingsSection />

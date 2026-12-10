@@ -25,7 +25,11 @@ import {
   PullRequestMergeMethod,
   type SidebarProjectGroupingMode,
 } from "@t3tools/contracts";
-import { NewThreadButtonTarget, ToolCallVisibility } from "@t3tools/contracts/settings";
+import {
+  NewThreadButtonTarget,
+  SidebarThreadListLayout,
+  ToolCallVisibility,
+} from "@t3tools/contracts/settings";
 import type { AndroidNavigationStyle } from "../lib/androidNavigationStyle";
 import type { MobileFontId, MobileMonoFontId } from "../lib/fontFamilies";
 import type { ComposerEnterBehavior } from "../lib/composerEnterBehavior";
@@ -203,6 +207,15 @@ export interface Preferences {
   readonly issueSavedViews?: ReadonlyArray<IssueSavedView>;
   // New thread button: "No project" starts a No project thread without the picker.
   readonly newThreadButtonTarget?: NewThreadButtonTarget;
+  // Thread list layout (Android phone): unset means the pinned drawer.
+  readonly threadListLayout?: SidebarThreadListLayout;
+  readonly threadListClearPinnedLimit?: number;
+  readonly threadListClearPinned?: ThreadListClearPinnedState;
+  readonly threadListChipLines?: number;
+  readonly threadListBoxesShowPinned?: boolean;
+  readonly threadListBoxesShowTray?: boolean;
+  readonly threadListBoxSizes?: ThreadListBoxSizes;
+  readonly threadListTab?: ThreadListTab;
   // Start at my last prompt: unset means on (see ThreadFeed's holdAtPrompt).
   readonly readFromLastPrompt?: boolean;
   // Read aloud: the Edge natural voice the PC's read-aloud server speaks with.
@@ -254,6 +267,22 @@ const isReadAloudSettings = Schema.is(ReadAloudSettings);
 const isToolCallVisibility = Schema.is(ToolCallVisibility);
 const isPullRequestMergeMethod = Schema.is(PullRequestMergeMethod);
 const isNewThreadButtonTarget = Schema.is(NewThreadButtonTarget);
+const isSidebarThreadListLayout = Schema.is(SidebarThreadListLayout);
+
+export type ThreadListClearPinnedState = "collapsed" | "limited" | "all";
+export type ThreadListTab = "pinned" | "threads" | "shelves";
+export interface ThreadListBoxSizes {
+  readonly pinned: number;
+  readonly tray: number;
+}
+
+function isIntBetween(value: unknown, min: number, max: number): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= min && value <= max;
+}
+
+function isShare(value: unknown): value is number {
+  return typeof value === "number" && value > 0 && value < 1;
+}
 
 function sanitizePreferences(parsed: Preferences): Preferences {
   const preferences: {
@@ -313,6 +342,14 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     pullRequestSavedViews?: ReadonlyArray<PullRequestSavedView>;
     issueSavedViews?: ReadonlyArray<IssueSavedView>;
     newThreadButtonTarget?: NewThreadButtonTarget;
+    threadListLayout?: SidebarThreadListLayout;
+    threadListClearPinnedLimit?: number;
+    threadListClearPinned?: ThreadListClearPinnedState;
+    threadListChipLines?: number;
+    threadListBoxesShowPinned?: boolean;
+    threadListBoxesShowTray?: boolean;
+    threadListBoxSizes?: ThreadListBoxSizes;
+    threadListTab?: ThreadListTab;
     readFromLastPrompt?: boolean;
     readAloudVoice?: string;
     dictationStyle?: Partial<DictationStyle>;
@@ -545,6 +582,47 @@ function sanitizePreferences(parsed: Preferences): Preferences {
   // New thread button.
   if (isNewThreadButtonTarget(parsed.newThreadButtonTarget)) {
     preferences.newThreadButtonTarget = parsed.newThreadButtonTarget;
+  }
+  // Thread list layout.
+  if (isSidebarThreadListLayout(parsed.threadListLayout)) {
+    preferences.threadListLayout = parsed.threadListLayout;
+  }
+  if (isIntBetween(parsed.threadListClearPinnedLimit, 0, 50)) {
+    preferences.threadListClearPinnedLimit = parsed.threadListClearPinnedLimit;
+  }
+  if (
+    parsed.threadListClearPinned === "collapsed" ||
+    parsed.threadListClearPinned === "limited" ||
+    parsed.threadListClearPinned === "all"
+  ) {
+    preferences.threadListClearPinned = parsed.threadListClearPinned;
+  }
+  if (isIntBetween(parsed.threadListChipLines, 1, 6)) {
+    preferences.threadListChipLines = parsed.threadListChipLines;
+  }
+  if (typeof parsed.threadListBoxesShowPinned === "boolean") {
+    preferences.threadListBoxesShowPinned = parsed.threadListBoxesShowPinned;
+  }
+  if (typeof parsed.threadListBoxesShowTray === "boolean") {
+    preferences.threadListBoxesShowTray = parsed.threadListBoxesShowTray;
+  }
+  const boxSizes: unknown = parsed.threadListBoxSizes;
+  if (
+    typeof boxSizes === "object" &&
+    boxSizes !== null &&
+    "pinned" in boxSizes &&
+    "tray" in boxSizes &&
+    isShare(boxSizes.pinned) &&
+    isShare(boxSizes.tray)
+  ) {
+    preferences.threadListBoxSizes = { pinned: boxSizes.pinned, tray: boxSizes.tray };
+  }
+  if (
+    parsed.threadListTab === "pinned" ||
+    parsed.threadListTab === "threads" ||
+    parsed.threadListTab === "shelves"
+  ) {
+    preferences.threadListTab = parsed.threadListTab;
   }
   if (typeof parsed.readFromLastPrompt === "boolean") {
     preferences.readFromLastPrompt = parsed.readFromLastPrompt;

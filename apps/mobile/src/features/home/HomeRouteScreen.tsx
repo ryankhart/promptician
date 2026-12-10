@@ -3,7 +3,7 @@ import { use } from "react";
 import { NativePrimaryColumnContext } from "../../native/v5-workspace-context";
 import { useNavigation } from "@react-navigation/native";
 import { useMemo, useState } from "react";
-import { Platform } from "react-native";
+import { Platform, View } from "react-native";
 import { useGT, useMessages } from "gt-react-native";
 import { useAtomValue } from "@effect/atom-react";
 
@@ -23,7 +23,16 @@ import { useThreadSearchHistory } from "./useThreadSearchHistory";
 import { useProjects } from "../../state/entities";
 import { threadListEnvironmentsAtom } from "../../state/presentation";
 import { useQueuedThreadKeys } from "../../state/use-thread-outbox";
-import { countPinnedThreadsNeedingAttention } from "../threads/threadListV2";
+import {
+  countPinnedThreadsNeedingAttention,
+  getThreadListV2OrderedSection,
+} from "../threads/threadListV2";
+import {
+  PinnedChipStrip,
+  ThreadListBoxes,
+  ThreadListTabs,
+  useThreadListLayoutPreferences,
+} from "./ThreadListLayouts";
 import { useThreadListNow } from "../threads/use-thread-list-now";
 import {
   searchThreadShellsAtom,
@@ -194,6 +203,41 @@ export function HomeRouteScreen() {
     threadListEnvironmentsAtom,
   );
   const queuedThreadKeys = useQueuedThreadKeys();
+  const layoutPreferences = useThreadListLayoutPreferences();
+  // Layouts apply where pinned threads would otherwise go to the drawer: Android phones.
+  const listLayout = pinnedDrawer ? layoutPreferences.layout : null;
+  const usesPinnedDrawer = listLayout === "drawer";
+  const scopedProjectKeys = selectedProjectScope
+    ? new Set(
+        selectedProjectScope.projectRefs.map((ref) => `${ref.environmentId}:${ref.projectId}`),
+      )
+    : null;
+  const inScope = (thread: (typeof threads)[number]) =>
+    (selectedEnvironmentId === null || thread.environmentId === selectedEnvironmentId) &&
+    (scopedProjectKeys === null ||
+      scopedProjectKeys.has(`${thread.environmentId}:${thread.projectId}`));
+  const needsSectionLists = listLayout === "chips" || listLayout === "tabs";
+  const scopedPinnedThreads = needsSectionLists
+    ? getThreadListV2OrderedSection({
+        threads,
+        section: "pinned",
+        now,
+        settlementEnvironmentIds,
+        snoozeEnvironmentIds,
+        queuedThreadKeys,
+      }).filter(inScope)
+    : [];
+  const scopedActiveCount =
+    listLayout === "tabs"
+      ? getThreadListV2OrderedSection({
+          threads,
+          section: "active",
+          now,
+          settlementEnvironmentIds,
+          snoozeEnvironmentIds,
+          queuedThreadKeys,
+        }).filter(inScope).length
+      : 0;
   const pinnedAttentionCount = pinnedDrawer
     ? countPinnedThreadsNeedingAttention({
         threads,
@@ -282,7 +326,7 @@ export function HomeRouteScreen() {
         accessibilityLabel={gt`T3 Code, Threads`}
         onOpenEnvironments={() => openSettings(navigation, "SettingsEnvironments")}
         pinnedThreads={
-          pinnedDrawer
+          pinnedDrawer && usesPinnedDrawer
             ? {
                 accessibilityLabel:
                   pinnedAttentionCount > 0
@@ -325,15 +369,122 @@ export function HomeRouteScreen() {
         }}
       />
 
-      <PinnedThreadsSwipeArea>
+      {listLayout === null || usesPinnedDrawer || searchQuery.trim().length > 0 ? (
+        <PinnedThreadsSwipeArea>
+          <HomeScreen
+            {...homeScreenProps}
+            onSelectionChange={setSelection}
+            onHasSelectableThreadsChange={setHasSelectableThreads}
+            pinnedSection={usesPinnedDrawer ? "exclude" : "include"}
+            selection={effectiveSelection}
+          />
+        </PinnedThreadsSwipeArea>
+      ) : listLayout === "list" || listLayout === "clear" ? (
         <HomeScreen
           {...homeScreenProps}
           onSelectionChange={setSelection}
           onHasSelectableThreadsChange={setHasSelectableThreads}
-          pinnedSection={pinnedDrawer ? "exclude" : "include"}
+          pinnedSection="include"
           selection={effectiveSelection}
+          {...(listLayout === "clear"
+            ? {
+                pinnedBand: {
+                  limit: layoutPreferences.clearPinnedLimit,
+                  expanded: layoutPreferences.clearPinned !== "collapsed",
+                  showAll: layoutPreferences.clearPinned === "all",
+                  attentionCount: pinnedAttentionCount,
+                },
+                onTogglePinnedBand: () =>
+                  void layoutPreferences.save({
+                    threadListClearPinned:
+                      layoutPreferences.clearPinned === "collapsed" ? "limited" : "collapsed",
+                  }),
+                onTogglePinnedShowAll: () =>
+                  void layoutPreferences.save({
+                    threadListClearPinned:
+                      layoutPreferences.clearPinned === "all" ? "limited" : "all",
+                  }),
+              }
+            : {})}
         />
-      </PinnedThreadsSwipeArea>
+      ) : listLayout === "chips" ? (
+        <View className="flex-1">
+          <PinnedChipStrip
+            threads={scopedPinnedThreads}
+            lines={layoutPreferences.chipLines}
+            onOpen={handleSelectThread}
+          />
+          <HomeScreen
+            {...homeScreenProps}
+            onSelectionChange={setSelection}
+            onHasSelectableThreadsChange={setHasSelectableThreads}
+            pinnedSection="exclude"
+            selection={effectiveSelection}
+          />
+        </View>
+      ) : listLayout === "tabs" ? (
+        <View className="flex-1">
+          <ThreadListTabs
+            tab={layoutPreferences.tab}
+            onTabChange={(tab) => void layoutPreferences.save({ threadListTab: tab })}
+            pinnedCount={scopedPinnedThreads.length}
+            pinnedAttention={pinnedAttentionCount}
+            threadCount={scopedActiveCount}
+          />
+          <HomeScreen
+            {...homeScreenProps}
+            {...(layoutPreferences.tab === "threads" ? {} : { pendingTasks: NO_PENDING_TASKS })}
+            onSelectionChange={setSelection}
+            onHasSelectableThreadsChange={setHasSelectableThreads}
+            pinnedSection={
+              layoutPreferences.tab === "pinned"
+                ? "only"
+                : layoutPreferences.tab === "shelves"
+                  ? "shelves"
+                  : "active"
+            }
+            selection={effectiveSelection}
+          />
+        </View>
+      ) : (
+        <ThreadListBoxes
+          sizes={layoutPreferences.boxSizes}
+          onSizesChange={(sizes) => void layoutPreferences.save({ threadListBoxSizes: sizes })}
+          pinned={
+            layoutPreferences.boxesShowPinned ? (
+              <HomeScreen
+                {...homeScreenProps}
+                embedded
+                onSelectionChange={NOOP_SELECTION_CHANGE}
+                pinnedSection="only"
+                pendingTasks={NO_PENDING_TASKS}
+                selection={IDLE_THREAD_SELECTION}
+              />
+            ) : null
+          }
+          main={
+            <HomeScreen
+              {...homeScreenProps}
+              embedded={layoutPreferences.boxesShowTray}
+              onSelectionChange={setSelection}
+              onHasSelectableThreadsChange={setHasSelectableThreads}
+              pinnedSection="active"
+              selection={effectiveSelection}
+            />
+          }
+          tray={
+            layoutPreferences.boxesShowTray ? (
+              <HomeScreen
+                {...homeScreenProps}
+                onSelectionChange={NOOP_SELECTION_CHANGE}
+                pinnedSection="shelves"
+                pendingTasks={NO_PENDING_TASKS}
+                selection={IDLE_THREAD_SELECTION}
+              />
+            ) : null
+          }
+        />
+      )}
       <PinnedThreadsDrawerContent>
         {pinnedDrawer?.shown ? (
           <HomeScreen

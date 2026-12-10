@@ -82,7 +82,10 @@ import { useThreadRowLayout } from "../threads/thread-row-layout";
 import {
   renderThreadListV2ProjectFolderRow,
   ThreadListV2PendingRow,
+  ThreadListV2PinnedHeader,
+  ThreadListV2PinnedMoreRow,
   ThreadListV2Row,
+  ThreadListV2ThreadsHeader,
   ThreadListV2SettledShelfHeader,
   ThreadListV2ShowMoreRow,
   ThreadListV2SnoozedShelfHeader,
@@ -98,6 +101,7 @@ import {
   THREAD_LIST_V2_SETTLED_PAGE_COUNT,
   type ThreadListPinnedSection,
   type ThreadListV2ListItem,
+  type ThreadListV2PinnedBand,
 } from "../threads/threadListV2";
 import {
   insertThreadListShelfSpacer,
@@ -164,6 +168,12 @@ interface HomeScreenProps {
   readonly projectGroupingMode: SidebarProjectGroupingMode;
   /** "exclude" leaves pinned threads to the pinned drawer, which lists them with "only". */
   readonly pinnedSection?: ThreadListPinnedSection;
+  /** The clearer list: pinned threads under a foldable header, a few before Show more. */
+  readonly pinnedBand?: ThreadListV2PinnedBand | null;
+  readonly onTogglePinnedBand?: () => void;
+  readonly onTogglePinnedShowAll?: () => void;
+  /** A list stacked with others: no undo notice and no room left for the New thread button. */
+  readonly embedded?: boolean;
   readonly onSearchQueryChange: (query: string) => void;
   readonly onEnvironmentChange: (environmentId: EnvironmentId | null) => void;
   readonly onProjectChange: (projectKey: string | null) => void;
@@ -531,6 +541,7 @@ export function HomeScreen(props: HomeScreenProps) {
     settledShelfExpanded,
     selectedThreadKey,
     pinnedSection: props.pinnedSection,
+    pinnedBand: props.pinnedBand ?? null,
   });
   // Called as `props.onSelectThread(...)`, the compiler would cache this handler on the whole
   // props object, which is new on every render of Home's parent.
@@ -588,14 +599,16 @@ export function HomeScreen(props: HomeScreenProps) {
       (props.projects.some((project) => project.pinnedAt != null && project.archivedAt == null) ||
         v2ScopedProjectGroup !== null ||
         (threadListV2Layout.projectFolders?.length ?? 0) > 0));
-  const listPaddingBottom = Math.max(
-    noticeClearance,
-    Platform.OS === "ios"
-      ? iosBottomClearance
-      : floatingTabsEnabled && workspace
-        ? workspace.bottomClearance
-        : Math.max(insets.bottom, 16, (fabTop ?? 0) + 12),
-  );
+  const listPaddingBottom = props.embedded
+    ? 8
+    : Math.max(
+        noticeClearance,
+        Platform.OS === "ios"
+          ? iosBottomClearance
+          : floatingTabsEnabled && workspace
+            ? workspace.bottomClearance
+            : Math.max(insets.bottom, 16, (fabTop ?? 0) + 12),
+      );
   const shelfAnchor = useThreadListShelfAnchor({
     listRef,
     listMounted: hasAnyThreads && (Platform.OS !== "android" || threadListV2Items.length > 0),
@@ -722,6 +735,35 @@ export function HomeScreen(props: HomeScreenProps) {
   };
 
   const renderV2Item = ({ item }: { readonly item: HomeListItem }) => {
+    if (item.type === "v2-pinned-header") {
+      return (
+        <ThreadListV2PinnedHeader
+          count={item.count}
+          expanded={item.expanded}
+          attentionCount={item.attentionCount}
+          onToggle={() => props.onTogglePinnedBand?.()}
+          pane={sidebarSurface ? "sidebar" : "screen"}
+        />
+      );
+    }
+    if (item.type === "v2-pinned-more") {
+      return (
+        <ThreadListV2PinnedMoreRow
+          hiddenCount={item.hiddenCount}
+          showAll={item.showAll}
+          onPress={() => props.onTogglePinnedShowAll?.()}
+          pane={sidebarSurface ? "sidebar" : "screen"}
+        />
+      );
+    }
+    if (item.type === "v2-threads-header") {
+      return (
+        <ThreadListV2ThreadsHeader
+          count={item.count}
+          pane={sidebarSurface ? "sidebar" : "screen"}
+        />
+      );
+    }
     if (item.type === "v2-shelf-spacer") {
       return <ThreadListV2ShelfSpacer store={shelfAnchor.store} />;
     }
@@ -954,7 +996,7 @@ export function HomeScreen(props: HomeScreenProps) {
       ? null
       : (environmentLabelsById.get(props.selectedEnvironmentId) ?? "this environment");
   const emptyState = deriveHomeEmptyState(props.catalogState, props.projects.length, m);
-  const bottomNotice = (
+  const bottomNotice = props.embedded ? null : (
     <ThreadUndoNotice
       visible={props.visible}
       onOpenThread={props.onOpenThread}
@@ -1012,7 +1054,7 @@ export function HomeScreen(props: HomeScreenProps) {
     );
   }
 
-  const listHeader = Platform.OS === "ios" ? undefined : <HomeTopContentSpacer />;
+  const listHeader = Platform.OS === "ios" || props.embedded ? undefined : <HomeTopContentSpacer />;
 
   const v2ListHeader = (
     <View

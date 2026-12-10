@@ -665,6 +665,102 @@ export function renderThreadListV2ProjectFolderRow(input: {
   );
 }
 
+/** The clearer list's pinned header: tap to fold the pinned threads. */
+export const ThreadListV2PinnedHeader = memo(function ThreadListV2PinnedHeader(props: {
+  readonly count: number;
+  readonly expanded: boolean;
+  readonly attentionCount: number;
+  readonly onToggle: () => void;
+  readonly pane?: "screen" | "sidebar";
+}) {
+  const gt = useGT();
+  const sidebarPane = props.pane === "sidebar";
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={gt`Pinned, ${{ count: props.count }}`}
+      accessibilityState={{ expanded: props.expanded }}
+      onPress={props.onToggle}
+      className={cn(
+        "mt-2 min-h-9 flex-row items-center gap-2 rounded-t-xl bg-primary/10",
+        sidebarPane ? "mx-1 px-2" : "px-4",
+        !props.expanded && "rounded-b-xl",
+      )}
+      style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+    >
+      <SymbolView name="pin" size={13} tintColorClassName="accent-primary" type="monochrome" />
+      <Text className="text-sm font-t3-bold text-foreground">{gt`Pinned`}</Text>
+      <Text className="text-sm tabular-nums text-foreground-muted">{props.count}</Text>
+      {props.attentionCount > 0 ? (
+        <View className="min-w-5 items-center rounded-full bg-primary px-1.5">
+          <Text className="text-xs font-t3-bold tabular-nums text-primary-foreground">
+            {props.attentionCount}
+          </Text>
+        </View>
+      ) : null}
+      <View className="flex-1" />
+      <SymbolView
+        name="chevron.down"
+        size={12}
+        tintColorClassName="accent-foreground-muted"
+        type="monochrome"
+        style={{ transform: [{ rotate: props.expanded ? "0deg" : "-90deg" }] }}
+      />
+    </Pressable>
+  );
+});
+
+export const ThreadListV2PinnedMoreRow = memo(function ThreadListV2PinnedMoreRow(props: {
+  readonly hiddenCount: number;
+  readonly showAll: boolean;
+  readonly onPress: () => void;
+  readonly pane?: "screen" | "sidebar";
+}) {
+  const gt = useGT();
+  const sidebarPane = props.pane === "sidebar";
+  const label = props.showAll ? gt`Show less` : gt`Show ${{ count: props.hiddenCount }} more`;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={props.onPress}
+      className={cn(
+        "min-h-9 flex-row items-center gap-2.5 rounded-b-xl bg-primary/10",
+        sidebarPane ? "mx-1 px-2" : "px-4",
+      )}
+      style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+    >
+      <SymbolView
+        name="chevron.down"
+        size={14}
+        tintColorClassName="accent-foreground-muted"
+        type="monochrome"
+        style={{ transform: [{ rotate: props.showAll ? "180deg" : "0deg" }] }}
+      />
+      <Text className="text-sm text-foreground-muted">{label}</Text>
+    </Pressable>
+  );
+});
+
+/** Where unpinned threads start in the clearer list. */
+export const ThreadListV2ThreadsHeader = memo(function ThreadListV2ThreadsHeader(props: {
+  readonly count: number;
+  readonly pane?: "screen" | "sidebar";
+}) {
+  const gt = useGT();
+  const sidebarPane = props.pane === "sidebar";
+  return (
+    <View
+      accessibilityRole="header"
+      className={cn("mb-1 mt-4 flex-row items-center gap-2", sidebarPane ? "px-3" : "px-5")}
+    >
+      <Text className="text-sm font-t3-bold text-foreground">{gt`Threads`}</Text>
+      <Text className="text-sm tabular-nums text-foreground-muted">{props.count}</Text>
+      <View className="h-px flex-1 bg-border" />
+    </View>
+  );
+});
+
 export const ThreadListV2ShowMoreRow = memo(function ThreadListV2ShowMoreRow(props: {
   readonly pane?: "screen" | "sidebar";
   readonly hiddenCount: number;

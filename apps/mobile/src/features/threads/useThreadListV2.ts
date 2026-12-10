@@ -28,6 +28,7 @@ import {
   threadListInboxReturns,
   threadListV2LayoutTime,
   type ThreadListV2Item,
+  type ThreadListV2PinnedBand,
 } from "./threadListV2";
 import { computeThreadMoveAvailability } from "./threadOrder";
 
@@ -190,13 +191,14 @@ export function useThreadListV2(input: {
   readonly settledShelfExpanded: boolean;
   readonly selectedThreadKey: string | null;
   readonly pinnedSection?: LayoutInput["pinnedSection"];
+  readonly pinnedBand?: ThreadListV2PinnedBand | null;
 }) {
   // Rows hold resolved text, so two builds of an unchanged row compare equal; a language switch rebuilds them.
   const messages = useMessages();
   const { threads, workingShelfEnabled, projectFolders = null } = input;
   const activeReorderDisabled = workingShelfEnabled || projectFolders !== null;
   // The pinned-only list has no Settled shelf, so it never pages older settled threads in.
-  const pinnedOnly = input.pinnedSection === "only";
+  const pinnedOnly = input.pinnedSection === "only" || input.pinnedSection === "active";
   const layoutTime = useMemo(
     () => threadListV2LayoutTime({ threads, now: input.now, searchQuery: input.searchQuery }),
     [threads, input.now, input.searchQuery],
@@ -424,9 +426,11 @@ export function useThreadListV2(input: {
       queuedThreadKeys: input.queuedThreadKeys,
       moveAvailability,
       shelfPreferencesLoading: !input.shelfPreferencesLoaded,
+      pinnedBand: input.pinnedBand ?? null,
       resolve: messages,
     });
   }, [
+    input.pinnedBand,
     layout,
     pendingTasks,
     input.workingShelfExpanded,
