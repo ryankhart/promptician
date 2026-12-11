@@ -498,6 +498,7 @@ export function HomeScreen(props: HomeScreenProps) {
     settlementEnvironmentIds,
     snoozeEnvironmentIds,
     snoozePresetsByEnvironmentId,
+    stalledTurnFlagMinutesByEnvironmentId,
     pinningEnvironmentIds,
     autoSettleOptOutEnvironmentIds,
     pinReorderEnvironmentIds,
@@ -821,6 +822,8 @@ export function HomeScreen(props: HomeScreenProps) {
       return (
         <ThreadListV2WorkingShelfHeader
           count={item.count}
+          threads={item.threads}
+          stalledTurnFlagMinutesByEnvironmentId={stalledTurnFlagMinutesByEnvironmentId}
           disabled={item.disabled}
           expanded={item.expanded}
           onToggle={toggleWorkingShelf}
@@ -918,6 +921,9 @@ export function HomeScreen(props: HomeScreenProps) {
         onSettleThread={handleSettleThread}
         snoozeSupported={snoozeEnvironmentIds.has(thread.environmentId)}
         snoozePresets={snoozePresetsByEnvironmentId.get(thread.environmentId)}
+        stalledTurnFlagMinutes={
+          stalledTurnFlagMinutesByEnvironmentId.get(thread.environmentId) ?? null
+        }
         pinningSupported={pinningEnvironmentIds.has(thread.environmentId)}
         autoSettleOptOutSupported={autoSettleOptOutEnvironmentIds.has(thread.environmentId)}
         reorderSupported={item.reorderSupported}

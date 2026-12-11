@@ -61,6 +61,11 @@ function formatValue(
   value: unknown,
   resolve: MessageResolver = m,
 ): string {
+  if (key === "stalledTurnFlagMinutes") {
+    return typeof value === "number"
+      ? resolve(msg`After ${{ count: value }} minutes`)
+      : resolve(msg({ context: "setting value" })`Off`);
+  }
   if (value === null || value === undefined) {
     return key === "pullRequestMergeMethod"
       ? resolve(msg("Last selected"))

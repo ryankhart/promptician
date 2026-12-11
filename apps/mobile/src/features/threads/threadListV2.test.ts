@@ -1198,6 +1198,20 @@ describe("Working section beta", () => {
     expect(ids(off)).toContain("working");
     expect(off.workingCount).toBe(0);
   });
+
+  it("hands a collapsed shelf's header the threads it hides, for its stalled count", () => {
+    const layout = build();
+    const header = buildThreadListV2ListItems({
+      items: layout.items,
+      pendingTasks: [],
+      workingCount: layout.workingCount,
+      workingThreads: layout.workingThreads,
+      workingShelfHeaderIndex: layout.workingShelfHeaderIndex,
+    }).find((item) => item.type === "v2-working-shelf");
+    expect(header?.type === "v2-working-shelf" ? header.threads.map((t) => t.id) : null).toEqual([
+      "working",
+    ]);
+  });
 });
 
 describe("thread list search filtering and multi-environment metadata", () => {

@@ -832,6 +832,23 @@ describe("ServerSettings thread settlement", () => {
   });
 });
 
+describe("ServerSettings stalled thread flag", () => {
+  it("flags after ten quiet minutes by default and can be turned off", () => {
+    expect(decodeServerSettings({}).stalledTurnFlagMinutes).toBe(10);
+    expect(decodeServerSettings({ stalledTurnFlagMinutes: null }).stalledTurnFlagMinutes).toBe(
+      null,
+    );
+    expect(decodeServerSettingsPatch({ stalledTurnFlagMinutes: 2 })).toEqual({
+      stalledTurnFlagMinutes: 2,
+    });
+  });
+
+  it.each([0, 1.5, 241])("rejects a threshold that is not 1..240 whole minutes: %s", (value) => {
+    expect(() => decodeServerSettings({ stalledTurnFlagMinutes: value })).toThrow();
+    expect(() => decodeServerSettingsPatch({ stalledTurnFlagMinutes: value })).toThrow();
+  });
+});
+
 describe("ClientSettings retired fork dictation keys", () => {
   it("ignores the cloud dictation keys older MT Code builds persisted", () => {
     const settings = decodeClientSettings({

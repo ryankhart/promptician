@@ -118,6 +118,7 @@ import { readLocalApi } from "../localApi";
 import { configuredHostedAppUrl } from "../hostedPairing";
 import { useSidebarPendingFileDropStore } from "../sidebarPendingFileDropStore";
 import { SidebarFolderDrop } from "./sidebar/SidebarFolderDrop";
+import { WorkingShelfStalledNote } from "./sidebar/WorkingShelfStalledNote";
 import {
   buildProjectGroups,
   groupIconFallbacks,
@@ -4068,6 +4069,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               trayStart
                               label={gt({ context: "sidebar section" })`Working`}
                               count={workingThreads.length}
+                              note={<WorkingShelfStalledNote threads={workingThreads} />}
                               toggle={{
                                 expanded: workingShelfExpanded,
                                 onToggle: toggleWorkingShelf,

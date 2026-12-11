@@ -600,6 +600,10 @@
       "types": "./src/state/threadSettled.ts",
       "default": "./src/state/threadSettled.ts"
     },
+    "./state/thread-stall": {
+      "types": "./src/state/threadStall.ts",
+      "default": "./src/state/threadStall.ts"
+    },
     "./state/thread-search": {
       "types": "./src/state/threadSearch.ts",
       "default": "./src/state/threadSearch.ts"

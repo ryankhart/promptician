@@ -613,6 +613,9 @@ export function useSettingsRestore(onRestored?: () => void) {
     DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleKeepPullRequests
       ? [gt`Keep threads with a PR`]
       : []),
+    ...(settings.stalledTurnFlagMinutes !== DEFAULT_UNIFIED_SETTINGS.stalledTurnFlagMinutes
+      ? [gt`Flag stalled threads`]
+      : []),
     ...(settings.sidebarAutoSettleOnMerge !== DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleOnMerge
       ? [gt`Auto-settle merged threads`]
       : []),
@@ -823,6 +826,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       sidebarWorkingShelfEnabled: DEFAULT_UNIFIED_SETTINGS.sidebarWorkingShelfEnabled,
       sidebarNeedsYouEnabled: DEFAULT_UNIFIED_SETTINGS.sidebarNeedsYouEnabled,
       sidebarAutoSettleAfterDays: DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleAfterDays,
+      stalledTurnFlagMinutes: DEFAULT_UNIFIED_SETTINGS.stalledTurnFlagMinutes,
       sidebarAutoSettleScope: DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleScope,
       sidebarAutoSettleKeepPullRequests: DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleKeepPullRequests,
       sidebarAutoSettleOnMerge: DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleOnMerge,
@@ -947,6 +951,69 @@ function AutoSettleDaysInput({
         }
       }}
       aria-label={gt`Days of inactivity before auto-settle`}
+    />
+  );
+}
+
+const STALLED_TURN_FLAG_MINUTE_CHOICES = [2, 5, 10, 15, 30, 60] as const;
+
+function StalledTurnFlagRow() {
+  const gt = useGT();
+  const setting = useSearchableSetting();
+  const settings = useScopedSettings();
+  const updateSettings = useUpdateScopedSettings();
+  const mixed = useScopedSettingsMixed(["stalledTurnFlagMinutes"]);
+  const minutes = settings.stalledTurnFlagMinutes;
+  const choices: ReadonlyArray<number> =
+    minutes === null || STALLED_TURN_FLAG_MINUTE_CHOICES.some((choice) => choice === minutes)
+      ? STALLED_TURN_FLAG_MINUTE_CHOICES
+      : [...STALLED_TURN_FLAG_MINUTE_CHOICES, minutes].toSorted((a, b) => a - b);
+  const items = [
+    { value: "off", label: gt({ context: "stalled thread flag" })`Off` },
+    ...choices.map((choice) => ({
+      value: String(choice),
+      label: gt`After ${{ count: choice }} minutes`,
+    })),
+  ];
+  return (
+    <SettingsRow
+      serverScoped
+      settingKeys={["stalledTurnFlagMinutes"]}
+      {...setting("stalled-turn-flag")}
+      description={gt`Mark a Working thread as Stalled when its agent has shown no activity for this long. Threads waiting on your answer or approval never count.`}
+      resetAction={
+        minutes !== DEFAULT_UNIFIED_SETTINGS.stalledTurnFlagMinutes ? (
+          <SettingResetButton
+            ariaLabel={gt`Reset stalled thread flag to default`}
+            onClick={() =>
+              updateSettings({
+                stalledTurnFlagMinutes: DEFAULT_UNIFIED_SETTINGS.stalledTurnFlagMinutes,
+              })
+            }
+          />
+        ) : null
+      }
+      control={
+        <Select<string>
+          items={items}
+          value={mixed ? null : minutes === null ? "off" : String(minutes)}
+          onValueChange={(value) => {
+            if (value === null) return;
+            updateSettings({ stalledTurnFlagMinutes: value === "off" ? null : Number(value) });
+          }}
+        >
+          <SelectTrigger size="sm" className="w-full sm:w-56" aria-label={gt`Flag stalled threads`}>
+            <SelectValue placeholder={mixed ? gt`Mixed` : undefined} />
+          </SelectTrigger>
+          <SelectPopup align="end" alignItemWithTrigger={false}>
+            {items.map(({ value, label }) => (
+              <SelectItem key={value} value={value}>
+                {label}
+              </SelectItem>
+            ))}
+          </SelectPopup>
+        </Select>
+      }
     />
   );
 }
@@ -2230,6 +2297,12 @@ export function ThreadsSettingsPanel() {
       {!isProjectScope ? (
         <SettingsSection id="snooze" title={gt`Snooze`}>
           <SnoozePresetsRow />
+        </SettingsSection>
+      ) : null}
+
+      {!isProjectScope ? (
+        <SettingsSection id="stalled-threads" title={gt`Stalled threads`}>
+          <StalledTurnFlagRow />
         </SettingsSection>
       ) : null}
 

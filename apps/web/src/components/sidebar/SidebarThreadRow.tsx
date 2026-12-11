@@ -9,6 +9,8 @@ import { contextMenuSourceOf } from "../../contextMenuSource";
 import { requestCustomSnooze } from "../customSnoozeDialogStore";
 import { useSupportsMultiplePullRequests } from "~/hooks/useSupportsMultiplePullRequests";
 import { useDeadlinePassed } from "~/hooks/useDeadline";
+import { threadQuietSince } from "@t3tools/client-runtime/state/thread-stall";
+import { useThreadStalled } from "~/hooks/useThreadStalled";
 import { resolveThreadCurrentPullRequestLink } from "@t3tools/client-runtime/thread-pull-requests";
 import { useDraggable } from "@dnd-kit/core";
 import { useSortable } from "@dnd-kit/sortable";
@@ -58,6 +60,7 @@ import {
   ShieldQuestionIcon,
   SquarePenIcon,
   TerminalIcon,
+  TriangleAlertIcon,
   Undo2Icon,
   UnplugIcon,
   UserRoundIcon,
@@ -655,6 +658,7 @@ const TOP_STATUS_ICONS = {
   failed: CircleAlertIcon,
   done: CircleCheckIcon,
   woke: AlarmClockIcon,
+  stalled: TriangleAlertIcon,
 } as const;
 
 function TopStatusIcon(props: { icon: keyof typeof TOP_STATUS_ICONS; className: string }) {
@@ -897,6 +901,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
 
   const isUnread = hasUnseenCompletion({ ...thread, lastVisitedAt });
   const status = resolveThreadListRowStatus({ ...thread, lastVisitedAt });
+  const stalled = useThreadStalled(thread) && status === "working";
   const lastVisitedDate = lastVisitedAt === undefined ? null : parseTimestampDate(lastVisitedAt);
   const wokeAtDate = props.wokeAt === null ? null : parseTimestampDate(props.wokeAt);
   const isWoke =
@@ -910,8 +915,13 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     isActive: props.isActive,
     isSelected,
   });
-  const runStatus =
-    status === "preparing" || status === "working"
+  const runStatus = stalled
+    ? {
+        label: gt({ context: "thread status: working but no agent activity for a while" })`Stalled`,
+        icon: "stalled" as const,
+        className: "text-warning-foreground",
+      }
+    : status === "preparing" || status === "working"
       ? {
           label:
             status === "preparing"
@@ -1547,7 +1557,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           <span aria-hidden>
             <WorkingDuration
               environmentId={thread.environmentId}
-              startedAt={resolveWorkingStartedAt(thread)}
+              // Stalled counts the quiet spell, not the whole run.
+              startedAt={stalled ? threadQuietSince(thread) : resolveWorkingStartedAt(thread)}
             />
           </span>
         ) : status === "waiting" ? (

@@ -347,6 +347,7 @@ export function SettingsThreadRowsRouteScreen() {
                   preview
                   thread={sample.thread}
                   variant="card"
+                  stalledTurnFlagMinutes={null}
                   pinned={sample.pinned}
                   wokeAt={sample.wokeAt}
                   timeLabel={relativeTime(

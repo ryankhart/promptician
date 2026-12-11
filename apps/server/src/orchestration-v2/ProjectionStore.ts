@@ -1434,6 +1434,8 @@ type ShellThreadRow = {
   readonly active_run_status: string | null;
   readonly activity_run_status: string | null;
   readonly activity_run_started_at: string | null;
+  readonly active_run_last_item_at: string | null;
+  readonly active_run_last_message_at: string | null;
   readonly last_error: string | null;
   readonly terminal_failure_payload_json: string | null;
   readonly blocking_run_id: string | null;
@@ -2189,6 +2191,7 @@ export function threadShellFromProjection(
     activityRunStatus: activityRun?.status ?? null,
     activityRunStartedAt:
       activityRun === null ? null : orchestrationV2RunWorkStartedAt(activityRun),
+    lastAgentActivityAt: latestAgentActivityAtForShell(projection, activeRun),
     status: latestRun?.status ?? "idle",
     ...threadErrorSummary(
       latestRootProviderFailure(latestRun, projection.turnItems),
@@ -2311,6 +2314,31 @@ function isInterruptibleRunForShell(run: OrchestrationV2ThreadProjection["runs"]
 
 type ShellActivityRunStatus = "preparing" | "running" | "starting" | "waiting";
 
+/**
+ * When the active run last saved a work item or agent message. Provider
+ * bookkeeping (token counts) moves the thread's updatedAt but not this, so it
+ * is what the Stalled flag measures quiet from. A run waiting on someone has
+ * no active run, and is never stalled.
+ */
+function latestAgentActivityAtForShell(
+  projection: Pick<OrchestrationV2ThreadProjection, "messages" | "turnItems">,
+  activeRun: OrchestrationV2ThreadProjection["runs"][number] | null,
+): DateTime.Utc | null {
+  if (activeRun === null) return null;
+  let latest: DateTime.Utc | null = null;
+  for (const at of [
+    ...projection.turnItems
+      .filter((item) => item.runId === activeRun.id && item.type !== "user_message")
+      .map((item) => item.updatedAt),
+    ...projection.messages
+      .filter((message) => message.runId === activeRun.id && message.role !== "user")
+      .map((message) => message.updatedAt),
+  ]) {
+    if (latest === null || DateTime.isGreaterThan(at, latest)) latest = at;
+  }
+  return latest;
+}
+
 function isActivityRunForShell(
   run: OrchestrationV2ThreadProjection["runs"][number],
 ): run is OrchestrationV2ThreadProjection["runs"][number] & {
@@ -2332,6 +2360,7 @@ type ShellThreadState = {
   readonly blockedOnThreadWait: boolean;
   readonly activityRunStatus: ShellActivityRunStatus | null;
   readonly activityRunStartedAt: DateTime.Utc | null;
+  readonly lastAgentActivityAt: DateTime.Utc | null;
   readonly lastError: string | null;
   readonly lastErrorClass: OrchestrationV2ThreadShell["lastErrorClass"];
   readonly lastErrorCode: OrchestrationV2ThreadShell["lastErrorCode"];
@@ -2515,6 +2544,7 @@ function shellFromState(input: {
     blockedOnThreadWait: input.state.blockedOnThreadWait,
     activityRunStatus: input.state.activityRunStatus,
     activityRunStartedAt: input.state.activityRunStartedAt,
+    lastAgentActivityAt: input.state.lastAgentActivityAt,
     status: input.state.latestRunStatus,
     lastError: input.state.lastError,
     lastErrorClass: input.state.lastErrorClass,
@@ -10509,6 +10539,20 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                 LIMIT 1
               ) AS activity_run_started_at,
               (
+                -- With active_run_last_message_at, mirrors latestAgentActivityAtForShell.
+                SELECT MAX(work.updated_at)
+                FROM orchestration_v2_projection_turn_items work
+                  INDEXED BY orchestration_v2_projection_turn_items_thread_run_idx
+                WHERE work.thread_id = t.thread_id AND work.run_id = active.run_id
+                  AND work.type <> 'user_message'
+              ) AS active_run_last_item_at,
+              (
+                SELECT MAX(said.updated_at)
+                FROM orchestration_v2_projection_messages said
+                  INDEXED BY orchestration_v2_projection_messages_run_idx
+                WHERE said.run_id = active.run_id AND said.role <> 'user'
+              ) AS active_run_last_message_at,
+              (
                 SELECT json_extract(session.payload_json, '$.lastError')
                 -- Keep bindings outermost: one provider instance can hold every session.
                 FROM orchestration_v2_projection_provider_session_bindings binding
@@ -11401,6 +11445,13 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
             row.activity_run_started_at === null
               ? null
               : DateTime.makeUnsafe(row.activity_run_started_at),
+          lastAgentActivityAt: [row.active_run_last_item_at, row.active_run_last_message_at]
+            .filter((at) => at !== null)
+            .map((at) => DateTime.makeUnsafe(at))
+            .reduce<DateTime.Utc | null>(
+              (latest, at) => (latest === null || DateTime.isGreaterThan(at, latest) ? at : latest),
+              null,
+            ),
           activityRunStatus:
             row.activity_run_status === "preparing" ||
             row.activity_run_status === "starting" ||

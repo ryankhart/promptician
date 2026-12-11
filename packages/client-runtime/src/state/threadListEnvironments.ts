@@ -19,6 +19,7 @@ interface ListEnvironment {
   readonly machineKind: EnvironmentMachineKind;
   readonly threadAutoSettleOptOut: boolean;
   readonly snoozePresets: ServerConfig["settings"]["snoozePresets"];
+  readonly stalledTurnFlagMinutes: number | null;
 }
 
 function sameProviders(
@@ -106,6 +107,7 @@ function selectEnvironment(
     machineKind,
     threadAutoSettleOptOut,
     snoozePresets,
+    stalledTurnFlagMinutes: config.settings.stalledTurnFlagMinutes,
   };
 }
 
@@ -120,6 +122,8 @@ interface ThreadListEnvironments {
   readonly activeReorderEnvironmentIds: Set<EnvironmentId>;
   readonly titleRegenerationEnvironmentIds: Set<EnvironmentId>;
   readonly snoozePresetsByEnvironmentId: Map<EnvironmentId, ListEnvironment["snoozePresets"]>;
+  /** Each host's Stalled threshold in minutes; null turns the flag off. */
+  readonly stalledTurnFlagMinutesByEnvironmentId: Map<EnvironmentId, number | null>;
 }
 
 function collectEnvironments(
@@ -136,12 +140,21 @@ function collectEnvironments(
     EnvironmentId,
     ListEnvironment["snoozePresets"]
   >();
+  const nextStalledTurnFlagMinutesByEnvironmentId = new Map<EnvironmentId, number | null>();
   for (const [
     id,
-    { providers, machineKind, threadAutoSettleOptOut, isConnected, snoozePresets },
+    {
+      providers,
+      machineKind,
+      threadAutoSettleOptOut,
+      isConnected,
+      snoozePresets,
+      stalledTurnFlagMinutes,
+    },
   ] of environments) {
     nextProvidersByEnvironmentId.set(id, providers);
     nextSnoozePresetsByEnvironmentId.set(id, snoozePresets);
+    nextStalledTurnFlagMinutesByEnvironmentId.set(id, stalledTurnFlagMinutes);
     nextMachineByEnvironmentId.set(id, machineKind);
     nextLoadedEnvironmentIds.add(id);
     if (threadAutoSettleOptOut) nextAutoSettleOptOutEnvironmentIds.add(id);
@@ -175,6 +188,14 @@ function collectEnvironments(
     sameMap(previous.snoozePresetsByEnvironmentId, nextSnoozePresetsByEnvironmentId)
       ? previous.snoozePresetsByEnvironmentId
       : nextSnoozePresetsByEnvironmentId;
+  const stalledTurnFlagMinutesByEnvironmentId =
+    previous !== undefined &&
+    sameMap(
+      previous.stalledTurnFlagMinutesByEnvironmentId,
+      nextStalledTurnFlagMinutesByEnvironmentId,
+    )
+      ? previous.stalledTurnFlagMinutesByEnvironmentId
+      : nextStalledTurnFlagMinutesByEnvironmentId;
   if (
     previous !== undefined &&
     providersByEnvironmentId === previous.providersByEnvironmentId &&
@@ -182,7 +203,8 @@ function collectEnvironments(
     loadedEnvironmentIds === previous.settlementEnvironmentIds &&
     autoSettleOptOutEnvironmentIds === previous.autoSettleOptOutEnvironmentIds &&
     reorderableEnvironmentIds === previous.pinReorderEnvironmentIds &&
-    snoozePresetsByEnvironmentId === previous.snoozePresetsByEnvironmentId
+    snoozePresetsByEnvironmentId === previous.snoozePresetsByEnvironmentId &&
+    stalledTurnFlagMinutesByEnvironmentId === previous.stalledTurnFlagMinutesByEnvironmentId
   ) {
     return previous;
   }
@@ -197,6 +219,7 @@ function collectEnvironments(
     activeReorderEnvironmentIds: reorderableEnvironmentIds,
     titleRegenerationEnvironmentIds: loadedEnvironmentIds,
     snoozePresetsByEnvironmentId,
+    stalledTurnFlagMinutesByEnvironmentId,
   };
 }
 
@@ -220,6 +243,7 @@ export function createThreadListEnvironmentsAtom(
         prior.machineKind === selected.machineKind &&
         prior.isConnected === selected.isConnected &&
         prior.snoozePresets === selected.snoozePresets &&
+        prior.stalledTurnFlagMinutes === selected.stalledTurnFlagMinutes &&
         prior.threadAutoSettleOptOut === selected.threadAutoSettleOptOut;
       next.set(id, selected);
       if (!unchanged) changed = true;

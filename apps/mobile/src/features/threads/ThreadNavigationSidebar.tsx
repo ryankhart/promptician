@@ -349,6 +349,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     settlementEnvironmentIds,
     snoozeEnvironmentIds,
     snoozePresetsByEnvironmentId,
+    stalledTurnFlagMinutesByEnvironmentId,
     pinningEnvironmentIds,
     autoSettleOptOutEnvironmentIds,
     pinReorderEnvironmentIds,
@@ -648,6 +649,9 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
             onSettleThread={settleThread}
             snoozeSupported={snoozeEnvironmentIds.has(thread.environmentId)}
             snoozePresets={snoozePresetsByEnvironmentId.get(thread.environmentId)}
+            stalledTurnFlagMinutes={
+              stalledTurnFlagMinutesByEnvironmentId.get(thread.environmentId) ?? null
+            }
             pinningSupported={pinningEnvironmentIds.has(thread.environmentId)}
             autoSettleOptOutSupported={autoSettleOptOutEnvironmentIds.has(thread.environmentId)}
             reorderSupported={item.reorderSupported}
@@ -685,6 +689,8 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
         return (
           <ThreadListV2WorkingShelfHeader
             count={item.count}
+            threads={item.threads}
+            stalledTurnFlagMinutesByEnvironmentId={stalledTurnFlagMinutesByEnvironmentId}
             disabled={item.disabled}
             expanded={item.expanded}
             onToggle={toggleWorkingShelf}

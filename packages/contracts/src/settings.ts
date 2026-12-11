@@ -135,6 +135,18 @@ export const SidebarAutoSettleAfterDays = Schema.Number.check(
 export type SidebarAutoSettleAfterDays = typeof SidebarAutoSettleAfterDays.Type;
 const DEFAULT_SIDEBAR_AUTO_SETTLE_AFTER_DAYS: SidebarAutoSettleAfterDays = 7;
 
+export const MIN_STALLED_TURN_FLAG_MINUTES = 1;
+export const MAX_STALLED_TURN_FLAG_MINUTES = 240;
+/** Minutes a working thread can go without agent activity before its row says Stalled. */
+export const StalledTurnFlagMinutes = Schema.Int.check(
+  Schema.isBetween({
+    minimum: MIN_STALLED_TURN_FLAG_MINUTES,
+    maximum: MAX_STALLED_TURN_FLAG_MINUTES,
+  }),
+);
+export type StalledTurnFlagMinutes = typeof StalledTurnFlagMinutes.Type;
+const DEFAULT_STALLED_TURN_FLAG_MINUTES: StalledTurnFlagMinutes = 10;
+
 export const MAX_SNOOZE_PRESET_MINUTES = 30 * 24 * 60;
 export const MAX_SNOOZE_PRESETS = 8;
 export const SnoozePresetDay = Schema.Literals([
@@ -1847,6 +1859,10 @@ export const ServerSettings = Schema.Struct({
   sidebarAutoSettleAfterDays: Schema.NullOr(SidebarAutoSettleAfterDays).pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_SIDEBAR_AUTO_SETTLE_AFTER_DAYS)),
   ),
+  /** Null turns the Stalled flag off. */
+  stalledTurnFlagMinutes: Schema.NullOr(StalledTurnFlagMinutes).pipe(
+    Schema.withDecodingDefault(Effect.succeed(DEFAULT_STALLED_TURN_FLAG_MINUTES)),
+  ),
   compactIdleThreads: LegacyCompactIdleThreads.pipe(
     Schema.withDecodingDefault(Effect.succeed(false)),
   ),
@@ -2617,6 +2633,7 @@ export const ServerSettingsPatch = Schema.Struct({
   simlockDeviceHosts: Schema.optionalKey(SimlockDeviceHostConfigs),
   simlockDeviceHostsEnabled: Schema.optionalKey(Schema.Boolean),
   sidebarAutoSettleAfterDays: Schema.optionalKey(Schema.NullOr(SidebarAutoSettleAfterDays)),
+  stalledTurnFlagMinutes: Schema.optionalKey(Schema.NullOr(StalledTurnFlagMinutes)),
   sidebarAutoSettleScope: Schema.optionalKey(Schema.Literals(["all", "without-pr"])),
   compactIdleThreads: Schema.optionalKey(LegacyCompactIdleThreads),
   idleCompaction: Schema.optionalKey(IdleCompactionMode),

@@ -117,6 +117,8 @@ export function SidebarSectionHeader(props: {
   label: string;
   /** A muted trailing count. */
   count: number;
+  /** Shown before the count, such as how many Working threads are stalled. */
+  note?: ReactNode;
   className?: string;
   /** The first shelf header, where the docked tray begins. */
   trayStart?: boolean;
@@ -150,7 +152,16 @@ export function SidebarSectionHeader(props: {
               : "muted"
         }
         data-testid={`sidebar-${shelf}-shelf-toggle`}
-        accessory={<span className="font-normal tabular-nums">{props.count}</span>}
+        accessory={
+          props.note ? (
+            <span className="inline-flex shrink-0 items-center gap-2">
+              {props.note}
+              <span className="font-normal tabular-nums">{props.count}</span>
+            </span>
+          ) : (
+            <span className="font-normal tabular-nums">{props.count}</span>
+          )
+        }
       >
         {props.label}
       </CollapsibleSectionHeader>

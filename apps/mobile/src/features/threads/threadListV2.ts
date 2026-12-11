@@ -381,6 +381,8 @@ export interface ThreadListV2Layout {
   /** The settled rows the shelf may list, before its visible limit. */
   readonly listedSettledThreads: ReadonlyArray<EnvironmentThreadShell>;
   readonly workingCount: number;
+  /** Every thread on the Working shelf, listed or not, so its header can count stalled ones. */
+  readonly workingThreads?: ReadonlyArray<EnvironmentThreadShell>;
   readonly workingShelfHeaderIndex: number | null;
   readonly snoozedCount: number;
   readonly snoozedShelfHeaderIndex: number | null;
@@ -419,6 +421,7 @@ export interface ThreadListV2WorkingShelfListItem {
   readonly type: "v2-working-shelf";
   readonly key: "v2-working-shelf";
   readonly count: number;
+  readonly threads: ReadonlyArray<EnvironmentThreadShell>;
   readonly expanded: boolean;
   readonly disabled: boolean;
 }
@@ -554,6 +557,8 @@ export function threadListV2ListItemsAreEqual(
       return (
         previous.type === "v2-working-shelf" &&
         previous.count === item.count &&
+        previous.threads.length === item.threads.length &&
+        previous.threads.every((thread, index) => thread === item.threads[index]) &&
         previous.expanded === item.expanded &&
         previous.disabled === item.disabled
       );
@@ -602,6 +607,7 @@ export function buildThreadListV2ListItems(input: {
   readonly pendingTasks: ReadonlyArray<PendingNewTask>;
   readonly projectFolders?: ThreadListV2Layout["projectFolders"];
   readonly workingCount?: number;
+  readonly workingThreads?: ReadonlyArray<EnvironmentThreadShell>;
   readonly workingShelfExpanded?: boolean;
   readonly workingShelfHeaderIndex?: number | null;
   readonly snoozedCount?: number;
@@ -692,6 +698,7 @@ export function buildThreadListV2ListItems(input: {
       type: "v2-working-shelf",
       key: "v2-working-shelf",
       count: workingCount,
+      threads: input.workingThreads ?? [],
       expanded: input.workingShelfExpanded === true,
       disabled: shelfDisabled,
     });
@@ -1040,6 +1047,7 @@ export function buildThreadListV2Items(input: {
     hiddenSettledCount: shelves.hiddenSettledCount,
     listedSettledThreads: shelves.listedSettledThreads,
     workingCount: shelves.workingCount,
+    workingThreads: partition.workingThreads,
     workingShelfHeaderIndex,
     snoozedCount: shelves.snoozedCount,
     snoozedShelfHeaderIndex,

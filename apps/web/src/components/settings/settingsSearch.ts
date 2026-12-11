@@ -569,6 +569,14 @@ const SETTINGS_SEARCH_ITEMS = [
     scope: "environment-defaults",
   },
   {
+    id: "stalled-turn-flag",
+    title: msg("Flag stalled threads"),
+    to: "/settings/threads",
+    searchTerms: [msg("stuck hung frozen quiet idle no activity working minutes timeout warning")],
+    environmentOnly: true,
+    scope: "environment-defaults",
+  },
+  {
     id: "snooze-limited-threads",
     title: msg("Snooze until limits reset"),
     to: "/settings/threads",

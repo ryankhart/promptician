@@ -84,6 +84,8 @@ export const THREAD_SHELL_WIRE_POLICY = {
   activeRunId: "null",
   activityRunStartedAt: "null",
   activityRunStatus: "null",
+  // Kept even when null: a missing value means an older server, which the Stalled flag treats differently.
+  lastAgentActivityAt: "keep",
   blockedOnThreadWait: { default: false },
   status: { default: "idle" },
   lastError: "null",

@@ -116,6 +116,8 @@ export interface ThreadRuntimeSummary {
   readonly status: OrchestrationV2RunStatus | "idle";
   readonly activeRunId: RunId | null;
   readonly activityStartedAt?: string | null | undefined;
+  /** When the active run last saved a work item or agent message; absent from older servers. */
+  readonly lastAgentActivityAt?: string | null | undefined;
   readonly providerInstanceId: ProviderInstanceId;
   readonly providerName: string | null;
   readonly lastError: string | null;
@@ -299,6 +301,9 @@ export function shellRuntime(thread: OrchestrationV2ThreadShell): ThreadRuntimeS
       thread.activityRunStartedAt === undefined
         ? undefined
         : nullableIso(thread.activityRunStartedAt),
+    ...(thread.lastAgentActivityAt === undefined
+      ? {}
+      : { lastAgentActivityAt: nullableIso(thread.lastAgentActivityAt) }),
     providerInstanceId: thread.providerInstanceId,
     providerName: null,
     lastError: thread.lastError ?? null,

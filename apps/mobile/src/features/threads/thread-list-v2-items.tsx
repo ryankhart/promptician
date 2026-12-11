@@ -31,6 +31,10 @@ import { type EnvironmentId, type EnvironmentMachineKind } from "@t3tools/contra
 import { toServerClock } from "@t3tools/client-runtime/clock";
 import type { SnoozePresetSetting } from "@t3tools/contracts/settings";
 import { canSnooze, type SnoozePreset } from "@t3tools/client-runtime/state/thread-settled";
+import {
+  threadQuietSince,
+  threadStallDeadlineMs,
+} from "@t3tools/client-runtime/state/thread-stall";
 import { buildThreadActionMenuItems } from "@t3tools/client-runtime/thread-action-menu";
 import { shouldRecedeThreadListRow } from "@t3tools/client-runtime/state/thread-status";
 import type { MenuAction } from "@react-native-menu/menu";
@@ -66,7 +70,7 @@ import {
   ProviderInstanceIcon,
   providerInstanceNameLabel,
 } from "../../components/ProviderIcon";
-import { useNowAfter } from "../../lib/clock";
+import { useDeadlinePassed, useNowAfter } from "../../lib/clock";
 import { cn } from "../../lib/cn";
 import { useUniwindTheme } from "../../lib/useUniwindTheme";
 import type { PendingNewTask } from "../../state/use-pending-new-tasks";
@@ -200,6 +204,12 @@ const STATUS_LABEL_BY_STATUS: Partial<Record<ThreadListV2Status, StatusLabel>> =
     iconTintClassName: "accent-warning-foreground",
   },
 };
+const STALLED_STATUS_LABEL: StatusLabel = {
+  label: msg({ context: "thread status, working but no agent activity for a while" })`Stalled`,
+  icon: "exclamationmark.triangle",
+  className: "text-warning-foreground",
+  iconTintClassName: "accent-warning-foreground",
+};
 const DONE_STATUS_LABEL: StatusLabel = {
   label: msg({ context: "thread status, turn finished" })`Done`,
   icon: "checkmark.circle",
@@ -239,8 +249,9 @@ function ThreadListV2Duration(props: {
 /** The status a row with `status` shows, or undefined when it shows none. */
 export function threadRowStatusLabel(
   status: ThreadListV2Status,
-  options: { readonly goalActive: boolean; readonly unread: boolean },
+  options: { readonly goalActive: boolean; readonly unread: boolean; readonly stalled?: boolean },
 ): StatusLabel | undefined {
+  if (status === "working" && options.stalled === true) return STALLED_STATUS_LABEL;
   const label = STATUS_LABEL_BY_STATUS[status];
   if (label && status === "working" && options.goalActive) {
     return { ...label, label: msg({ context: "thread status, working toward a goal" })`Goal` };
@@ -364,6 +375,11 @@ type ThreadListV2ShelfHeaderProps = {
   readonly pane?: "screen" | "sidebar";
 };
 
+type ThreadListV2WorkingShelfHeaderProps = ThreadListV2ShelfHeaderProps & {
+  readonly threads?: ReadonlyArray<EnvironmentThreadShell>;
+  readonly stalledTurnFlagMinutesByEnvironmentId?: ReadonlyMap<EnvironmentId, number | null>;
+};
+
 const TRIAGE_MENU_ACTION_IDS = new Set(["select", "settle", "snooze", "unsettle", "unsnooze"]);
 
 const SHELF_COPY = {
@@ -409,7 +425,10 @@ const SHELF_COPY = {
 } as const;
 
 function ThreadListV2ShelfHeader(
-  props: ThreadListV2ShelfHeaderProps & { readonly kind: keyof typeof SHELF_COPY },
+  props: ThreadListV2ShelfHeaderProps & {
+    readonly kind: keyof typeof SHELF_COPY;
+    readonly note?: ReactNode;
+  },
 ) {
   const m = useMessages();
   const copy = SHELF_COPY[props.kind];
@@ -435,6 +454,7 @@ function ThreadListV2ShelfHeader(
       >
         {m(copy.label)}
       </Text>
+      {props.note}
       <Text className={cn("shrink-0 text-xs tabular-nums", textToneClassName)}>{props.count}</Text>
       <SymbolView
         name="chevron.down"
@@ -449,10 +469,69 @@ function ThreadListV2ShelfHeader(
   );
 }
 
+/** How many of `deadlinesMs` (epoch ms) have passed, re-rendering as each one passes. */
+function usePassedDeadlineCount(deadlinesMs: readonly number[]): number {
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  let passed = 0;
+  let next: number | null = null;
+  for (const deadline of deadlinesMs) {
+    if (deadline <= nowMs) passed += 1;
+    else if (next === null || deadline < next) next = deadline;
+  }
+  const nextPassed = useDeadlinePassed(next);
+  // Never below `next`: a clock stepped back would otherwise re-render forever.
+  if (nextPassed && next !== null && nowMs < next) setNowMs(() => Math.max(Date.now(), next));
+  return passed;
+}
+
+/** "N stalled" beside the Working count, so a collapsed shelf still shows stuck runs. */
+function WorkingShelfStalledNote(props: {
+  readonly threads: ReadonlyArray<EnvironmentThreadShell>;
+  readonly stalledTurnFlagMinutesByEnvironmentId: ReadonlyMap<EnvironmentId, number | null>;
+}) {
+  const gt = useGT();
+  const deadlinesMs = props.threads.flatMap((thread) => {
+    if (resolveThreadListV2RowStatus(thread) !== "working") return [];
+    const deadline = threadStallDeadlineMs(
+      thread,
+      props.stalledTurnFlagMinutesByEnvironmentId.get(thread.environmentId) ?? null,
+    );
+    // Host-clock deadline moved onto this device's clock, as the row does.
+    return deadline === null ? [] : [deadline - toServerClock(thread.environmentId, 0)];
+  });
+  const count = usePassedDeadlineCount(deadlinesMs);
+  if (count === 0) return null;
+  return (
+    <View className="shrink-0 flex-row items-center gap-1">
+      <SymbolView
+        name="exclamationmark.triangle"
+        size={11}
+        tintColorClassName="accent-warning-foreground"
+        type="monochrome"
+      />
+      <Text className="text-xs tabular-nums text-warning-foreground">{gt`${{ count }} stalled`}</Text>
+    </View>
+  );
+}
+
 export const ThreadListV2WorkingShelfHeader = memo(function ThreadListV2WorkingShelfHeader(
-  props: ThreadListV2ShelfHeaderProps,
+  props: ThreadListV2WorkingShelfHeaderProps,
 ) {
-  return <ThreadListV2ShelfHeader {...props} kind="working" />;
+  const { threads, stalledTurnFlagMinutesByEnvironmentId, ...headerProps } = props;
+  return (
+    <ThreadListV2ShelfHeader
+      {...headerProps}
+      kind="working"
+      note={
+        threads && stalledTurnFlagMinutesByEnvironmentId ? (
+          <WorkingShelfStalledNote
+            threads={threads}
+            stalledTurnFlagMinutesByEnvironmentId={stalledTurnFlagMinutesByEnvironmentId}
+          />
+        ) : null
+      }
+    />
+  );
 });
 
 export const ThreadListV2SnoozedShelfHeader = memo(function ThreadListV2SnoozedShelfHeader(
@@ -1175,6 +1254,8 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
   readonly settlementSupported: boolean;
   readonly snoozeSupported: boolean;
   readonly snoozePresets: ReadonlyArray<SnoozePresetSetting> | undefined;
+  /** The thread's host Stalled threshold; null turns the flag off. */
+  readonly stalledTurnFlagMinutes: number | null;
   readonly pinningSupported: boolean;
   readonly autoSettleOptOutSupported: boolean;
   readonly titleRegenerationSupported: boolean;
@@ -1269,9 +1350,15 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
   const status = resolveThreadListV2RowStatus(thread);
   const isUnread = status === "ready" && threadHasUnseenCompletion(thread);
   const showsWoke = status === "ready" && props.wokeAt !== null;
+  const stallDeadlineMs = threadStallDeadlineMs(thread, props.stalledTurnFlagMinutes);
+  // The deadline is on the host's clock; toServerClock(id, 0) is how far it runs ahead of this one.
+  const stalled = useDeadlinePassed(
+    stallDeadlineMs === null ? null : stallDeadlineMs - toServerClock(thread.environmentId, 0),
+  );
   const statusEntry = threadRowStatusLabel(status, {
     goalActive: thread.goal?.status === "active",
     unread: isUnread,
+    stalled,
   });
   const statusLabel = statusEntry && {
     ...statusEntry,
@@ -1794,7 +1881,10 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
         label: statusEntry,
         timerStartedAt:
           status === "preparing" || status === "working"
-            ? resolveThreadWorkingStartedAt(thread)
+            ? // Stalled counts the quiet spell, not the whole run.
+              statusEntry === STALLED_STATUS_LABEL
+              ? threadQuietSince(thread)
+              : resolveThreadWorkingStartedAt(thread)
             : status === "waiting"
               ? (thread.latestRun?.completedAt ?? null)
               : null,

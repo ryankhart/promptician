@@ -13,6 +13,7 @@ import {
   isProviderNativeSubagentThread,
   type OrchestrationV2ThreadShell,
 } from "@t3tools/contracts";
+import * as DateTime from "effect/DateTime";
 import { Atom } from "effect/reactivity";
 import { sameData } from "./sameData.ts";
 
@@ -320,6 +321,25 @@ function sameQuietThreadShell(
   );
 }
 
+/**
+ * A running thread's agent-activity time moves with every streamed step. Moves under this
+ * count as quiet, so lists redraw a busy thread at most about this often; it stays under the
+ * shortest Stalled threshold (one minute), and the move after a real stall is always longer.
+ */
+const QUIET_AGENT_ACTIVITY_STEP_MS = 30_000;
+
+function agentActivityMovedLittle(
+  before: OrchestrationV2ThreadShell["lastAgentActivityAt"],
+  after: OrchestrationV2ThreadShell["lastAgentActivityAt"],
+): boolean {
+  return (
+    before != null &&
+    after != null &&
+    Math.abs(DateTime.toEpochMillis(after) - DateTime.toEpochMillis(before)) <
+      QUIET_AGENT_ACTIVITY_STEP_MS
+  );
+}
+
 /** The server's side of `sameQuietThreadShell`. `running`: the run of `after` is active. */
 export function sameQuietThread(
   before: OrchestrationV2ThreadShell,
@@ -340,6 +360,9 @@ export function sameQuietThread(
         itemCount: after.itemCount,
         visibleItemCount: after.visibleItemCount,
         latestVisibleMessage: after.latestVisibleMessage,
+        ...(agentActivityMovedLittle(before.lastAgentActivityAt, after.lastAgentActivityAt)
+          ? { lastAgentActivityAt: after.lastAgentActivityAt }
+          : {}),
       },
       after,
     )
