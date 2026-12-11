@@ -40,3 +40,4 @@ dataAgentSection
 ThreadLaunchService.chooseAutoWorkspaceStrategy
 Edge voices
 t3code:sidebar:clear-pinned
+sidebar-needs-you

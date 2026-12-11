@@ -1,6 +1,7 @@
 import type { ReactNode, RefObject } from "react";
 import type { ColorValue, TextInputInstance } from "react-native";
 import type { AppSymbolName } from "./AppSymbol";
+import type { MenuAction } from "@react-native-menu/menu";
 
 export interface AppBarAction {
   readonly accessibilityLabel: string;
@@ -83,6 +84,17 @@ export interface AppBarSearch {
   readonly onClose?: () => void;
 }
 
+/** Custom build: the Needs you button's list, on the Android workspace bar. */
+export interface AppBarNeedsYou {
+  readonly accessibilityLabel: string;
+  /** Threads waiting on the user; the badge hides at 0. */
+  readonly badgeCount: number;
+  /** The list's heading. */
+  readonly title: string;
+  readonly actions: MenuAction[];
+  readonly onSelect: (id: string) => void;
+}
+
 export interface AppBarProps {
   readonly title: string;
   /** Android: replaces the title text, such as the brand title. iOS ignores it. */
@@ -125,6 +137,8 @@ export interface AppBarProps {
     /** Pinned threads that need attention, shown on the button above 0. */
     readonly badgeCount: number;
   };
+  /** Custom build, Android workspace bar only: the Needs you button before search. */
+  readonly needsYou?: AppBarNeedsYou;
   /**
    * Workspace shell only: a second bar inside a route whose own bar is drawn elsewhere, such as
    * a workspace tab pane. Leaves route options alone; iOS draws nothing. Screens never set it.

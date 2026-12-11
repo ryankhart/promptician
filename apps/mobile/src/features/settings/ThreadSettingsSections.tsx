@@ -244,6 +244,8 @@ export function WorkingSectionSettings() {
   const preferences = useAtomValue(mobilePreferencesAtom);
   const workingShelfEnabled =
     AsyncResult.isSuccess(preferences) && preferences.value.workingShelfEnabled !== false;
+  const needsYouEnabled =
+    AsyncResult.isSuccess(preferences) && preferences.value.needsYouEnabled !== false;
 
   return (
     <View className="gap-3">
@@ -264,6 +266,19 @@ export function WorkingSectionSettings() {
           be moved.
         </T>
       </Text>
+      {Platform.OS === "android" ? (
+        <SettingsSection title={gt`Needs you`}>
+          <SettingsSwitchRow
+            icon="bell.badge"
+            label={gt`Needs you button`}
+            subtitle={gt`An inbox button with a count in the thread list bar. It lists every thread waiting on you, across all projects: questions and approvals first, then failed runs, then finished runs you haven't opened.`}
+            value={needsYouEnabled}
+            onValueChange={(value) => {
+              void savePreferences({ needsYouEnabled: value });
+            }}
+          />
+        </SettingsSection>
+      ) : null}
     </View>
   );
 }

@@ -18,9 +18,10 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
-import { View } from "react-native";
+import { Pressable, View } from "react-native";
 
 import { NativeWorkspaceTabActivityContext } from "../../native/v5-workspace-context";
+import type { AppBarNeedsYou } from "./AppBar.types";
 import { AndroidAnchoredMenu } from "./AndroidAnchoredMenu.android";
 import { AndroidHeaderIconButton } from "./AndroidScreenHeader.android";
 import { AppText } from "./AppText";
@@ -33,6 +34,7 @@ const SEARCH_ICON = require("../../../assets/icons/search.xml");
 const FILTER_ICON = require("../../../assets/icons/filter.xml");
 const FILTER_FILLED_ICON = require("../../../assets/icons/filter-filled.xml");
 const PIN_ICON = require("../../../assets/icons/pin.xml");
+const INBOX_ICON = require("../../../assets/icons/inbox.xml");
 // Material TopAppBar: 48dp icon buttons, the last one 4dp from the end.
 const ACTION_SIZE = 48;
 const ACTION_END_INSET = 4;
@@ -47,6 +49,8 @@ export interface WorkspaceAppBarProps {
     /** Pinned threads that need attention; the badge hides at 0. */
     readonly badgeCount: number;
   };
+  /** Custom build: the Needs you button before search, listing every thread waiting on the user. */
+  readonly needsYou?: AppBarNeedsYou;
   readonly search?: {
     readonly accessibilityLabel: string;
     readonly active: boolean;
@@ -152,7 +156,7 @@ export function WorkspaceAppBar(props: WorkspaceAppBarProps) {
  */
 function WorkspaceAppBarView(props: WorkspaceAppBarProps) {
   const gt = useGT();
-  const { search, filter, pinnedThreads } = props;
+  const { search, filter, pinnedThreads, needsYou } = props;
   const searching = search?.active === true;
   const { colors } = useControlTheme();
   const tint = colors["--color-header-foreground"];
@@ -161,6 +165,11 @@ function WorkspaceAppBarView(props: WorkspaceAppBarProps) {
   // The badge stays in the tree and turns transparent at 0, for the same reason as the slot.
   const badge =
     pinnedThreads && badgeCount > 0
+      ? { container: colors["--color-primary"], content: colors["--color-primary-foreground"] }
+      : { container: "transparent", content: "transparent" };
+  const needsYouCount = needsYou?.badgeCount ?? 0;
+  const needsYouBadge =
+    needsYou && needsYouCount > 0
       ? { container: colors["--color-primary"], content: colors["--color-primary-foreground"] }
       : { container: "transparent", content: "transparent" };
   const { height, paddingTop, paddingBottom } = useToolbarLayout();
@@ -260,6 +269,28 @@ function WorkspaceAppBarView(props: WorkspaceAppBarProps) {
             // other children's new props, so changing the slot count drew the wrong glyph mid-switch.
             nativeActions={
               <>
+                {/* Drawn here, touched through the menu overlay below, like the filter. */}
+                <Box
+                  contentAlignment="center"
+                  modifiers={[
+                    needsYou ? size(ACTION_SIZE, ACTION_SIZE) : size(0, 0),
+                    clip(Shapes.Rectangle),
+                  ]}
+                >
+                  <BadgedBox>
+                    <Icon source={INBOX_ICON} size={24} tint={needsYou ? tint : "transparent"} />
+                    <BadgedBox.Badge>
+                      <Badge
+                        containerColor={needsYouBadge.container}
+                        contentColor={needsYouBadge.content}
+                      >
+                        <NativeText color={needsYouBadge.content}>
+                          {needsYouCount > 99 ? "99+" : String(needsYouCount)}
+                        </NativeText>
+                      </Badge>
+                    </BadgedBox.Badge>
+                  </BadgedBox>
+                </Box>
                 <IconButton
                   enabled={search !== undefined}
                   onClick={search?.onOpen}
@@ -288,6 +319,31 @@ function WorkspaceAppBarView(props: WorkspaceAppBarProps) {
               style={{ right: ACTION_END_INSET, top: (height - ACTION_SIZE) / 2 }}
             >
               {filterMenu}
+            </View>
+          ) : null}
+          {needsYou ? (
+            <View
+              className="absolute"
+              // Search and the filter always take a slot each after it.
+              style={{
+                right: ACTION_END_INSET + 2 * ACTION_SIZE,
+                top: (height - ACTION_SIZE) / 2,
+              }}
+            >
+              <AndroidAnchoredMenu
+                title={needsYou.title}
+                actions={needsYou.actions}
+                onPressAction={({ nativeEvent }) => needsYou.onSelect(nativeEvent.event)}
+              >
+                {(open) => (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={needsYou.accessibilityLabel}
+                    onPress={open}
+                    style={{ width: ACTION_SIZE, height: ACTION_SIZE }}
+                  />
+                )}
+              </AndroidAnchoredMenu>
             </View>
           ) : null}
         </View>

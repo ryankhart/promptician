@@ -593,6 +593,14 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("hide fold running monitoring threads inbox sidebar shelf")],
   },
   {
+    id: "needs-you-button",
+    title: msg("Needs you button"),
+    to: "/settings/general",
+    searchTerms: [
+      msg("inbox waiting attention approvals questions failed unread done sidebar count"),
+    ],
+  },
+  {
     id: "boring-sidebar",
     title: msg("Boring sidebar (group by project)"),
     to: "/settings/labs",

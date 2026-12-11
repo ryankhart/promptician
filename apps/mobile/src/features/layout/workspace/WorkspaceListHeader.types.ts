@@ -1,4 +1,4 @@
-import type { AppBarMenuItem } from "../../../components/ui/AppBar.types";
+import type { AppBarMenuItem, AppBarProps } from "../../../components/ui/AppBar.types";
 
 /** The header of the workspace thread list, on Home and in the sidebar column. */
 export interface WorkspaceListHeaderProps {
@@ -24,6 +24,8 @@ export interface WorkspaceListHeaderProps {
     readonly onPress: () => void;
     readonly badgeCount: number;
   };
+  /** Custom build, Android: the Needs you button before search. */
+  readonly needsYou?: AppBarProps["needsYou"];
   /** iOS: a settings button. Android reaches Settings from the workspace navigation. */
   readonly onOpenSettings?: () => void;
   /**

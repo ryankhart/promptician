@@ -72,6 +72,7 @@ export function WorkspaceListHeader(props: WorkspaceListHeaderProps) {
     <AppBar
       title="T3 Code"
       pinnedThreads={props.pinnedThreads}
+      needsYou={props.needsYou}
       titleContent={
         <WorkspaceBrandTitle
           accessibilityLabel={props.accessibilityLabel}

@@ -127,6 +127,7 @@ function AppBarView(props: AppBarProps & { readonly searchState?: SearchState })
         title={props.title}
         titleContent={props.titleContent}
         pinnedThreads={props.pinnedThreads}
+        needsYou={props.needsYou}
         search={
           search
             ? {

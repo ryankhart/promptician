@@ -1,0 +1,8 @@
+<!-- An inbox tray drawn for the Needs you button, after Material Symbols inbox (outlined).
+     Straight segments only, in absolute coordinates; the holes wind the other way. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="960" android:viewportHeight="960">
+    <path android:fillColor="#000000"
+        android:pathData="M120,120 L840,120 L840,840 L120,840 Z M200,200 L200,560 L368,560 L400,605 L440,632 L480,640 L520,632 L560,605 L592,560 L760,560 L760,200 Z M200,640 L200,760 L760,760 L760,640 L640,640 L600,690 L545,715 L480,720 L415,715 L360,690 L320,640 Z" />
+</vector>

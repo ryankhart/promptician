@@ -42,6 +42,7 @@ import {
 } from "../../state/threads";
 import { useThreadListV2ShelfPreferences } from "./use-thread-list-v2-shelf-preferences";
 import { useThreadListNow } from "./use-thread-list-now";
+import { useNeedsYouAppBar } from "../home/useNeedsYouAppBar";
 import { usePendingThreadOrder } from "../../state/thread-order";
 import { threadListEnvironmentsAtom } from "../../state/presentation";
 import { threadRowPermissionsAtom } from "../../state/thread-row-permissions-atom";
@@ -721,10 +722,20 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
         );
     }
   };
+  // Custom build: the same Needs you button as Home's bar.
+  const needsYou = useNeedsYouAppBar({
+    threads,
+    now,
+    hasConnections: catalogState.hasConnections,
+    settlementEnvironmentIds,
+    snoozeEnvironmentIds,
+    onOpenThread: handleSelectThread,
+  });
   const header = (
     <WorkspaceListHeader
       accessibilityLabel={gt`${{ appName: "T3 Code" }}, Threads`}
       onOpenEnvironments={props.onOpenEnvironmentSettings}
+      needsYou={needsYou}
       onOpenSettings={props.onOpenSettings}
       search={{
         value: props.searchQuery,

@@ -52,6 +52,7 @@ import {
   usePinnedThreadsDrawer,
 } from "./PinnedThreadsDrawer";
 import { useHomeListOptions } from "./home-list-options";
+import { useNeedsYouAppBar } from "./useNeedsYouAppBar";
 import {
   runWhenHomeCovered,
   useAtomValueWhileVisible,
@@ -249,6 +250,15 @@ export function HomeRouteScreen() {
         queuedThreadKeys,
       })
     : 0;
+  // Custom build: the Needs you button lists waiting threads from every project and connection.
+  const needsYou = useNeedsYouAppBar({
+    threads,
+    now,
+    hasConnections: catalogState.hasConnections,
+    settlementEnvironmentIds,
+    snoozeEnvironmentIds,
+    onOpenThread: handleSelectThread,
+  });
 
   const selectionResetKey = `${selectedEnvironmentId ?? "all"}:${selectedProjectKey ?? "all"}:${searchQuery.trim()}`;
   const [lastSelectionResetKey, setLastSelectionResetKey] = useState(selectionResetKey);
@@ -337,6 +347,7 @@ export function HomeRouteScreen() {
               }
             : undefined
         }
+        needsYou={needsYou}
         search={{
           value: searchQuery,
           onChangeText: setSearchQuery,

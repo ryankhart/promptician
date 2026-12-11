@@ -601,6 +601,9 @@ export function useSettingsRestore(onRestored?: () => void) {
     ...(settings.sidebarWorkingShelfEnabled !== DEFAULT_UNIFIED_SETTINGS.sidebarWorkingShelfEnabled
       ? [gt`Working section`]
       : []),
+    ...(settings.sidebarNeedsYouEnabled !== DEFAULT_UNIFIED_SETTINGS.sidebarNeedsYouEnabled
+      ? [gt`Needs you button`]
+      : []),
     ...(settings.sidebarAutoSettleAfterDays !==
       DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleAfterDays ||
     settings.sidebarAutoSettleScope !== DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleScope
@@ -818,6 +821,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       newThreadButtonTarget: DEFAULT_UNIFIED_SETTINGS.newThreadButtonTarget,
       readFromLastPrompt: DEFAULT_UNIFIED_SETTINGS.readFromLastPrompt,
       sidebarWorkingShelfEnabled: DEFAULT_UNIFIED_SETTINGS.sidebarWorkingShelfEnabled,
+      sidebarNeedsYouEnabled: DEFAULT_UNIFIED_SETTINGS.sidebarNeedsYouEnabled,
       sidebarAutoSettleAfterDays: DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleAfterDays,
       sidebarAutoSettleScope: DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleScope,
       sidebarAutoSettleKeepPullRequests: DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleKeepPullRequests,
@@ -1175,6 +1179,31 @@ export function GeneralSettingsPanel() {
                 updateSettings({ sidebarWorkingShelfEnabled: Boolean(checked) })
               }
               aria-label={gt`Working section`}
+            />
+          }
+        />
+        <SettingsRow
+          {...setting("needs-you-button")}
+          description={gt`A button with a count atop the sidebar listing every thread waiting on you, across all projects: questions and approvals first, then failed runs, then finished runs you haven't opened.`}
+          resetAction={
+            settings.sidebarNeedsYouEnabled !== DEFAULT_UNIFIED_SETTINGS.sidebarNeedsYouEnabled ? (
+              <SettingResetButton
+                ariaLabel={gt`Reset needs you button to default`}
+                onClick={() =>
+                  updateSettings({
+                    sidebarNeedsYouEnabled: DEFAULT_UNIFIED_SETTINGS.sidebarNeedsYouEnabled,
+                  })
+                }
+              />
+            ) : null
+          }
+          control={
+            <Switch
+              checked={settings.sidebarNeedsYouEnabled}
+              onCheckedChange={(checked) =>
+                updateSettings({ sidebarNeedsYouEnabled: Boolean(checked) })
+              }
+              aria-label={gt`Needs you button`}
             />
           }
         />

@@ -40,6 +40,7 @@ import {
 } from "@t3tools/client-runtime/state/thread-inbox";
 import {
   deriveThreadListShelves,
+  filterVisibleThreadListThreads,
   partitionThreadList,
   PROJECT_FOLDER_PREVIEW_COUNT,
   resolveOlderSettledScopes,
@@ -156,6 +157,7 @@ import { useCopyToClipboard } from "../hooks/useCopyToClipboard";
 import { useDraftActionMenu } from "../hooks/useDraftActionMenu";
 import { useLocalStorage } from "../hooks/useLocalStorage";
 import { useNowMinute } from "../hooks/useNowMinute";
+import { SidebarNeedsYouButton, useThreadsNeedingYou } from "./sidebar/SidebarNeedsYou";
 import {
   useEnvironmentIdentities,
   useConnectedEnvironmentIds,
@@ -1192,6 +1194,14 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     routeThreadRef === null
       ? null
       : scopedThreadKey(resolveListedAncestorThreadRef(routeThreadRef, threads));
+  const needsYouEnabled = useClientSettings((settings) => settings.sidebarNeedsYouEnabled);
+  // Every project, whatever the scope: the list exists to catch what the filter hides.
+  const threadsNeedingYou = useThreadsNeedingYou({
+    threads: needsYouEnabled
+      ? filterVisibleThreadListThreads(threads, { delegatedUnderParent })
+      : EMPTY_THREADS,
+    openThreadKey: routeRowThreadKey,
+  });
   // The open draft's first send names its thread in place; a finalized draft reached by
   // navigation resolves through its redirect instead, and still reveals.
   const routeKeyInPlace = routeDraftThread?.promotedTo != null;
@@ -3450,6 +3460,18 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           <SidebarGroup className="z-[1]">
             <SidebarThreadHeader
               hasProjects={projectGroups.length > 0}
+              needsYou={
+                needsYouEnabled ? (
+                  <SidebarNeedsYouButton
+                    entries={threadsNeedingYou}
+                    projectName={(thread) =>
+                      projectDisplayNameByKey.get(`${thread.environmentId}:${thread.projectId}`) ??
+                      null
+                    }
+                    onOpenThread={(ref) => void navigateToThread(ref)}
+                  />
+                ) : null
+              }
               projectScope={
                 <Combobox
                   items={projectScopeItems}

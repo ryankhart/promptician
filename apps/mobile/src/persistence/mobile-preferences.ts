@@ -216,6 +216,8 @@ export interface Preferences {
   readonly threadListBoxesShowTray?: boolean;
   readonly threadListBoxSizes?: ThreadListBoxSizes;
   readonly threadListTab?: ThreadListTab;
+  // Custom build: the Needs you button in the Android thread list bar; unset means on.
+  readonly needsYouEnabled?: boolean;
   // Start at my last prompt: unset means on (see ThreadFeed's holdAtPrompt).
   readonly readFromLastPrompt?: boolean;
   // Read aloud: the Edge natural voice the PC's read-aloud server speaks with.
@@ -350,6 +352,7 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     threadListBoxesShowTray?: boolean;
     threadListBoxSizes?: ThreadListBoxSizes;
     threadListTab?: ThreadListTab;
+    needsYouEnabled?: boolean;
     readFromLastPrompt?: boolean;
     readAloudVoice?: string;
     dictationStyle?: Partial<DictationStyle>;
@@ -623,6 +626,9 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     parsed.threadListTab === "shelves"
   ) {
     preferences.threadListTab = parsed.threadListTab;
+  }
+  if (typeof parsed.needsYouEnabled === "boolean") {
+    preferences.needsYouEnabled = parsed.needsYouEnabled;
   }
   if (typeof parsed.readFromLastPrompt === "boolean") {
     preferences.readFromLastPrompt = parsed.readFromLastPrompt;
