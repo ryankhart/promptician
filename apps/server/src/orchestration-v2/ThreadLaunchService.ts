@@ -19,6 +19,7 @@ import {
   type OrchestrationV2LinkOrigin,
   type OrchestrationV2ProviderThreadNativeMetadata,
   type OrchestrationV2ThreadProjection,
+  type OrchestrationV2ThreadLaunchWorkspaceStrategy,
   type ProviderDriverKind,
   type ProviderInteractionMode,
   type ThreadToolOverrides,
@@ -83,20 +84,7 @@ const BRANCH_NAME_TIMEOUT = "20 seconds";
 const AUTO_WORKSPACE_TIMEOUT = "15 seconds";
 const ACTIVE_RUN_STATUSES = new Set(["queued", "preparing", "starting", "running", "waiting"]);
 
-export type ThreadLaunchWorkspaceStrategy =
-  | { readonly type: "root"; readonly branch?: string | undefined }
-  | {
-      readonly type: "existing_worktree";
-      readonly worktreePath: string;
-      readonly branch?: string | undefined;
-    }
-  | {
-      readonly type: "worktree";
-      readonly baseRef: string;
-      readonly branch?: string | undefined;
-      readonly startFromOrigin?: boolean | undefined;
-      readonly repositories?: ReadonlyArray<{ readonly path: string }> | undefined;
-    };
+export type ThreadLaunchWorkspaceStrategy = OrchestrationV2ThreadLaunchWorkspaceStrategy;
 
 export interface ThreadLaunchInitialMessage {
   readonly messageId?: MessageId;
@@ -307,6 +295,7 @@ export class ThreadLaunchService extends Context.Service<
      */
     readonly chooseAutoWorkspaceStrategy: (
       input: Pick<ThreadLaunchInput, "commandId" | "projectId" | "workspaceStrategy"> & {
+        readonly autoWorkspace: boolean;
         readonly text: string;
       },
     ) => Effect.Effect<ThreadLaunchWorkspaceStrategy>;
@@ -1931,21 +1920,31 @@ const make = Effect.gen(function* () {
     Effect.fn("ThreadLaunchService.chooseAutoWorkspaceStrategy")(function* (input) {
       const strategy = input.workspaceStrategy;
       const chooseWorkspace = textGeneration.chooseThreadWorkspace;
-      if (
-        chooseWorkspace === undefined ||
-        strategy.type === "existing_worktree" ||
-        input.text.trim().length === 0
-      ) {
-        return strategy;
-      }
+      if (!input.autoWorkspace || strategy.type === "existing_worktree") return strategy;
+      const keepWorkspace = (reason: string): ThreadLaunchWorkspaceStrategy => ({
+        ...strategy,
+        autoDecision: { reason, fallback: true },
+      });
       const choose = Effect.gen(function* () {
-        const settings = yield* serverSettings.getSettings;
-        if (!settings.autoWorktreeEnabled) return strategy;
         if (Option.isSome(yield* receipts.getByCommandId(input.commandId))) return strategy;
+        const settings = yield* serverSettings.getSettings;
+        if (!settings.autoWorktreeEnabled)
+          return keepWorkspace(
+            "Auto was turned off before this task was sent. Kept the requested workspace.",
+          );
+        if (chooseWorkspace === undefined)
+          return keepWorkspace(
+            "The provider could not choose a workspace. Kept the requested workspace.",
+          );
+        if (input.text.trim().length === 0)
+          return keepWorkspace(
+            "There was no task text for Auto to assess. Kept the requested workspace.",
+          );
         if (yield* managedFolders.isScratchProject(input.projectId)) return strategy;
         if (yield* isNonGitProject(input.projectId)) return strategy;
         const project = yield* projects.getById(input.projectId);
-        if (Option.isNone(project)) return strategy;
+        if (Option.isNone(project))
+          return keepWorkspace("Auto could not find the project. Kept the requested workspace.");
         const workspaceRoot = project.value.workspaceRoot;
         const now = DateTime.toEpochMillis(yield* DateTime.now);
         const listed = (yield* threads.listProjectThreads({
@@ -1998,13 +1997,30 @@ const make = Effect.gen(function* () {
           workspace: choice.workspace,
           reason: choice.reason,
         });
-        if (choice.workspace === fallback) return strategy;
-        if (strategy.type === "worktree") return { type: "root" as const };
+        const reason = choice.reason.trim().slice(0, 200);
+        const keptDefault = choice.workspace === fallback && reason.length === 0;
+        const autoDecision = {
+          reason:
+            reason ||
+            (keptDefault
+              ? "The provider could not choose a workspace. Kept the requested workspace."
+              : "Auto chose this workspace."),
+          fallback: keptDefault,
+        };
+        if (choice.workspace === fallback) return { ...strategy, autoDecision };
+        if (strategy.type === "worktree") return { type: "root" as const, autoDecision };
         const baseRef = strategy.branch ?? (yield* git.currentBranch(workspaceRoot));
         return baseRef === null
-          ? strategy
+          ? {
+              ...strategy,
+              autoDecision: {
+                reason: "A new worktree needs a base branch. Kept the requested workspace.",
+                fallback: true,
+              },
+            }
           : {
               type: "worktree" as const,
+              autoDecision,
               baseRef,
               startFromOrigin: resolveProjectSettings(settings, input.projectId).settings
                 .newWorktreesStartFromOrigin,
@@ -2016,7 +2032,11 @@ const make = Effect.gen(function* () {
             projectId: input.projectId,
             commandId: input.commandId,
             cause: Cause.pretty(cause),
-          }).pipe(Effect.as(strategy)),
+          }).pipe(
+            Effect.as(
+              keepWorkspace("Auto could not choose a workspace. Kept the requested workspace."),
+            ),
+          ),
         ),
       );
     });

@@ -254,6 +254,9 @@ export function useThreadComposerState(input: {
   const acknowledgedMessages = useAtomValue(acknowledgedThreadMessagesAtom);
   const queuedMessagesByThreadKey = useThreadOutboxMessages();
   const dispatchingQueuedMessageIds = useAtomValue(dispatchingQueuedMessageIdsAtom);
+  const isDispatchingThreadCreation =
+    selectedThreadCreation !== null &&
+    dispatchingQueuedMessageIds[selectedThreadCreation.message.messageId] === true;
   const [feedbackSubmissionsByThreadKey, setFeedbackSubmissionsByThreadKey] = useState<
     Record<string, ReadonlyArray<CodexFeedbackSubmission>>
   >({});
@@ -1069,6 +1072,7 @@ export function useThreadComposerState(input: {
     selectedThreadQueueCount,
     selectedThreadQueuedMessages,
     dispatchingQueuedMessageId,
+    isDispatchingThreadCreation,
     activeWorkStartedAt,
     runlessWorkActive,
     extensionStatuses: deriveProviderExtensionStatuses(

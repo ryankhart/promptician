@@ -4,6 +4,7 @@
   "type": "module",
   "exports": {
     "./live-voice": "./src/liveVoice.ts",
+    "./auto-workspace": "./src/auto-workspace.ts",
     "./read-aloud": "./src/readAloud.ts",
     "./navigation-entries": {
       "types": "./src/navigationEntries.ts",

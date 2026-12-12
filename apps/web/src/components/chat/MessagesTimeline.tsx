@@ -117,6 +117,8 @@ import { type ThreadFindMatch } from "./threadFind";
 import { useThreadFindNavigation } from "./useThreadFindNavigation";
 import { TooltipProvider, TooltipScrollDismissArea } from "../ui/tooltip";
 import { WorktreeSetupCard } from "./WorktreeSetupCard";
+import { AutoWorkspaceOutcomeRow } from "./AutoWorkspaceOutcomeRow";
+import type { AutoWorkspaceOutcome } from "@t3tools/client-runtime/auto-workspace";
 import { useOpenPrLink } from "~/lib/openPullRequestLink";
 import { useMediaQuery } from "~/hooks/useMediaQuery";
 import { cn } from "~/lib/utils";
@@ -292,6 +294,8 @@ interface MessagesTimelineProps {
   onWorktreeSetupWorkLocally?: () => void;
   onOpenWorktreeSetupTerminal?: (terminalId: string) => void;
   isPreparingWorktree?: boolean;
+  choosingWorkspace?: boolean;
+  workspaceOutcomes?: ReadonlyArray<AutoWorkspaceOutcome>;
   isCompacting?: boolean;
   awaitingUser?: "approval" | "input" | null;
   /** Which request is waiting, so a second one of the same kind is announced too. */
@@ -428,6 +432,8 @@ const ConversationTimeline = memo(function ConversationTimeline({
   providerStartingLabel = null,
   providerStarting = null,
   worktreeSetup = null,
+  choosingWorkspace = false,
+  workspaceOutcomes,
   footer = null,
   footerStatus = null,
   onCancelWorktreeSetup,
@@ -1407,6 +1413,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
       .map((approval) => [approval.requestId, approval]),
   );
   const sharedState: TimelineRowSharedState = {
+    workspaceOutcomes,
     pendingApprovals: pendingApprovalsByRequestId,
     respondingRequestIds,
     canOperateThread,
@@ -1468,6 +1475,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
       ? worktreeSetup
       : null;
   const activityState: TimelineRowActivityState = {
+    choosingWorkspace,
     isWorking,
     isCompacting: compactionAwaitingRow,
     isRevertingCheckpoint,
@@ -2144,6 +2152,9 @@ const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: Time
       {row.kind === "attempt-fold" ? <AttemptFoldTimelineRow row={row} /> : null}
       {row.kind === "context-compaction" ? <ContextCompactionTimelineRow row={row} /> : null}
       {row.kind === "message" && row.message.role === "user" ? <UserMessageRow row={row} /> : null}
+      {row.kind === "message" && row.message.role === "user" ? (
+        <WorkspaceOutcomeForMessage messageId={row.message.id} />
+      ) : null}
       {row.kind === "message" && row.message.role === "assistant" ? (
         <AssistantTimelineRow row={row} />
       ) : null}
@@ -2159,6 +2170,12 @@ const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: Time
     </div>
   );
 });
+
+function WorkspaceOutcomeForMessage({ messageId }: { messageId: MessageId }) {
+  const ctx = use(TimelineRowCtx);
+  const outcome = ctx.workspaceOutcomes?.find((choice) => choice.messageId === messageId);
+  return outcome ? <AutoWorkspaceOutcomeRow outcome={outcome} /> : null;
+}
 
 function WorktreeSetupTimelineRow({
   row,

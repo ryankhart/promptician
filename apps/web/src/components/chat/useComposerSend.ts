@@ -1112,7 +1112,8 @@ export function useComposerSend(input: ComposerSendInput) {
       const showsWait = isCurrentRouteThread();
       if (showsWait) {
         beginLocalDispatch({
-          preparingWorktree: true,
+          preparingWorktree: !sendsAutoWorkspace,
+          choosingWorkspace: false,
           submissionIntent:
             submissionIntent === "background" && !isLocalDraftThread
               ? "foreground"
@@ -1451,6 +1452,7 @@ export function useComposerSend(input: ComposerSendInput) {
       beginLocalDispatch({
         providerInstanceId: ctxSelectedModelSelection.instanceId,
         preparingWorktree: multipleModelSelections !== null || Boolean(baseBranchForWorktree),
+        choosingWorkspace: sendsAutoWorkspace,
         submissionIntent:
           submissionIntent === "background" && !isLocalDraftThread
             ? "foreground"

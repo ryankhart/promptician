@@ -40,6 +40,7 @@ import {
   snoozeWakeLabel,
 } from "@t3tools/client-runtime/state/thread-settled";
 import type { WorktreeSetupCardProps } from "./worktree-setup-card";
+import type { AutoWorkspaceOutcome } from "@t3tools/client-runtime/auto-workspace";
 import type { ComposerTextPaste } from "../../native/T3ComposerEditor.types";
 import { type EnvironmentConnectionPhase } from "@t3tools/client-runtime/connection";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
@@ -282,6 +283,7 @@ export interface ThreadDetailScreenProps {
     readonly liveVoiceStarting?: boolean;
   };
   readonly worktreeSetup?: WorktreeSetupCardProps | null;
+  readonly workspaceOutcomes?: ReadonlyArray<AutoWorkspaceOutcome>;
   readonly canOperateThread: boolean;
   readonly selectedThread: EnvironmentThreadShell;
   /** Use this for detail reads; it stays null until queued creation reaches the server. */
@@ -306,6 +308,8 @@ export interface ThreadDetailScreenProps {
     | {
         readonly kind: "preparing";
         readonly preparingWorktree: boolean;
+        readonly choosingWorkspace: boolean;
+        readonly waitingForDelivery: boolean;
         readonly serverOwned: boolean;
       }
     | { readonly kind: "failed"; readonly reason: string; readonly onEditTask: () => void }
@@ -1021,8 +1025,16 @@ function ThreadDetailBody(
     }
     if (props.creationState?.kind === "preparing") {
       // The feed shows worktree setup in place, so only a plain start needs the pill.
-      if (props.worktreeSetup || props.creationState.preparingWorktree) return null;
-      return { kind: "preparing", label: gt`Starting…` };
+      if (
+        props.worktreeSetup ||
+        props.creationState.preparingWorktree ||
+        props.creationState.choosingWorkspace
+      )
+        return null;
+      return {
+        kind: "preparing",
+        label: props.creationState.waitingForDelivery ? gt`Queued` : gt`Starting…`,
+      };
     }
     if (props.creationState?.kind === "failed") {
       return null;
@@ -1908,6 +1920,11 @@ function ThreadDetailBody(
                         ) : null
                       }
                       worktreeSetup={props.worktreeSetup}
+                      workspaceOutcomes={props.workspaceOutcomes}
+                      choosingWorkspace={
+                        props.creationState?.kind === "preparing" &&
+                        props.creationState.choosingWorkspace
+                      }
                       preparingWorktree={
                         props.creationState?.kind === "preparing" &&
                         props.creationState.preparingWorktree &&

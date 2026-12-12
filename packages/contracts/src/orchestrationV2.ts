@@ -882,19 +882,27 @@ export const OrchestrationV2RunBackgroundWorkCancelled = Schema.Struct({
 export type OrchestrationV2RunBackgroundWorkCancelled =
   typeof OrchestrationV2RunBackgroundWorkCancelled.Type;
 
+const AutoWorkspaceDecision = Schema.Struct({
+  reason: Schema.String.check(Schema.isMaxLength(200)),
+  fallback: Schema.Boolean,
+});
+
 export const OrchestrationV2ThreadLaunchWorkspaceStrategy = Schema.Union([
   Schema.Struct({
     type: Schema.Literal("root"),
     branch: Schema.optional(GitRefName),
+    autoDecision: Schema.optional(AutoWorkspaceDecision),
   }),
   Schema.Struct({
     type: Schema.Literal("existing_worktree"),
     worktreePath: TrimmedNonEmptyString,
     branch: Schema.optional(GitRefName),
+    autoDecision: Schema.optional(AutoWorkspaceDecision),
   }),
   Schema.Struct({
     type: Schema.Literal("worktree"),
     baseRef: GitRefName,
+    autoDecision: Schema.optional(AutoWorkspaceDecision),
     branch: Schema.optional(GitRefName),
     startFromOrigin: Schema.optional(Schema.Boolean),
     repositories: Schema.optional(

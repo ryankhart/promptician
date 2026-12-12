@@ -23319,5 +23319,12 @@
   "8a7fde7c3ead39fc": "Review guide ready",
   "6d7f7e9d1c304fbf": "Review guide failed",
   "3c0251c48f1b09b1": "Open guide",
-  "f105ebba00bd4f07": "Could not start a review guide"
+  "f105ebba00bd4f07": "Could not start a review guide",
+  "0f29f363d8827a1f": "Creating new worktree…",
+  "0ad0bcff43d2ef71": "Using project folder",
+  "f05d4edd36137ca7": "Using new worktree",
+  "c625f80c556fe02c": "Preparing workspace",
+  "f7660a2d3c0b87e2": "Auto used the default workspace.",
+  "c8bf67c09ed125d6": "Choosing where to work…",
+  "8bb62b15f2074b47": "Preparing workspace…"
 }

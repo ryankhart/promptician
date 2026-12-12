@@ -97,6 +97,7 @@ import {
   stagePendingTerminalLaunch,
 } from "../terminal/terminalLaunchContext";
 import type { ThreadDetailScreenProps } from "./ThreadDetailScreen";
+import { autoWorkspaceOutcomes } from "@t3tools/client-runtime/auto-workspace";
 import { ThreadScreenBinding, ThreadScreenFallback, ThreadScreenHost } from "./ThreadScreenHost";
 import { draftRouteIdentity } from "./thread-route-state";
 import { NewTaskDraftRouteScreen, type NewTaskDraftRouteParams } from "./NewTaskDraftRouteScreen";
@@ -1382,7 +1383,17 @@ function ThreadRouteContent(
   const creationState = ((): ThreadDetailScreenProps["creationState"] => {
     if (selectedThreadCreation === null) {
       return awaitingBootstrapTurn
-        ? { kind: "preparing", preparingWorktree: true, serverOwned: true }
+        ? {
+            kind: "preparing",
+            preparingWorktree:
+              selectedThreadDetail?.runs.some(
+                (run) =>
+                  run.status === "preparing" && run.workspacePreparation?.type === "worktree",
+              ) ?? false,
+            choosingWorkspace: false,
+            waitingForDelivery: false,
+            serverOwned: true,
+          }
         : null;
     }
     if (selectedThreadCreation.outcome?.kind === "failed") {
@@ -1394,7 +1405,17 @@ function ThreadRouteContent(
     }
     return {
       kind: "preparing",
-      preparingWorktree: selectedThreadCreation.message.creation?.workspaceMode === "worktree",
+      preparingWorktree:
+        composer.isDispatchingThreadCreation &&
+        selectedThreadCreation.message.creation?.autoWorkspace !== true &&
+        selectedThreadCreation.message.creation?.workspaceMode === "worktree",
+      choosingWorkspace:
+        selectedThreadCreation.outcome === null &&
+        composer.isDispatchingThreadCreation &&
+        selectedThreadCreation.message.creation?.autoWorkspace === true &&
+        !selectedThreadDetail?.runs.some((run) => run.workspacePreparation?.autoDecision),
+      waitingForDelivery:
+        selectedThreadCreation.outcome === null && !composer.isDispatchingThreadCreation,
       serverOwned: false,
     };
   })();
@@ -1458,7 +1479,8 @@ function ThreadRouteContent(
 
   const requiresWorktreePath =
     selectedThreadDetail === null ||
-    selectedThreadCreation?.message.creation?.workspaceMode === "worktree" ||
+    (selectedThreadCreation?.message.creation?.autoWorkspace !== true &&
+      selectedThreadCreation?.message.creation?.workspaceMode === "worktree") ||
     selectedThreadDetail.runs.findLast((run) => run.workspacePreparation !== undefined)
       ?.workspacePreparation?.type === "worktree";
   const serverConfig = routeEnvironmentRuntime?.serverConfig ?? null;
@@ -1540,6 +1562,10 @@ function ThreadRouteContent(
         extensionStatuses={composer.extensionStatuses}
         providerSubagentStatus={composer.providerSubagentStatus}
         creationState={creationState}
+        workspaceOutcomes={autoWorkspaceOutcomes(
+          selectedThreadDetail?.runs ?? [],
+          selectedThreadDetail?.turnItems ?? [],
+        )}
         worktreeSetup={
           worktreeSetup
             ? {

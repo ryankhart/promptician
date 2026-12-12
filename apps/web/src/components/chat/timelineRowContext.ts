@@ -1,4 +1,5 @@
 import type { ToolCallDiffTarget } from "../../diffPanelStore";
+import type { AutoWorkspaceOutcome } from "@t3tools/client-runtime/auto-workspace";
 import type { SideThreadOpenIntent } from "@t3tools/client-runtime/side-thread";
 import type { ThreadRunSummary } from "@t3tools/client-runtime/state/models";
 import type {
@@ -76,6 +77,7 @@ export interface TurnItemSource {
 }
 
 export interface TimelineRowSharedState {
+  workspaceOutcomes?: ReadonlyArray<AutoWorkspaceOutcome> | undefined;
   searchMessageId: MessageId | null;
   pendingApprovals: ReadonlyMap<RuntimeRequestId, PendingApproval>;
   respondingRequestIds: ReadonlyArray<RuntimeRequestId>;
@@ -142,6 +144,7 @@ export interface TimelineRowSharedState {
 }
 
 export interface TimelineRowActivityState {
+  choosingWorkspace?: boolean;
   isWorking: boolean;
   isCompacting: boolean;
   isRevertingCheckpoint: boolean;

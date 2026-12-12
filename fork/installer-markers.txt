@@ -38,6 +38,7 @@ from another device, such as their phone
 subscribeResourceStats
 dataAgentSection
 ThreadLaunchService.chooseAutoWorkspaceStrategy
+Choosing where to work
 Edge voices
 t3code:sidebar:clear-pinned
 pinned-thread-scroll

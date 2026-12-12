@@ -56,6 +56,8 @@ import {
   ThreadModelSwitchDivider,
 } from "./thread-handoff-row";
 import { GuestBubbleTint, GuestMessageName } from "./guestMessageStyle";
+import { AutoWorkspaceOutcomeRow } from "./AutoWorkspaceOutcomeRow";
+import type { AutoWorkspaceOutcome } from "@t3tools/client-runtime/auto-workspace";
 import { ThreadGuestPendingMessage, useThreadGuestShare } from "./ThreadGuestShareBar";
 import { LinkRequestCard } from "./LinkRequestCard";
 import { FeedbackRequestCard } from "./FeedbackRequestCard";
@@ -466,6 +468,8 @@ export interface ThreadFeedProps {
   readonly windowsHost?: boolean;
   readonly worktreeSetup?: WorktreeSetupCardProps | null;
   readonly preparingWorktree?: boolean;
+  readonly choosingWorkspace?: boolean;
+  readonly workspaceOutcomes?: ReadonlyArray<AutoWorkspaceOutcome>;
   readonly queuedMessages: ReadonlyArray<QueuedThreadMessage>;
   readonly dispatchingMessageId: MessageId | null;
   readonly onEditPendingMessage: ((message: QueuedThreadMessage) => void) | null;
@@ -4310,7 +4314,10 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   const [groupFeed] = useState(createThreadFeedGrouping);
   const groupedFeed = groupFeed(presentedFeed, {
     workflowOpeningMessageId: workflowOpening?.messageId,
-    setupAnchorIndex: props.worktreeSetup || props.preparingWorktree ? setupAnchorIndex : undefined,
+    setupAnchorIndex:
+      props.worktreeSetup || props.preparingWorktree || props.choosingWorkspace
+        ? setupAnchorIndex
+        : undefined,
   });
   // The list reads its initial scroll once, so later rows cannot move a feed that opened at its end.
   const [resumeScroll] = useState(() =>
@@ -4331,6 +4338,8 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   const catchUp = props.catchUp ?? null;
   const historyLoading = props.historyControls?.loading ?? false;
   const listExtraData = {
+    workspaceOutcomes: props.workspaceOutcomes,
+    choosingWorkspace: props.choosingWorkspace,
     appearance: listAppearanceData,
     gapRowsKey,
     gapLoading: gapSeamsByRow.size > 0 && historyLoading,
@@ -5239,7 +5248,19 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             workspaceRoot: props.workspaceRoot,
             workflowOpening,
           })}
-          {props.worktreeSetup && info.index === setupAnchorIndex ? (
+          {info.item.type === "message" && info.item.message.role === "user"
+            ? props.workspaceOutcomes
+                ?.filter(
+                  (outcome) =>
+                    info.item.type === "message" && outcome.messageId === info.item.message.id,
+                )
+                .map((outcome) => (
+                  <AutoWorkspaceOutcomeRow key={outcome.messageId} outcome={outcome} />
+                ))
+            : null}
+          {props.choosingWorkspace && info.index === setupAnchorIndex ? (
+            <WorktreePreparingHeader choosing />
+          ) : props.worktreeSetup && info.index === setupAnchorIndex ? (
             <WorktreeSetupCard
               key={props.threadId}
               {...props.worktreeSetup}
@@ -5425,7 +5446,9 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             ListHeaderComponent={
               <>
                 {usesNativeAutomaticInsets ? null : <View style={{ height: topContentInset }} />}
-                {setupAnchorIndex < 0 && props.worktreeSetup ? (
+                {setupAnchorIndex < 0 && props.choosingWorkspace ? (
+                  <WorktreePreparingHeader choosing />
+                ) : setupAnchorIndex < 0 && props.worktreeSetup ? (
                   <WorktreeSetupCard
                     key={props.threadId}
                     {...props.worktreeSetup}

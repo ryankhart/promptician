@@ -1123,6 +1123,7 @@ export async function waitForRevertedMessage(
 
 export interface LocalDispatchSnapshot {
   startedAt: string;
+  choosingWorkspace?: boolean;
   preparingWorktree: boolean;
   submissionIntent: ComposerSubmissionIntent;
   /** The send's provider; the thread still names the previous one until the server switches. */
@@ -1141,6 +1142,7 @@ export function createLocalDispatchSnapshot(
   options?: {
     environmentId?: EnvironmentId;
     preparingWorktree?: boolean;
+    choosingWorkspace?: boolean;
     latestUserMessageId?: ChatMessage["id"] | null;
     submissionIntent?: ComposerSubmissionIntent;
     providerInstanceId?: ProviderInstanceId;
@@ -1154,6 +1156,7 @@ export function createLocalDispatchSnapshot(
       environmentId === undefined ? Date.now() : toServerClock(environmentId, Date.now()),
     ).toISOString(),
     preparingWorktree: Boolean(options?.preparingWorktree),
+    ...(options?.choosingWorkspace ? { choosingWorkspace: true } : {}),
     submissionIntent: options?.submissionIntent ?? "foreground",
     providerInstanceId: options?.providerInstanceId ?? null,
     latestUserMessageId: options?.latestUserMessageId ?? null,

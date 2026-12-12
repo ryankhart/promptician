@@ -387,7 +387,7 @@ export function WorktreePreparingHeader() {
           iosRenderer="label"
           layout={{ flex: 1 }}
         >
-          {m(msg("Setting up worktree…"))}
+          {m(msg("Preparing workspace…"))}
         </Text>
       </View>
       <View layout={{ height: 1 }} style={{ background: theme.border }} />

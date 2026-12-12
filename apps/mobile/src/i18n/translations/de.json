@@ -14233,5 +14233,14 @@
   "1ab119761e56e578": "Legt helle und dunkle Darstellung fest",
   "24acaf6376f08666": ["Design ", ["theme"]],
   "fc81bc22e1922b68": ["Darstellung ", ["mode"]],
-  "8d545d54c0a9e950": "Die Befehle, Bearbeitungen und Suchen ausblenden, die Agenten ausführen. „Erfolgreiche ausblenden“ behält Fehler. „Zen“ zeigt nur endgültige Antworten. Genehmigungen, Fragen und Fehler werden immer angezeigt."
+  "8d545d54c0a9e950": "Die Befehle, Bearbeitungen und Suchen ausblenden, die Agenten ausführen. „Erfolgreiche ausblenden“ behält Fehler. „Zen“ zeigt nur endgültige Antworten. Genehmigungen, Fragen und Fehler werden immer angezeigt.",
+  "87fe1bf96a0e070f": "Auto hat den Standardarbeitsbereich verwendet.",
+  "d448a169ced0e6b7": "Arbeitsbereich wird vorbereitet…",
+  "0f29f363d8827a1f": "Neuer Worktree wird erstellt…",
+  "0ad0bcff43d2ef71": "Projektordner wird verwendet",
+  "f05d4edd36137ca7": "Neuer Worktree wird verwendet",
+  "0a30fc319706eac6": [["label"], ". Details zur Arbeitsbereichsauswahl anzeigen."],
+  "29e26b574158da19": "Arbeitsbereichsauswahl",
+  "f7660a2d3c0b87e2": "Auto hat den Standardarbeitsbereich verwendet.",
+  "45502bb021f7116c": "Arbeitsort wird ausgewählt…"
 }

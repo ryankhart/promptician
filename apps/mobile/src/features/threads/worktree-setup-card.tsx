@@ -239,17 +239,21 @@ const PREPARING_STAGES: ReadonlyArray<WorktreeSetupStage> = WORKTREE_SETUP_STAGE
   tail: [],
 }));
 
-export function WorktreePreparingHeader() {
+export function WorktreePreparingHeader({ choosing = false }: { choosing?: boolean }) {
   const gt = useGT();
   return (
     <View className="py-1">
       <View className="min-h-11 flex-row items-center border-b border-border px-1">
-        <HeaderLabel label={gt`Setting up worktree…`} active />
+        <HeaderLabel
+          label={choosing ? gt`Choosing where to work…` : gt`Preparing workspace…`}
+          active
+        />
       </View>
       <View className="pt-1 pb-2">
-        {PREPARING_STAGES.map((stage) => (
-          <StageRow key={stage.id} stage={stage} scriptName={null} now={0} compact />
-        ))}
+        {!choosing &&
+          PREPARING_STAGES.map((stage) => (
+            <StageRow key={stage.id} stage={stage} scriptName={null} now={0} compact />
+          ))}
       </View>
     </View>
   );

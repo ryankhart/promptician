@@ -13976,5 +13976,14 @@
   "1ab119761e56e578": "Sets both light and dark appearances",
   "24acaf6376f08666": [["theme"], " theme"],
   "fc81bc22e1922b68": [["mode"], " appearance"],
-  "8d545d54c0a9e950": "Hide the commands, edits, and searches agents run. Hide successful keeps failures. Zen shows only final answers. Approvals, questions, and errors always show."
+  "8d545d54c0a9e950": "Hide the commands, edits, and searches agents run. Hide successful keeps failures. Zen shows only final answers. Approvals, questions, and errors always show.",
+  "87fe1bf96a0e070f": "Auto used the default workspace.",
+  "d448a169ced0e6b7": "Preparing workspace…",
+  "0f29f363d8827a1f": "Creating new worktree…",
+  "0ad0bcff43d2ef71": "Using project folder",
+  "f05d4edd36137ca7": "Using new worktree",
+  "0a30fc319706eac6": [["label"], ". Show workspace choice details."],
+  "29e26b574158da19": "Workspace choice",
+  "f7660a2d3c0b87e2": "Auto used the default workspace.",
+  "45502bb021f7116c": "Choosing where to work…"
 }

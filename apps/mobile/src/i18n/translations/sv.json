@@ -14043,5 +14043,14 @@
   "1ab119761e56e578": "Anger både ljust och mörkt utseende",
   "24acaf6376f08666": ["Temat ", ["theme"]],
   "fc81bc22e1922b68": ["Utseende ", ["mode"]],
-  "8d545d54c0a9e950": "Dölj kommandon, redigeringar och sökningar som agenter kör. Dölj lyckade behåller misslyckanden. Zen visar bara slutliga svar. Godkännanden, frågor och fel visas alltid."
+  "8d545d54c0a9e950": "Dölj kommandon, redigeringar och sökningar som agenter kör. Dölj lyckade behåller misslyckanden. Zen visar bara slutliga svar. Godkännanden, frågor och fel visas alltid.",
+  "87fe1bf96a0e070f": "Auto använde standardarbetsytan.",
+  "d448a169ced0e6b7": "Förbereder arbetsyta…",
+  "0f29f363d8827a1f": "Skapar nytt worktree…",
+  "0ad0bcff43d2ef71": "Använder projektmappen",
+  "f05d4edd36137ca7": "Använder nytt worktree",
+  "0a30fc319706eac6": [["label"], ". Visa detaljer om valet av arbetsyta."],
+  "29e26b574158da19": "Val av arbetsyta",
+  "f7660a2d3c0b87e2": "Auto använde standardarbetsytan.",
+  "45502bb021f7116c": "Väljer var arbetet ska ske…"
 }

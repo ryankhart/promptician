@@ -1,6 +1,7 @@
 import { paragraphSeparator } from "@t3tools/shared/composerParagraph";
 import { useInlineQuestion } from "./chat/useInlineQuestion";
 import { m } from "../i18n/messages";
+import { autoWorkspaceOutcomes } from "@t3tools/client-runtime/auto-workspace";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { T, useGT, useMessages, plural, part as gtPart } from "gt-react";
 import { ChildThreadApprovals } from "./chat/ChildThreadApprovals";
@@ -1794,6 +1795,7 @@ export default function ChatView(props: ChatViewProps) {
     resetLocalDispatch,
     localDispatchStartedAt,
     isPreparingWorktree: isLocallyPreparingWorktree,
+    isChoosingWorkspace,
     isSendBusy,
     localDispatchProviderInstanceId,
     backgroundSubmissionPending,
@@ -4457,6 +4459,11 @@ export default function ChatView(props: ChatViewProps) {
                     : {})}
                   {...(onOpenWorktreeSetupTerminal ? { onOpenWorktreeSetupTerminal } : {})}
                   isPreparingWorktree={isPreparingWorktree}
+                  choosingWorkspace={isChoosingWorkspace}
+                  workspaceOutcomes={autoWorkspaceOutcomes(
+                    serverProjection?.runs ?? [],
+                    serverProjection?.turnItems ?? [],
+                  )}
                   footer={
                     questionId === null ? (
                       timelineFooter
@@ -4698,7 +4705,7 @@ export default function ChatView(props: ChatViewProps) {
                                             : threadDetailLoading
                                               ? gt`Messages loading`
                                               : worktreeSetupBlocksSend
-                                                ? gt`Preparing worktree`
+                                                ? gt`Preparing workspace`
                                                 : projectCloneSendBlockReason))
                                 }
                                 isPreparingWorktree={isPreparingWorktree && !sendQueuesBehindSetup}

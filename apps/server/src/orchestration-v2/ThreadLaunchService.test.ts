@@ -1,6 +1,7 @@
 import * as DocumentText from "../provider/DocumentText.ts";
 import * as Scheduler from "../scheduling/Scheduler.ts";
 import * as WorktreeSetupTracker from "../project/WorktreeSetupTracker.ts";
+import { autoWorkspaceOutcomes } from "../../../../packages/client-runtime/src/auto-workspace.ts";
 import * as ProjectCloneTracker from "../project/ProjectCloneTracker.ts";
 import * as TerminalManager from "../terminal/Manager.ts";
 import * as CheckpointStore from "../checkpointing/CheckpointStore.ts";
@@ -1225,6 +1226,7 @@ it.effect("auto worktree moves an unpicked new thread into a worktree off the ch
       }),
     );
     const strategy = yield* launches.chooseAutoWorkspaceStrategy({
+      autoWorkspace: true,
       commandId: CommandId.make("command:auto:new"),
       projectId,
       workspaceStrategy: { type: "root" },
@@ -1234,6 +1236,7 @@ it.effect("auto worktree moves an unpicked new thread into a worktree off the ch
       type: "worktree",
       baseRef: "main",
       startFromOrigin: true,
+      autoDecision: { reason: "Another chat edits the folder.", fallback: false },
     });
     const request = harness.chooseThreadWorkspace.mock.calls[0]?.[0];
     assert.equal(request?.message, "Add a settings toggle");
@@ -1254,12 +1257,26 @@ it.effect("auto worktree moves an unpicked worktree thread back to the project f
   return Effect.gen(function* () {
     const launches = yield* ThreadLaunch.ThreadLaunchService;
     const strategy = yield* launches.chooseAutoWorkspaceStrategy({
+      autoWorkspace: true,
       commandId: CommandId.make("command:auto:question"),
       projectId,
       workspaceStrategy: { type: "worktree", baseRef: "main" },
       text: "What does the parser do?",
     });
-    assert.deepStrictEqual(strategy, { type: "root" });
+    assert.deepStrictEqual(strategy, {
+      type: "root",
+      autoDecision: { reason: "Only a question.", fallback: false },
+    });
+    const launched = yield* launches.launch(
+      launchInput({
+        command: "command:auto:question",
+        thread: "thread:auto:question",
+        workspace: strategy,
+        message: "What does the parser do?",
+      }),
+    );
+    const projection = yield* preparationSettled(launched.threadId);
+    assert.deepStrictEqual(projection.runs[0]?.workspacePreparation, strategy);
   }).pipe(Effect.provide(harness.layer));
 });
 
@@ -1270,13 +1287,30 @@ it.effect("auto worktree leaves the workspace alone while it is off", () => {
   return Effect.gen(function* () {
     const launches = yield* ThreadLaunch.ThreadLaunchService;
     const strategy = yield* launches.chooseAutoWorkspaceStrategy({
+      autoWorkspace: true,
       commandId: CommandId.make("command:auto:off"),
       projectId,
       workspaceStrategy: { type: "root" },
       text: "Add a settings toggle",
     });
-    assert.deepStrictEqual(strategy, { type: "root" });
+    assert.deepStrictEqual(strategy, {
+      type: "root",
+      autoDecision: {
+        reason: "Auto was turned off before this task was sent. Kept the requested workspace.",
+        fallback: true,
+      },
+    });
     assert.equal(harness.chooseThreadWorkspace.mock.calls.length, 0);
+    assert.deepStrictEqual(
+      yield* launches.chooseAutoWorkspaceStrategy({
+        autoWorkspace: false,
+        commandId: CommandId.make("command:auto:explicit"),
+        projectId,
+        workspaceStrategy: { type: "root" },
+        text: "Add a settings toggle",
+      }),
+      { type: "root" },
+    );
   }).pipe(Effect.provide(harness.layer));
 });
 
@@ -1288,10 +1322,20 @@ it.effect("auto worktree keeps a retried launch's workspace and a failed choice'
   });
   return Effect.gen(function* () {
     const launches = yield* ThreadLaunch.ThreadLaunchService;
+    const originalWorkspace = {
+      type: "root" as const,
+      autoDecision: { reason: "Only a question.", fallback: false },
+    };
     yield* launches.launch(
-      launchInput({ command: "command:auto:retry", thread: "thread:auto:retry", message: "Hi" }),
+      launchInput({
+        command: "command:auto:retry",
+        thread: "thread:auto:retry",
+        message: "Hi",
+        workspace: originalWorkspace,
+      }),
     );
     const retried = yield* launches.chooseAutoWorkspaceStrategy({
+      autoWorkspace: true,
       commandId: CommandId.make("command:auto:retry"),
       projectId,
       workspaceStrategy: { type: "root" },
@@ -1299,14 +1343,51 @@ it.effect("auto worktree keeps a retried launch's workspace and a failed choice'
     });
     assert.deepStrictEqual(retried, { type: "root" });
     assert.equal(harness.chooseThreadWorkspace.mock.calls.length, 0);
+    const replayed = yield* launches.launch(
+      launchInput({
+        command: "command:auto:retry",
+        thread: "thread:auto:retry",
+        message: "Hi",
+        workspace: retried,
+      }),
+    );
+    const threads = yield* ThreadManagement.ThreadManagementService;
+    assert.deepStrictEqual(
+      (yield* threads.getThreadProjection(replayed.threadId)).runs[0]?.workspacePreparation,
+      originalWorkspace,
+    );
     const failed = yield* launches.chooseAutoWorkspaceStrategy({
+      autoWorkspace: true,
       commandId: CommandId.make("command:auto:failed"),
       projectId,
       workspaceStrategy: { type: "root" },
       text: "Add a settings toggle",
     });
-    assert.deepStrictEqual(failed, { type: "root" });
+    assert.deepStrictEqual(failed, {
+      type: "root",
+      autoDecision: {
+        reason: "Auto could not choose a workspace. Kept the requested workspace.",
+        fallback: true,
+      },
+    });
     assert.equal(harness.chooseThreadWorkspace.mock.calls.length, 1);
+    harness.chooseThreadWorkspace.mockImplementationOnce(() =>
+      Effect.succeed({ workspace: "project_folder", reason: "" }),
+    );
+    const unsupported = yield* launches.chooseAutoWorkspaceStrategy({
+      autoWorkspace: true,
+      commandId: CommandId.make("command:auto:unsupported"),
+      projectId,
+      workspaceStrategy: { type: "root" },
+      text: "Explain the parser",
+    });
+    assert.deepStrictEqual(unsupported, {
+      type: "root",
+      autoDecision: {
+        reason: "The provider could not choose a workspace. Kept the requested workspace.",
+        fallback: true,
+      },
+    });
   }).pipe(Effect.provide(harness.layer));
 });
 
@@ -2489,16 +2570,18 @@ it.effect("shared intake preserves durable attachment bytes after a lost launch 
   }).pipe(Effect.provide(Layer.mergeAll(harness.layer, layerFiles)));
 });
 
-it.effect("cancels tracked setup before provider work is released", () =>
+it.effect("cancels and retries tracked setup before provider work is released", () =>
   Effect.gen(function* () {
     const entered = yield* Deferred.make<void>();
+    const reentered = yield* Deferred.make<void>();
     const renamed = yield* Deferred.make<void>();
+    let attempts = 0;
     const harness = makeHarness({
       renameBranch: (input) =>
         Deferred.succeed(renamed, undefined).pipe(Effect.as({ branch: input.newBranch })),
       runSetup: () =>
         Deferred.await(renamed).pipe(
-          Effect.andThen(Deferred.succeed(entered, undefined)),
+          Effect.andThen(Deferred.succeed(attempts++ === 0 ? entered : reentered, undefined)),
           Effect.andThen(Effect.never),
         ),
     });
@@ -2511,7 +2594,11 @@ it.effect("cancels tracked setup before provider work is released", () =>
         command: "launch:cancel-tracked",
         thread: "thread:cancel-tracked",
         message: "Start",
-        workspace: { type: "worktree", baseRef: "main" },
+        workspace: {
+          type: "worktree",
+          baseRef: "main",
+          autoDecision: { reason: "Independent feature.", fallback: false },
+        },
       });
       const launched = yield* launches.launch(input);
       yield* Deferred.await(entered);
@@ -2520,6 +2607,10 @@ it.effect("cancels tracked setup before provider work is released", () =>
       assert.equal((yield* tracker.get(launched.threadId))?.phase, "cancelled");
       const projection = yield* threads.getThreadProjection(launched.threadId);
       assert.equal(projection.runs[0]?.status, "failed");
+      assert.equal(
+        autoWorkspaceOutcomes(projection.runs, projection.turnItems)[0]?.phase,
+        "cancelled",
+      );
       assert.isNull(projection.thread.worktreePath);
       assert.deepEqual(harness.deleteLocalBranch.mock.calls[0]?.[0], {
         cwd: "/repo",
@@ -2527,6 +2618,15 @@ it.effect("cancels tracked setup before provider work is released", () =>
         force: true,
       });
       assert.isEmpty(yield* outbox.listByCommandId(CommandId.make(`${input.commandId}:release`)));
+      yield* launches.retryPreparation({
+        commandId: CommandId.make("launch:retry-cancelled"),
+        threadId: launched.threadId,
+        runId: projection.runs[0]!.id,
+      });
+      yield* Deferred.await(reentered);
+      const retrying = yield* threads.getThreadProjection(launched.threadId);
+      assert.equal(retrying.runs[0]?.status, "preparing");
+      assert.equal(autoWorkspaceOutcomes(retrying.runs, retrying.turnItems)[0]?.phase, "creating");
     }).pipe(Effect.provide(harness.layer));
   }),
 );

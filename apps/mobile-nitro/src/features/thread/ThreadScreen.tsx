@@ -28,6 +28,11 @@ import {
 import { threadErrorText } from "@t3tools/client-runtime/state/threads";
 import { workspacePreparationRetryRunIds } from "@t3tools/client-runtime/state/turn-item-presentation";
 import {
+  autoWorkspaceOutcomes,
+  type AutoWorkspaceOutcome,
+} from "@t3tools/client-runtime/auto-workspace";
+import { AutoWorkspaceOutcomeRow } from "./AutoWorkspaceOutcomeRow.tsx";
+import {
   buildThreadFeed,
   createThreadFeedCache,
   createWorkRowCopyCoordinator,
@@ -209,6 +214,7 @@ function entryCellType(entry: TimelineRow["entry"]): EntryCellType {
 type Rows = { [Type in EntryCellType]: TimelineRow } & {
   history: { readonly loading: boolean; readonly error: string | null; readonly hasMore: boolean };
   worktreeSetup: { readonly setup: WorktreeSetupCardProps | null; readonly chipCarried: boolean };
+  workspaceOutcome: AutoWorkspaceOutcome;
   pendingGuest: { readonly guestName: string; readonly message: ThreadGuestMessage };
 };
 
@@ -263,6 +269,9 @@ const renderers = {
     ) : (
       <WorktreeSetupCard {...item.data.setup} chipCarried={item.data.chipCarried} />
     ),
+  workspaceOutcome: ({ item }: { readonly item: { readonly data: AutoWorkspaceOutcome } }) => (
+    <AutoWorkspaceOutcomeRow outcome={item.data} />
+  ),
   pendingGuest: ({ item }: { readonly item: { readonly data: Rows["pendingGuest"] } }) => (
     <PendingGuestMessageRow guestName={item.data.guestName} message={item.data.message} />
   ),
@@ -382,6 +391,7 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
         >),
         history: sameHistoryRow,
         worktreeSetup: sameWorktreeSetupRow,
+        workspaceOutcome: (left, right) => JSON.stringify(left.data) === JSON.stringify(right.data),
         pendingGuest: samePendingGuestRow,
       },
     }),
@@ -1136,8 +1146,22 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
     };
 
     const listed: Array<ListItem<Rows>> = [];
+    const workspaceOutcomes = autoWorkspaceOutcomes(
+      projection?.runs ?? [],
+      projection?.turnItems ?? [],
+    );
     for (let index = 0; index < presented.length; index += 1) {
       listed.push(toRow(presented[index]!));
+      const entry = presented[index]!;
+      if (entry.type === "message" && entry.message.role === "user") {
+        const outcome = workspaceOutcomes.find((choice) => choice.messageId === entry.message.id);
+        if (outcome)
+          listed.push({
+            type: "workspaceOutcome",
+            key: `workspace-choice:${outcome.messageId}`,
+            data: outcome,
+          });
+      }
       if (index === setupAnchorIndex && (worktreeSetupProps !== null || preparingWorktree)) {
         listed.push({
           type: "worktreeSetup",
@@ -1200,6 +1224,13 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
             previous.type !== "pendingGuest" ||
             item.type !== "pendingGuest" ||
             !samePendingGuestRow(previous, item)
+          );
+        }
+        if (previous.type === "workspaceOutcome" || item.type === "workspaceOutcome") {
+          return (
+            previous.type !== "workspaceOutcome" ||
+            item.type !== "workspaceOutcome" ||
+            JSON.stringify(previous.data) !== JSON.stringify(item.data)
           );
         }
         return !sameEntryRow(previous, item);

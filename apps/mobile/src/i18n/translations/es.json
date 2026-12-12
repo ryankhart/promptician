@@ -14189,5 +14189,14 @@
   "1ab119761e56e578": "Define las apariencias clara y oscura",
   "24acaf6376f08666": ["Tema ", ["theme"]],
   "fc81bc22e1922b68": ["Apariencia ", ["mode"]],
-  "8d545d54c0a9e950": "Oculta los comandos, ediciones y búsquedas que ejecutan los agentes. Ocultar las correctas mantiene los fallos. Zen solo muestra las respuestas finales. Las aprobaciones, preguntas y errores siempre se muestran."
+  "8d545d54c0a9e950": "Oculta los comandos, ediciones y búsquedas que ejecutan los agentes. Ocultar las correctas mantiene los fallos. Zen solo muestra las respuestas finales. Las aprobaciones, preguntas y errores siempre se muestran.",
+  "87fe1bf96a0e070f": "Auto usó el espacio de trabajo predeterminado.",
+  "d448a169ced0e6b7": "Preparando el espacio de trabajo…",
+  "0f29f363d8827a1f": "Creando un nuevo worktree…",
+  "0ad0bcff43d2ef71": "Usando la carpeta del proyecto",
+  "f05d4edd36137ca7": "Usando un nuevo worktree",
+  "0a30fc319706eac6": [["label"], ". Mostrar detalles de la elección del espacio de trabajo."],
+  "29e26b574158da19": "Elección del espacio de trabajo",
+  "f7660a2d3c0b87e2": "Auto usó el espacio de trabajo predeterminado.",
+  "45502bb021f7116c": "Eligiendo dónde trabajar…"
 }
