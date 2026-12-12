@@ -7,6 +7,7 @@ import { v2Now, v2ThreadShell } from "./orchestrationV2TestFixtures.ts";
 import { sameQuietThread } from "./threadShell.ts";
 import {
   isThreadStalled,
+  QUIET_AGENT_ACTIVITY_STEP_MS,
   threadQuietSince,
   threadStallDeadlineMs,
   type ThreadStallInput,
@@ -15,6 +16,8 @@ import {
 const RUN_STARTED = "2026-12-06T10:00:00.000Z";
 const LAST_EVENT = "2026-12-06T10:05:00.000Z";
 const minutesAfterLastEvent = (minutes: number) => Date.parse(LAST_EVENT) + minutes * 60_000;
+/** When a 10-minute flag shows for a thread last active at LAST_EVENT. */
+const TEN_MINUTE_DEADLINE = minutesAfterLastEvent(10) + QUIET_AGENT_ACTIVITY_STEP_MS;
 
 function runtime(status: ThreadRuntimeSummary["status"]): ThreadRuntimeSummary {
   return {
@@ -40,9 +43,19 @@ const working: ThreadStallInput = {
 
 describe("isThreadStalled", () => {
   it("flags a running thread only once it has been quiet for the threshold", () => {
-    expect(isThreadStalled(working, 10, minutesAfterLastEvent(9.9))).toBe(false);
-    expect(isThreadStalled(working, 10, minutesAfterLastEvent(10))).toBe(true);
-    expect(threadStallDeadlineMs(working, 10)).toBe(minutesAfterLastEvent(10));
+    expect(isThreadStalled(working, 10, minutesAfterLastEvent(10))).toBe(false);
+    expect(isThreadStalled(working, 10, TEN_MINUTE_DEADLINE - 1)).toBe(false);
+    expect(isThreadStalled(working, 10, TEN_MINUTE_DEADLINE)).toBe(true);
+    expect(threadStallDeadlineMs(working, 10)).toBe(TEN_MINUTE_DEADLINE);
+  });
+
+  it("never flags early from an activity time a list held back", () => {
+    // Lists keep the older time through steps under QUIET_AGENT_ACTIVITY_STEP_MS, so the
+    // agent may really have acted that long after the time this row still shows.
+    const realLastStepMs = Date.parse(LAST_EVENT) + QUIET_AGENT_ACTIVITY_STEP_MS - 1;
+    const deadline = threadStallDeadlineMs(working, 1);
+    expect(deadline).not.toBeNull();
+    expect((deadline ?? 0) - realLastStepMs).toBeGreaterThanOrEqual(60_000);
   });
 
   it("clears as soon as the agent does something new", () => {
@@ -50,13 +63,13 @@ describe("isThreadStalled", () => {
       ...working,
       runtime: { ...runtime("running"), lastAgentActivityAt: "2026-12-06T10:14:00.000Z" },
     };
-    expect(isThreadStalled(active, 10, minutesAfterLastEvent(10))).toBe(false);
+    expect(isThreadStalled(active, 10, TEN_MINUTE_DEADLINE)).toBe(false);
   });
 
   it("ignores provider bookkeeping that only moves updatedAt", () => {
     // Codex reports token counts about every 30 seconds through a silent command.
     const ticking = { ...working, updatedAt: "2026-12-06T10:14:30.000Z" };
-    expect(isThreadStalled(ticking, 10, minutesAfterLastEvent(10))).toBe(true);
+    expect(isThreadStalled(ticking, 10, TEN_MINUTE_DEADLINE)).toBe(true);
     expect(threadQuietSince(ticking)).toBe(LAST_EVENT);
   });
 
@@ -87,7 +100,9 @@ describe("isThreadStalled", () => {
 
   it("dates a run with no work items yet from its start", () => {
     const quiet = { ...working, runtime: { ...runtime("running"), lastAgentActivityAt: null } };
-    expect(threadStallDeadlineMs(quiet, 1)).toBe(Date.parse(RUN_STARTED) + 60_000);
+    expect(threadStallDeadlineMs(quiet, 1)).toBe(
+      Date.parse(RUN_STARTED) + 60_000 + QUIET_AGENT_ACTIVITY_STEP_MS,
+    );
   });
 });
 

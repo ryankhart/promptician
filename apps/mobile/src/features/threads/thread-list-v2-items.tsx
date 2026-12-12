@@ -428,6 +428,7 @@ function ThreadListV2ShelfHeader(
   props: ThreadListV2ShelfHeaderProps & {
     readonly kind: keyof typeof SHELF_COPY;
     readonly note?: ReactNode;
+    readonly noteLabel?: string;
   },
 ) {
   const m = useMessages();
@@ -437,7 +438,11 @@ function ThreadListV2ShelfHeader(
   return (
     <Pressable
       accessibilityHint={m(props.expanded ? copy.collapse : copy.expand)}
-      accessibilityLabel={m(copy.count({ count: props.count }))}
+      accessibilityLabel={
+        props.noteLabel === undefined
+          ? m(copy.count({ count: props.count }))
+          : `${m(copy.count({ count: props.count }))}, ${props.noteLabel}`
+      }
       accessibilityRole="button"
       accessibilityState={{
         disabled: props.disabled,
@@ -469,6 +474,9 @@ function ThreadListV2ShelfHeader(
   );
 }
 
+const NO_THREADS: ReadonlyArray<EnvironmentThreadShell> = [];
+const NO_STALL_MINUTES: ReadonlyMap<EnvironmentId, number | null> = new Map();
+
 /** How many of `deadlinesMs` (epoch ms) have passed, re-rendering as each one passes. */
 function usePassedDeadlineCount(deadlinesMs: readonly number[]): number {
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -484,23 +492,25 @@ function usePassedDeadlineCount(deadlinesMs: readonly number[]): number {
   return passed;
 }
 
-/** "N stalled" beside the Working count, so a collapsed shelf still shows stuck runs. */
-function WorkingShelfStalledNote(props: {
-  readonly threads: ReadonlyArray<EnvironmentThreadShell>;
-  readonly stalledTurnFlagMinutesByEnvironmentId: ReadonlyMap<EnvironmentId, number | null>;
-}) {
-  const gt = useGT();
-  const deadlinesMs = props.threads.flatMap((thread) => {
+/** How many Working threads show Stalled right now, counted as their rows decide it. */
+function useStalledWorkingCount(
+  threads: ReadonlyArray<EnvironmentThreadShell>,
+  stalledTurnFlagMinutesByEnvironmentId: ReadonlyMap<EnvironmentId, number | null>,
+): number {
+  const deadlinesMs = threads.flatMap((thread) => {
     if (resolveThreadListV2RowStatus(thread) !== "working") return [];
     const deadline = threadStallDeadlineMs(
       thread,
-      props.stalledTurnFlagMinutesByEnvironmentId.get(thread.environmentId) ?? null,
+      stalledTurnFlagMinutesByEnvironmentId.get(thread.environmentId) ?? null,
     );
     // Host-clock deadline moved onto this device's clock, as the row does.
     return deadline === null ? [] : [deadline - toServerClock(thread.environmentId, 0)];
   });
-  const count = usePassedDeadlineCount(deadlinesMs);
-  if (count === 0) return null;
+  return usePassedDeadlineCount(deadlinesMs);
+}
+
+/** "N stalled" beside the Working count, so a collapsed shelf still shows stuck runs. */
+function WorkingShelfStalledNote(props: { readonly label: string }) {
   return (
     <View className="shrink-0 flex-row items-center gap-1">
       <SymbolView
@@ -509,7 +519,7 @@ function WorkingShelfStalledNote(props: {
         tintColorClassName="accent-warning-foreground"
         type="monochrome"
       />
-      <Text className="text-xs tabular-nums text-warning-foreground">{gt`${{ count }} stalled`}</Text>
+      <Text className="text-xs tabular-nums text-warning-foreground">{props.label}</Text>
     </View>
   );
 }
@@ -518,18 +528,18 @@ export const ThreadListV2WorkingShelfHeader = memo(function ThreadListV2WorkingS
   props: ThreadListV2WorkingShelfHeaderProps,
 ) {
   const { threads, stalledTurnFlagMinutesByEnvironmentId, ...headerProps } = props;
+  const gt = useGT();
+  const stalledCount = useStalledWorkingCount(
+    threads ?? NO_THREADS,
+    stalledTurnFlagMinutesByEnvironmentId ?? NO_STALL_MINUTES,
+  );
+  const stalledLabel = stalledCount > 0 ? gt`${{ count: stalledCount }} stalled` : undefined;
   return (
     <ThreadListV2ShelfHeader
       {...headerProps}
       kind="working"
-      note={
-        threads && stalledTurnFlagMinutesByEnvironmentId ? (
-          <WorkingShelfStalledNote
-            threads={threads}
-            stalledTurnFlagMinutesByEnvironmentId={stalledTurnFlagMinutesByEnvironmentId}
-          />
-        ) : null
-      }
+      note={stalledLabel === undefined ? null : <WorkingShelfStalledNote label={stalledLabel} />}
+      noteLabel={stalledLabel}
     />
   );
 });

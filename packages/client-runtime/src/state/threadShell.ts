@@ -20,6 +20,7 @@ import { sameData } from "./sameData.ts";
 import type { EnvironmentThreadShell, PendingSubagentRequest } from "./models.ts";
 import { delegatedChildIsWorking, presentThreadShell, threadRuntimeIsActive } from "./models.ts";
 import { hiddenThreadKeys, NO_HIDDEN_THREADS } from "./threadTagFilter.ts";
+import { QUIET_AGENT_ACTIVITY_STEP_MS } from "./threadStall.ts";
 import { type EnvironmentCatalogState, enabledEnvironmentIds } from "./connections.ts";
 import type { EnvironmentConnectionPhase } from "../connection/presentation.ts";
 import {
@@ -320,13 +321,6 @@ function sameQuietThreadShell(
     sameQuietThread(previous.source, next.source, threadRuntimeIsActive(next.runtime))
   );
 }
-
-/**
- * A running thread's agent-activity time moves with every streamed step. Moves under this
- * count as quiet, so lists redraw a busy thread at most about this often; it stays under the
- * shortest Stalled threshold (one minute), and the move after a real stall is always longer.
- */
-const QUIET_AGENT_ACTIVITY_STEP_MS = 30_000;
 
 function agentActivityMovedLittle(
   before: OrchestrationV2ThreadShell["lastAgentActivityAt"],

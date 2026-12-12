@@ -2,6 +2,13 @@ import * as DateTime from "effect/DateTime";
 
 import type { EnvironmentThreadShell } from "./models.ts";
 
+/**
+ * A running thread's agent-activity time moves with every streamed step. Lists treat moves
+ * under this as quiet and keep the older time, so they redraw a busy thread at most about this
+ * often; the stall deadline adds it back so a held time never flags a thread early.
+ */
+export const QUIET_AGENT_ACTIVITY_STEP_MS = 30_000;
+
 export type ThreadStallInput = Pick<
   EnvironmentThreadShell,
   | "updatedAt"
@@ -37,10 +44,9 @@ export function threadQuietSince(thread: Pick<ThreadStallInput, "updatedAt" | "r
 }
 
 /**
- * When a working thread counts as stalled, in the host's epoch ms, or null when
- * it can't stall: the flag is off, no run is starting or running (a waiting
- * run waits on background work), or the run waits on the user, on a child
- * thread or on its running subagents.
+ * Host epoch ms when a working thread counts as stalled, padded by the list's hold step so a
+ * held activity time never flags early. Null when the flag is off, no run is starting or
+ * running, or the run waits on the user, a child thread or its running subagents.
  */
 export function threadStallDeadlineMs(
   thread: ThreadStallInput,
@@ -58,7 +64,9 @@ export function threadStallDeadlineMs(
     return null;
   }
   const quietSinceMs = threadQuietSinceMs(thread);
-  return quietSinceMs === null ? null : quietSinceMs + stalledAfterMinutes * 60_000;
+  return quietSinceMs === null
+    ? null
+    : quietSinceMs + stalledAfterMinutes * 60_000 + QUIET_AGENT_ACTIVITY_STEP_MS;
 }
 
 /** Whether the thread has been quiet past its stall deadline at host time `serverNowMs`. */
