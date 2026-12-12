@@ -37,6 +37,7 @@ import { LocalModelChoice } from "./VoiceModelSection";
 import { CloudVoiceChoice } from "./CloudVoiceSection";
 import { AssistantSection } from "../assistant/AssistantSection";
 import { DictationStyleSection } from "../voice-input/DictationStyleSection";
+import { VoiceBriefingsSection } from "../voice-briefings/VoiceBriefingsSection";
 import type { VoiceGrant } from "../voice-input/voiceGrantStorage";
 import type { EnvironmentId } from "@t3tools/contracts";
 import { ThreadSwipeable } from "../home/thread-swipe-actions";
@@ -402,6 +403,7 @@ export function SettingsVoiceRouteScreen() {
         </Text>
         <DictationStyleSection />
         <ReadAloudSection />
+        <VoiceBriefingsSection />
         <AssistantSection />
       </ScrollView>
     </SettingsScreen>

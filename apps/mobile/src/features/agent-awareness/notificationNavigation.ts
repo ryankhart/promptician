@@ -9,6 +9,11 @@ import { consumeLastAgentNotificationResponse } from "./notificationResponseCons
 
 let deepLinkOnScreen: string | null = null;
 
+/** The thread on screen as a deep link (`/threads/<environment>/<thread>`), or null. */
+export function getThreadDeepLinkOnScreen(): string | null {
+  return deepLinkOnScreen;
+}
+
 /** Called with the workspace pathname on every root navigation state change. */
 export function setAgentNotificationPathname(pathname: string): void {
   deepLinkOnScreen = threadDeepLinkOnScreen(pathname);

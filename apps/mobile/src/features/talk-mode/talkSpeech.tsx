@@ -5,6 +5,7 @@ import * as Option from "effect/Option";
 import { useEffect, type ReactNode } from "react";
 
 import { READ_ALOUD_VOICE_NAME } from "../../lib/readAloudVoiceName";
+import type { Preferences } from "../../persistence/mobile-preferences";
 import { mobilePreferencesAtom } from "../../state/preferences";
 import { usePreparedConnection } from "../../state/session";
 import { stopReadAloudFor } from "../read-aloud/readAloudPlayer";
@@ -29,7 +30,13 @@ export function useReadAloudServerUrl(environmentId: EnvironmentId | null): stri
 
 /** The Edge voice chosen under Read aloud, else the one saved before Edge moved there. */
 export function useReadAloudVoice(): string {
-  const preferences = useAtomValue(mobilePreferencesAtom);
+  return readAloudVoiceFrom(useAtomValue(mobilePreferencesAtom));
+}
+
+/** useReadAloudVoice for callers outside React, from the preferences atom's value. */
+export function readAloudVoiceFrom(
+  preferences: AsyncResult.AsyncResult<Preferences, unknown>,
+): string {
   if (!AsyncResult.isSuccess(preferences)) return DEFAULT_READ_ALOUD_VOICE;
   const { readAloud, readAloudVoice } = preferences.value;
   if (readAloud?.provider === "edge" && READ_ALOUD_VOICE_NAME.test(readAloud.voice))

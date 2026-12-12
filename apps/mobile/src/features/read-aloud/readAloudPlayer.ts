@@ -84,6 +84,9 @@ export function stopReadAloudFor(key: string) {
   if (ownerKey === key && state.status !== "idle") stopReadAloud();
 }
 
+/** The reading in progress reports failures without a dialog (a voice briefing). */
+let quietSession: number | null = null;
+
 /** A reply read while it's still being written: what the PC has so far, sent in order. */
 let live: {
   readonly session: number;
@@ -104,7 +107,7 @@ function fail(current: number, messageId: string, error: unknown) {
   stopCurrent = null;
   stop?.();
   ownerKey = null;
-  const quiet = live?.session === current;
+  const quiet = live?.session === current || quietSession === current;
   live = null;
   const message = error instanceof Error ? error.message : String(error);
   setState({ messageId, status: "idle", error: message });
@@ -146,9 +149,14 @@ export async function startReadAloud(input: {
   /** The reply is still being written: read its finished sentences, then the rest as it comes. */
   readonly live?: boolean;
   readonly onEnd?: (outcome: ReadAloudOutcome) => void;
+  /** Failures end quietly instead of showing a dialog. */
+  readonly quiet?: boolean;
+  /** Keeps playing while the app is in the background (voice briefings). */
+  readonly backgroundPlayback?: boolean;
 }): Promise<void> {
   stopReadAloud();
   const current = session;
+  quietSession = input.quiet ? current : null;
   ownerKey = input.ownerKey ?? null;
   const full = speechText(input.markdown);
   const text = input.live ? finishedSentences(full) : full;
@@ -191,10 +199,15 @@ export async function startReadAloud(input: {
     player = created;
     // While play() runs, a release comes from its own failure cleanup, which the catch reports.
     let activating = false;
-    const playback = createAudioPlaybackSession(created, false, (requested) => {
-      // Another player (a video, a voice note, the recorder) took the audio session.
-      if (!requested && !activating && current === session && stopCurrent) stopReadAloud();
-    });
+    const playback = createAudioPlaybackSession(
+      created,
+      false,
+      (requested) => {
+        // Another player (a video, a voice note, the recorder) took the audio session.
+        if (!requested && !activating && current === session && stopCurrent) stopReadAloud();
+      },
+      input.backgroundPlayback ?? false,
+    );
     let released = false;
     const subscription = created.addListener("playbackStatusUpdate", (status: AudioStatus) => {
       if (current !== session) return;

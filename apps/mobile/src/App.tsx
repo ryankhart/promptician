@@ -30,6 +30,7 @@ import { SshPasswordPromptHost } from "./components/SshPasswordPromptHost";
 import * as Dialog from "./components/ui/Dialog";
 import { CloudAuthProvider } from "./features/cloud/CloudAuthProvider";
 import { SelfHostedNotificationsProvider } from "./features/agent-awareness/SelfHostedNotificationsProvider";
+import { VoiceBriefingsCoordinator } from "./features/voice-briefings/VoiceBriefingsCoordinator";
 import { prepareNativeShowcaseCapture } from "./features/showcase/nativeShowcaseScene";
 import { installShowcaseCapture } from "./features/showcase/ShowcaseCaptureCoordinator";
 import {
@@ -347,6 +348,7 @@ function AppContent() {
     <>
       <SplashScreenCoordinator />
       <QuickActionsLanguage />
+      <VoiceBriefingsCoordinator />
       <SubscriptionUsageCoordinator />
       <ForegroundThreadSync />
       <ConnectDeviceApprovalCoordinator />

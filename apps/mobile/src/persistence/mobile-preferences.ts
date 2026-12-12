@@ -218,6 +218,10 @@ export interface Preferences {
   readonly threadListTab?: ThreadListTab;
   // Custom build: the Needs you button in the Android thread list bar; unset means on.
   readonly needsYouEnabled?: boolean;
+  // Custom build: voice briefings (Settings > Voice). Unset: briefings off, listening on, sending off.
+  readonly voiceBriefingsEnabled?: boolean;
+  readonly voiceBriefingsListen?: boolean;
+  readonly voiceBriefingsSend?: boolean;
   // Start at my last prompt: unset means on (see ThreadFeed's holdAtPrompt).
   readonly readFromLastPrompt?: boolean;
   // Read aloud: the Edge natural voice the PC's read-aloud server speaks with.
@@ -353,6 +357,9 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     threadListBoxSizes?: ThreadListBoxSizes;
     threadListTab?: ThreadListTab;
     needsYouEnabled?: boolean;
+    voiceBriefingsEnabled?: boolean;
+    voiceBriefingsListen?: boolean;
+    voiceBriefingsSend?: boolean;
     readFromLastPrompt?: boolean;
     readAloudVoice?: string;
     dictationStyle?: Partial<DictationStyle>;
@@ -629,6 +636,15 @@ function sanitizePreferences(parsed: Preferences): Preferences {
   }
   if (typeof parsed.needsYouEnabled === "boolean") {
     preferences.needsYouEnabled = parsed.needsYouEnabled;
+  }
+  if (typeof parsed.voiceBriefingsEnabled === "boolean") {
+    preferences.voiceBriefingsEnabled = parsed.voiceBriefingsEnabled;
+  }
+  if (typeof parsed.voiceBriefingsListen === "boolean") {
+    preferences.voiceBriefingsListen = parsed.voiceBriefingsListen;
+  }
+  if (typeof parsed.voiceBriefingsSend === "boolean") {
+    preferences.voiceBriefingsSend = parsed.voiceBriefingsSend;
   }
   if (typeof parsed.readFromLastPrompt === "boolean") {
     preferences.readFromLastPrompt = parsed.readFromLastPrompt;
