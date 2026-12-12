@@ -3,7 +3,11 @@ import * as Dialog from "../../components/ui/Dialog";
 import { m } from "../../i18n/messages";
 import Constants from "expo-constants";
 import * as Crypto from "expo-crypto";
-import { EnvironmentId, PROVIDER_SEND_TURN_MAX_FILE_BYTES } from "@t3tools/contracts";
+import {
+  EnvironmentId,
+  PROVIDER_SEND_TURN_MAX_FILE_BYTES,
+  type ThreadId,
+} from "@t3tools/contracts";
 import {
   clearSharedPayloads,
   getResolvedSharedPayloadsAsync,
@@ -11,7 +15,7 @@ import {
   type ResolvedSharePayload,
   type SharePayload,
 } from "expo-sharing";
-import { msg } from "gt-react-native";
+import { msg, part, plural } from "gt-react-native";
 import { Atom } from "effect/reactivity";
 import { useSyncExternalStore } from "react";
 import { Platform } from "react-native";
@@ -29,6 +33,7 @@ import { IncomingShareInbox } from "./incoming-share-inbox";
 import { persistComposerAttachmentFile } from "../../lib/composerImages";
 import { subscribeAppActive } from "../../lib/appState";
 import { coalescedRun } from "../../lib/coalescedRun";
+import { scopedThreadKey } from "../../lib/scopedEntities";
 import { rootNavigationRef } from "../../lib/rootNavigation";
 import { selectWorkspaceDetail } from "../layout/workspace/workspace-detail-selection";
 import { isDraftThreadRoute } from "../threads/thread-route-state";
@@ -152,6 +157,9 @@ async function removeReplayedPayloadFiles(payloads: ReadonlyArray<SharePayload>)
   await Promise.all([...uris].map((uri) => removeOwnedFile(uri)));
 }
 
+// The share the latest share-sheet handoff carried, set while a refresh reads it.
+let latestHandoffShareId: string | null = null;
+
 // Share the queue across remounts so lifecycle notifications cannot ingest one handoff twice.
 const incomingShareInbox = new IncomingShareInbox({
   loadDrafts: loadIncomingShareDrafts,
@@ -204,7 +212,11 @@ const incomingShareInbox = new IncomingShareInbox({
     };
   },
   cleanupReplayedPayloads: removeReplayedPayloadFiles,
-  idForPayloads: incomingShareIdForPayloads,
+  idForPayloads: async (payloads) => {
+    const id = await incomingShareIdForPayloads(payloads);
+    latestHandoffShareId = id;
+    return id;
+  },
   now: () => new Date().toISOString(),
   onClearError: (error) => {
     console.warn("[incoming-share] could not acknowledge native payload", error);
@@ -290,12 +302,42 @@ function reportRefreshFailure(cause: unknown) {
   ]);
 }
 
+/**
+ * A share the user backed out of stays first in line, so a later share would
+ * never be shown. A new share from the share sheet replaces it instead, and
+ * sharing the same thing again shows it again.
+ */
+async function replaceAbandonedShare(
+  drafts: ReadonlyArray<IncomingShareDraft>,
+  handoffShareId: string | null,
+): Promise<ReadonlyArray<IncomingShareDraft>> {
+  const abandonedShareId = presentation.dismissedShareId;
+  if (handoffShareId === null || abandonedShareId === null) return drafts;
+  // Its picker still on screen, or a new-thread draft taking it in, means it is in use.
+  const rootState = rootNavigationRef.isReady() ? rootNavigationRef.getRootState() : undefined;
+  const topRoute = rootState?.routes[rootState.index];
+  const topShareId = (topRoute?.params as { incomingShareId?: string } | undefined)
+    ?.incomingShareId;
+  if (topRoute?.name === "NewTaskProject" && topShareId === abandonedShareId) return drafts;
+  if (Object.values(appAtomRegistry.get(handedSharesAtom)).includes(abandonedShareId)) {
+    return drafts;
+  }
+  presentation = EMPTY_INCOMING_SHARE_PRESENTATION_STATE;
+  if (abandonedShareId === handoffShareId) return drafts;
+  const abandoned = drafts.find((draft) => draft.id === abandonedShareId);
+  const remaining = await incomingShareInbox.consume(abandonedShareId);
+  if (abandoned) scheduleUnusedComposerAttachmentCleanup(abandoned.attachments);
+  return remaining;
+}
+
 // A resume while a refresh runs may carry a native handoff that refresh already
 // passed, so it queues one more refresh instead of joining the running one.
 const refreshIncomingShares = coalescedRun(async () => {
   const enabled = receiveSharingEnabled();
   try {
-    publish(await incomingShareInbox.refresh({ ingestNative: enabled }));
+    latestHandoffShareId = null;
+    const drafts = await incomingShareInbox.refresh({ ingestNative: enabled });
+    publish(await replaceAbandonedShare(drafts, latestHandoffShareId));
   } catch (cause) {
     const persisted = await incomingShareInbox.refresh({ ingestNative: false }).catch(() => null);
     publish(persisted ?? snapshot.drafts);
@@ -409,6 +451,55 @@ export const incomingShareImports = makeIncomingShareImports({
     });
   },
 });
+
+/**
+ * Puts a pending share into an existing thread's composer draft, never sending it.
+ * The merge records the share id, so a retry after a failed acknowledgement adds nothing twice.
+ */
+export async function addIncomingShareToThread(
+  shareId: string,
+  thread: { readonly environmentId: EnvironmentId; readonly threadId: ThreadId },
+): Promise<void> {
+  const share = snapshot.drafts.find((draft) => draft.id === shareId);
+  if (!share) throw new Error(m(msg("The shared content is no longer in the inbox.")));
+  const selected = selectIncomingShareAttachmentsForServer({
+    attachments: share.attachments,
+    serverConfig: appAtomRegistry.get(serverEnvironment.configValueAtom(thread.environmentId)),
+  });
+  if (selected.status === "pending") {
+    throw new Error(m(msg("Server attachment support is still loading.")));
+  }
+  const draftKey = scopedThreadKey(thread.environmentId, thread.threadId);
+  const { skippedAttachmentCount } = await mergeComposerDraftContent(draftKey, {
+    text: share.text,
+    attachments: selected.attachments,
+    sourceShareId: shareId,
+  });
+  await consumeShare(shareId);
+  const retainedIds = new Set(
+    getComposerDraftSnapshot(draftKey).attachments.map((attachment) => attachment.id),
+  );
+  scheduleUnusedComposerAttachmentCleanup(
+    share.attachments.filter((attachment) => !retainedIds.has(attachment.id)),
+  );
+  const warnings = [...share.warnings, ...selected.warnings];
+  if (skippedAttachmentCount > 0) {
+    warnings.push(
+      m(
+        msg`${plural(
+          { count: skippedAttachmentCount },
+          {
+            one: part`${{ count: skippedAttachmentCount }} shared file was skipped because this draft reached the attachment limit.`,
+            other: part`${{ count: skippedAttachmentCount }} shared files were skipped because this draft reached the attachment limit.`,
+          },
+        )}`,
+      ),
+    );
+  }
+  if (warnings.length > 0) {
+    Dialog.alert(m(msg("Some shared content was skipped")), warnings.join("\n"));
+  }
+}
 
 /** Abandons the share imports of draft routes that left the stack. */
 export function pruneIncomingShareImports(state: Parameters<typeof liveNewTaskFlowKeys>[0]) {

@@ -33,7 +33,7 @@ import { Button } from "../../components/ui/Button";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { AppText as Text } from "../../components/ui/AppText";
 import { ProjectFavicon } from "../../components/ProjectFavicon";
-import { useProjects, useServerConfigs } from "../../state/entities";
+import { useProjects, useServerConfigs, useVisibleThreadShells } from "../../state/entities";
 import { projectEnvironment } from "../../state/projects";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { retargetSavedNewTaskDraft } from "../../state/use-composer-drafts";
@@ -42,7 +42,9 @@ import type { WorkspaceState } from "../../state/workspaceModel";
 import type { MessageResolver } from "../../i18n/messages";
 import { useWorkspaceState } from "../../state/workspace";
 
-import { useIncomingShare } from "../sharing/IncomingShareProvider";
+import { addIncomingShareToThread, useIncomingShare } from "../sharing/IncomingShareProvider";
+import { shareTargetThreads } from "../sharing/incoming-share-threads";
+import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { useNewTaskFlow } from "./new-task-flow-provider";
 import {
   filterProjectScopes,
@@ -132,6 +134,7 @@ function NewTaskHeader(props: {
   readonly title: string;
   readonly subtitle: string | null;
   readonly canAddProject: boolean;
+  readonly searchPlaceholder: string;
   readonly searchText: string;
   readonly onSearchTextChange: (text: string) => void;
 }) {
@@ -162,7 +165,7 @@ function NewTaskHeader(props: {
         search={{
           value: props.searchText,
           onChangeText: props.onSearchTextChange,
-          placeholder: gt`Search projects`,
+          placeholder: props.searchPlaceholder,
         }}
       />
     </>
@@ -188,28 +191,8 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
   const routeDraftId = Array.isArray(route.params?.draftId)
     ? route.params.draftId[0]
     : route.params?.draftId;
-  const incomingShareSubtitle = incomingShare
-    ? incomingShare.attachments.length === 0
-      ? gt`Choose a project for what you shared`
-      : incomingShare.attachments.length === 1
-        ? incomingShare.attachments[0]?.type === "image"
-          ? gt`Choose a project for the image you shared`
-          : gt`Choose a project for the file you shared`
-        : incomingShare.attachments.every((attachment) => attachment.type === "image")
-          ? gt`${plural(
-              { count: incomingShare.attachments.length },
-              {
-                other: part`Choose a project for the ${{ count: incomingShare.attachments.length }} images you shared`,
-              },
-            )}`
-          : gt`${plural(
-              { count: incomingShare.attachments.length },
-              {
-                other: part`Choose a project for the ${{ count: incomingShare.attachments.length }} files you shared`,
-              },
-            )}`
-    : null;
-  const screenTitle = incomingShare ? gt`Start a task` : gt`Choose project`;
+  const incomingShareSubtitle = incomingShare ? gt`Pick a thread or start a new one` : null;
+  const screenTitle = incomingShare ? gt`Share to` : gt`Choose project`;
   const projectEmptyState = deriveProjectEmptyState(catalogState, m);
   const serverConfigs = useServerConfigs();
   const listScopes = pickableProjectGroups(projectScopes).filter(
@@ -251,6 +234,48 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
     pendingScratchRef.current = null;
   }, []);
   useFocusEffect(useCallback(() => cancelPendingScratch, [cancelPendingScratch]));
+  const threadShells = useVisibleThreadShells();
+  // A share reserved for a project draft resumes there, so it is not offered to threads.
+  const shareThreads =
+    incomingShare && !incomingShare.destination
+      ? shareTargetThreads(threadShells, { connectedEnvironmentIds, searchText })
+      : [];
+  const projectTitleOf = (thread: EnvironmentThreadShell) => {
+    const project = projects.find(
+      (candidate) =>
+        candidate.environmentId === thread.environmentId && candidate.id === thread.projectId,
+    );
+    if (!project) return null;
+    return isScratchProject(project, serverConfigs.get(project.environmentId)?.scratchWorkspaceRoot)
+      ? gt`No project`
+      : project.title;
+  };
+  const [addingToThreadKey, setAddingToThreadKey] = useState<string | null>(null);
+  async function addShareToThread(thread: EnvironmentThreadShell): Promise<void> {
+    if (!incomingShare || addingToThreadKey !== null) return;
+    cancelPendingScratch();
+    setAddingToThreadKey(`${thread.environmentId}:${thread.id}`);
+    try {
+      await addIncomingShareToThread(incomingShare.id, {
+        environmentId: thread.environmentId,
+        threadId: thread.id,
+      });
+    } catch (error) {
+      Dialog.alert(
+        gt`Could not add to the thread`,
+        errorDisplayMessage(error, m) ?? gt`The shared content could not be saved.`,
+      );
+      return;
+    } finally {
+      setAddingToThreadKey(null);
+    }
+    selectDetail({
+      name: "Thread",
+      params: { environmentId: String(thread.environmentId), threadId: String(thread.id) },
+    });
+  }
+  const showsShareOfflineNotice =
+    incomingShare !== null && connectedEnvironmentIds.size === 0 && listScopes.length > 0;
 
   async function selectProject(project: EnvironmentProject, signal?: AbortSignal): Promise<void> {
     if (incomingShare?.destination && !reservedDestinationProject) {
@@ -374,6 +399,7 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
         title={screenTitle}
         subtitle={incomingShareSubtitle}
         canAddProject={catalogState.hasReadyEnvironment}
+        searchPlaceholder={incomingShare ? gt`Search threads and projects` : gt`Search projects`}
         searchText={searchText}
         onSearchTextChange={setSearchText}
       />
@@ -390,11 +416,64 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
             paddingBottom: Math.max(insets.bottom, 18) + 18,
             paddingHorizontal: Platform.OS === "android" ? 16 : 20,
             paddingTop: Platform.OS === "android" ? 16 : 8,
-            ...(Platform.OS === "android" && visibleScopes.length === 0
+            ...(Platform.OS === "android" && visibleScopes.length === 0 && shareThreads.length === 0
               ? { flexGrow: 1, justifyContent: "center" as const }
               : {}),
           }}
         >
+          {showsShareOfflineNotice ? (
+            <View className="gap-1 px-2 py-1">
+              <Text className="text-base font-t3-bold text-foreground">
+                <T>Not connected</T>
+              </Text>
+              <Text className="text-sm leading-normal text-foreground-muted">
+                <T>
+                  Reconnect to your computer to add this to a recent thread. A new thread keeps it
+                  as a draft until then.
+                </T>
+              </Text>
+            </View>
+          ) : null}
+          {shareThreads.length > 0 ? (
+            <>
+              <Text className="px-2 text-sm font-t3-bold text-foreground-muted">
+                <T>Recent threads</T>
+              </Text>
+              <View
+                collapsable={false}
+                className={
+                  Platform.OS === "android"
+                    ? "overflow-hidden rounded-[28px] bg-grouped-card"
+                    : "overflow-hidden rounded-[24px] bg-grouped-card"
+                }
+              >
+                {shareThreads.map((thread) => (
+                  <NavigationRow
+                    className="bg-grouped-card"
+                    key={`${thread.environmentId}:${thread.id}`}
+                    title={thread.title || gt`Untitled thread`}
+                    subtitle={projectTitleOf(thread)}
+                    subtitleNumberOfLines={1}
+                    disabled={addingToThreadKey !== null}
+                    onPress={() => void addShareToThread(thread)}
+                    leading={
+                      <SymbolView
+                        name="bubble.left"
+                        size={20}
+                        tintColorClassName="accent-icon-muted"
+                        type="monochrome"
+                      />
+                    }
+                  />
+                ))}
+              </View>
+              {listScopes.length > 0 ? (
+                <Text className="px-2 pt-2 text-sm font-t3-bold text-foreground-muted">
+                  <T>New thread</T>
+                </Text>
+              ) : null}
+            </>
+          ) : null}
           {scratchOption !== null && listScopes.length > 0 ? (
             Platform.OS === "android" ? (
               <View collapsable={false} className="overflow-hidden rounded-[28px] bg-grouped-card">
@@ -402,7 +481,7 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
                   className="bg-grouped-card"
                   title={gt`No project`}
                   subtitle={gt`Start a task without a project`}
-                  disabled={!canStartScratch}
+                  disabled={!canStartScratch || addingToThreadKey !== null}
                   onPress={() => void startScratch()}
                   leading={
                     <SymbolView
@@ -419,7 +498,7 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel={gt`No project`}
-                  disabled={!canStartScratch}
+                  disabled={!canStartScratch || addingToThreadKey !== null}
                   onPress={() => void startScratch()}
                   className={cn(
                     "flex-row items-center gap-3 bg-grouped-card px-4 py-3.5",
@@ -524,14 +603,16 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
               )}
             </View>
           ) : visibleScopes.length === 0 ? (
-            <View className="items-center gap-2 px-6 py-8">
-              <Text className="text-center text-lg font-t3-bold text-foreground">
-                <T>No matching projects</T>
-              </Text>
-              <Text className="text-center text-sm leading-normal text-foreground-muted">
-                <T>Try a different project name or workspace path.</T>
-              </Text>
-            </View>
+            shareThreads.length > 0 ? null : (
+              <View className="items-center gap-2 px-6 py-8">
+                <Text className="text-center text-lg font-t3-bold text-foreground">
+                  <T>No matching projects</T>
+                </Text>
+                <Text className="text-center text-sm leading-normal text-foreground-muted">
+                  <T>Try a different project name or workspace path.</T>
+                </Text>
+              </View>
+            )
           ) : (
             <View
               collapsable={false}
@@ -566,7 +647,7 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
                       }
                       subtitleNumberOfLines={1}
                       subtitleEllipsizeMode="middle"
-                      disabled={reservedDestinationProject !== null}
+                      disabled={reservedDestinationProject !== null || addingToThreadKey !== null}
                       onPress={() => chooseProject(selectionTarget)}
                       leading={
                         <ProjectFavicon
@@ -593,7 +674,7 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
                     <Pressable
                       accessibilityRole="button"
                       accessibilityLabel={scope.title}
-                      disabled={reservedDestinationProject !== null}
+                      disabled={reservedDestinationProject !== null || addingToThreadKey !== null}
                       onPress={() => chooseProject(selectionTarget)}
                       className="flex-row items-center gap-3 bg-grouped-card px-4 py-3.5"
                     >
