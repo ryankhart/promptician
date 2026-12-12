@@ -95,6 +95,13 @@ export function SettingsLabsRouteScreen() {
             description={gt`When you pause while typing a message, grey text after the cursor suggests how to finish it. Tap it to accept. Each pause makes one small request to the machine's text generation model. The switch covers every device connected to this machine.`}
           />
         ) : null}
+        <MachineBetaSection
+          title={gt`Catch me up`}
+          icon="text.bubble"
+          capability="catchUpBrief"
+          setting="catchUpEnabled"
+          description={gt`Coming back to a chat shows a "Since your last visit" line where you left off. Its Catch me up button asks the machine's text generation model for a short brief of what happened after it, shown only to you; it never starts a turn or changes the chat. The switch covers every device connected to this machine.`}
+        />
         <AgentFeedbackSection />
       </ScrollView>
     </SettingsScreen>
@@ -360,7 +367,8 @@ export function ReadFromLastPromptSettingsSection() {
 type MachineBetaSetting =
   | "linkedEnvironmentsEnabled"
   | "fastWorktreeCheckout"
-  | "promptCompletionEnabled";
+  | "promptCompletionEnabled"
+  | "catchUpEnabled";
 
 const AGENT_FEEDBACK_CHOICES: ReadonlyArray<{
   readonly mode: AgentFeedbackMode;
@@ -454,7 +462,7 @@ function MachineBetaSection({
 }: {
   readonly title: string;
   readonly icon: ComponentProps<typeof SettingsSwitchRow>["icon"];
-  readonly capability: "peerLinks" | "fastWorktreeCheckout" | "promptCompletion";
+  readonly capability: "peerLinks" | "fastWorktreeCheckout" | "promptCompletion" | "catchUpBrief";
   readonly setting: MachineBetaSetting;
   readonly description: string;
 }) {

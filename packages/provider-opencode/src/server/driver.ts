@@ -214,6 +214,8 @@ function selectOpenCodeRuntimeTextGeneration(
 ): ProviderTextGeneration {
   const completeV1 = v1.completePrompt;
   const completeV2 = v2.completePrompt;
+  const catchUpV1 = v1.catchUpBrief;
+  const catchUpV2 = v2.catchUpBrief;
   const chooseWorkspaceV1 = v1.chooseThreadWorkspace;
   const chooseWorkspaceV2 = v2.chooseThreadWorkspace;
   return {
@@ -256,6 +258,12 @@ function selectOpenCodeRuntimeTextGeneration(
       ? {
           completePrompt: (input) =>
             byOpenCodeRuntime(resolve, { v1: completeV1(input), v2: completeV2(input) }),
+        }
+      : {}),
+    ...(catchUpV1 && catchUpV2
+      ? {
+          catchUpBrief: (input) =>
+            byOpenCodeRuntime(resolve, { v1: catchUpV1(input), v2: catchUpV2(input) }),
         }
       : {}),
     ...(chooseWorkspaceV1 && chooseWorkspaceV2

@@ -224,6 +224,7 @@ export const makeClaudeTextGeneration = Effect.fn("makeClaudeTextGeneration")(fu
     const workingDirectory =
       operation === "generateThreadTitle" ||
       operation === "completePrompt" ||
+      operation === "catchUpBrief" ||
       operation === "chooseThreadWorkspace"
         ? yield* fileSystem.makeDirectory(titleDirectory, { recursive: true }).pipe(
             Effect.as(titleDirectory),

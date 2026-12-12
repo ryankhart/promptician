@@ -698,6 +698,13 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("beta tab autocomplete inline completion ghost text finish sentence")],
   },
   {
+    id: "catch-me-up-beta",
+    title: msg("Catch me up"),
+    to: "/settings/labs",
+    scope: "environment",
+    searchTerms: [msg("beta since your last visit marker unread brief summary what happened")],
+  },
+  {
     id: "mcp-gateway-beta",
     title: msg("MCP gateway"),
     to: "/settings/labs",

@@ -68,6 +68,19 @@ Pause while typing a message and grey text after the cursor suggests how to fini
 - It asks the same small model that names your threads, with the thread's last message and reply as context, once per pause. Expect it a few seconds after you stop.
 - Switch it off in **Settings > Labs > Complete prompts as you type**. The phone shows it on Android only.
 
+### Catch me up
+
+Come back to a chat and a blue **Since your last visit** line shows where you left off. Its **Catch me up** button asks the small model that names your threads for a few bullet points on everything after the line: what the agent did, what's finished, and what it's waiting on.
+
+<p align="center">
+  <img alt="A Since your last visit line in a chat, with a Catch me up brief of four bullet points below it" src="./.github/readme/fork/catch-me-up.png" width="760">
+</p>
+
+- The brief is a note on your screen only. It doesn't start a turn, isn't sent to the agent, and doesn't change the chat; the **×** closes it.
+- The line goes where the chat was when you last looked: when you open the thread, or when you bring the window back after something new arrived. Messages that arrive while you watch never move it.
+- If the small model can't answer (a provider that's signed out, say), the brief says so in plain words instead, with a **Try again** link.
+- Switch it off in **Settings > Labs > Catch me up**. It's on the phone too.
+
 ### Ballots: pick from a page, straight into your message
 
 When an agent shows you choices as an inline page, its **Done** button drops your picks into that thread's message box. It never sends anything: you review the text and press Send yourself.
@@ -160,7 +173,7 @@ The `---` properties block at the top of a Markdown file shows as a neat table i
 
 ### On your phone (Android)
 
-The same features come to the Android app: next-prompt buttons (tap to add, tap again to remove), `options` blocks as buttons, ballots filling the message box, Previous / Next prompt buttons, the New thread button setting, step counts, shimmering titles, frontmatter tables, changed words in diffs (one-line edits for Markdown files), folded For agents sections, and Edge voices for read aloud. Plus these phone-only additions:
+The same features come to the Android app: next-prompt buttons (tap to add, tap again to remove), `options` blocks as buttons, ballots filling the message box, Previous / Next prompt buttons, the New thread button setting, step counts, shimmering titles, frontmatter tables, changed words in diffs (one-line edits for Markdown files), folded For agents sections, the Since your last visit line with its Catch me up brief, and Edge voices for read aloud. Plus these phone-only additions:
 
 | Feature                           | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

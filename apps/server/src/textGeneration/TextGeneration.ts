@@ -53,6 +53,7 @@ type TextGenerationOp =
   | "generateTranscriptionPostProcessing"
   | "suggestNextPrompts"
   | "completePrompt"
+  | "catchUpBrief"
   | "chooseThreadWorkspace";
 
 const resolveInstance = (
@@ -264,6 +265,23 @@ export const make = Effect.gen(function* () {
           service.completePrompt === undefined
             ? Effect.succeed({ completion: "" })
             : service.completePrompt({ ...input, modelSelection }),
+      );
+    }),
+    // Custom build: "Catch me up". A driver without the operation says so, so the person learns why.
+    catchUpBrief: Effect.fn("TextGeneration.catchUpBrief")(function (input) {
+      return generate(
+        "catchUpBrief",
+        input.modelSelection,
+        input.projectId,
+        (service, modelSelection) =>
+          service.catchUpBrief === undefined
+            ? Effect.fail(
+                new TextGenerationError({
+                  operation: "catchUpBrief",
+                  detail: "The thread title model's provider cannot write a catch-up brief.",
+                }),
+              )
+            : service.catchUpBrief({ ...input, modelSelection }),
       );
     }),
     // Custom build: auto worktree. A driver without the operation leaves the person's default.

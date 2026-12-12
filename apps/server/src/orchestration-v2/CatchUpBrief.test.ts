@@ -1,0 +1,136 @@
+import { assert, describe, it } from "@effect/vitest";
+import type { CatchUpBriefInput } from "@t3tools/provider-core/server/catchUpBrief";
+import { DEFAULT_SERVER_SETTINGS, ProjectId, ThreadId } from "@t3tools/contracts";
+import * as DateTime from "effect/DateTime";
+import * as Effect from "effect/Effect";
+
+import { briefForThread } from "./CatchUpBrief.ts";
+
+const threadId = ThreadId.make("thread-1");
+const projectId = ProjectId.make("project-1");
+const at = (iso: string) => DateTime.makeUnsafe(iso);
+
+function harness(options: { enabled?: boolean } = {}) {
+  const calls: Array<CatchUpBriefInput> = [];
+  const services = {
+    briefs: {
+      brief: (input: CatchUpBriefInput) => {
+        calls.push(input);
+        return Effect.succeed({ brief: "- The agent fixed it." });
+      },
+    },
+    threads: {
+      getThreadRecords: () =>
+        Effect.succeed({
+          thread: { projectId, worktreePath: "/worktree", title: "Fix login" },
+          messages: [
+            {
+              role: "user",
+              text: "Fix login.",
+              streaming: false,
+              createdAt: at("2026-12-11T10:00:00Z"),
+              updatedAt: at("2026-12-11T10:00:00Z"),
+            },
+            {
+              role: "assistant",
+              text: "Looking, then a long answer.",
+              streaming: false,
+              createdAt: at("2026-12-11T10:01:00Z"),
+              // Started before the visit and finished after it.
+              updatedAt: at("2026-12-11T10:40:00Z"),
+            },
+            {
+              role: "assistant",
+              text: "Fixed it.",
+              streaming: false,
+              createdAt: at("2026-12-11T11:00:00Z"),
+              updatedAt: at("2026-12-11T11:00:00Z"),
+            },
+            {
+              role: "user",
+              text: "Task finished.",
+              notification: { source: "task", outcome: "succeeded", summary: "Tests passed" },
+              streaming: false,
+              createdAt: at("2026-12-11T11:05:00Z"),
+              updatedAt: at("2026-12-11T11:05:00Z"),
+            },
+            {
+              role: "assistant",
+              text: "Started while away, finished after reopening.",
+              streaming: false,
+              createdAt: at("2026-12-11T11:08:00Z"),
+              updatedAt: at("2026-12-11T11:15:00Z"),
+            },
+            {
+              role: "user",
+              text: "Sent after reopening.",
+              streaming: false,
+              createdAt: at("2026-12-11T11:20:00Z"),
+              updatedAt: at("2026-12-11T11:20:00Z"),
+            },
+            {
+              role: "assistant",
+              text: "Still typ",
+              streaming: true,
+              createdAt: at("2026-12-11T11:06:00Z"),
+              updatedAt: at("2026-12-11T11:06:00Z"),
+            },
+          ],
+        }),
+    },
+    projects: { get: () => Effect.succeedSome({ workspaceRoot: "/project" }) },
+    serverSettings: {
+      getSettings: Effect.succeed({
+        ...DEFAULT_SERVER_SETTINGS,
+        catchUpEnabled: options.enabled ?? true,
+      }),
+    },
+  } as never;
+  return { calls, services };
+}
+
+describe("briefForThread", () => {
+  it.effect("briefs only the settled messages the marker covers, notices labelled", () =>
+    Effect.gen(function* () {
+      const { calls, services } = harness();
+      const result = yield* briefForThread(
+        { threadId, since: "2026-12-11T10:30:00.000Z", until: "2026-12-11T11:10:00.000Z" },
+        services,
+      );
+      assert.deepStrictEqual(result, { brief: "- The agent fixed it." });
+      assert.strictEqual(calls.length, 1);
+      assert.strictEqual(calls[0]?.cwd, "/worktree");
+      assert.strictEqual(calls[0]?.threadTitle, "Fix login");
+      assert.deepStrictEqual(calls[0]?.messages, [
+        { role: "assistant", text: "Looking, then a long answer." },
+        { role: "assistant", text: "Fixed it." },
+        {
+          role: "user",
+          text: "(Automatic notice, not written by the person) Tests passed\nTask finished.",
+        },
+      ]);
+    }),
+  );
+
+  it.effect("says why without asking the model when nothing is new or the switch is off", () =>
+    Effect.gen(function* () {
+      const quiet = harness();
+      assert.deepStrictEqual(
+        yield* briefForThread(
+          { threadId, since: "2026-12-11T12:00:00.000Z", until: "2026-12-11T12:10:00.000Z" },
+          quiet.services,
+        ),
+        { unavailable: "No new messages since your last visit yet." },
+      );
+      const off = harness({ enabled: false });
+      assert.deepStrictEqual(
+        yield* briefForThread(
+          { threadId, since: "2026-12-11T10:30:00.000Z", until: "2026-12-11T11:10:00.000Z" },
+          off.services,
+        ),
+        { unavailable: "Catch me up is turned off in Settings → Labs." },
+      );
+      assert.strictEqual(quiet.calls.length + off.calls.length, 0);
+    }),
+  );
+});

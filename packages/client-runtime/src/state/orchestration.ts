@@ -198,6 +198,16 @@ export function createOrchestrationEnvironmentAtoms<R, E>(
         idleTtlMs: 0,
         timeout: "1 minute",
       }),
+      // Custom build: "Catch me up". Kept for the day, so scrolling the brief out of view and back,
+      // or reopening it, shows the same one without another model call.
+      catchUpBrief: createEnvironmentRpcQueryAtomFamily(runtime, {
+        label: "environment-data:orchestration-v2:catch-up-brief",
+        tag: ORCHESTRATION_V2_WS_METHODS.catchUpBrief,
+        // A brief is kept for the day, even with its card closed, so asking again costs no call.
+        staleTimeMs: 24 * 60 * 60_000,
+        idleTtlMs: 24 * 60 * 60_000,
+        timeout: "3 minutes",
+      }),
     },
     turnDiff: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:orchestration:turn-diff",

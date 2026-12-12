@@ -4545,6 +4545,8 @@ export const ORCHESTRATION_V2_WS_METHODS = {
   suggestNextPrompts: "orchestration.suggestNextPrompts",
   // Custom build: ghost-text completion of the draft in the composer.
   completePrompt: "orchestration.completePrompt",
+  // Custom build: "Catch me up" brief of a thread since the last visit.
+  catchUpBrief: "orchestration.catchUpBrief",
 } as const;
 
 export const OrchestrationV2SubscribeCommandOutputInput = Schema.Struct({
@@ -4630,6 +4632,23 @@ export type OrchestrationV2CompletePromptInput = typeof OrchestrationV2CompleteP
 /** The text to show after the draft; empty when the model has none or fails. */
 export const OrchestrationV2PromptCompletion = Schema.Struct({ completion: Schema.String });
 export type OrchestrationV2PromptCompletion = typeof OrchestrationV2PromptCompletion.Type;
+
+// Custom build: "Catch me up" brief of a thread since the last visit.
+export const OrchestrationV2CatchUpBriefInput = Schema.Struct({
+  threadId: ThreadId,
+  /** Where the "since your last visit" marker sits; the brief covers messages after it. */
+  since: IsoDateTime,
+  /** When the person opened the thread; messages written later were seen as they came. */
+  until: IsoDateTime,
+});
+export type OrchestrationV2CatchUpBriefInput = typeof OrchestrationV2CatchUpBriefInput.Type;
+
+/** The brief, or why there is none, in words the person can act on. */
+export const OrchestrationV2CatchUpBrief = Schema.Union([
+  Schema.Struct({ brief: Schema.String }),
+  Schema.Struct({ unavailable: Schema.String }),
+]);
+export type OrchestrationV2CatchUpBrief = typeof OrchestrationV2CatchUpBrief.Type;
 
 export const OrchestrationV2GetArchivedShellSnapshotInput = Schema.Struct({
   compactShell: Schema.optionalKey(Schema.Boolean),
@@ -5456,6 +5475,10 @@ export const OrchestrationV2RpcSchemas = {
   completePrompt: {
     input: OrchestrationV2CompletePromptInput,
     output: OrchestrationV2PromptCompletion,
+  },
+  catchUpBrief: {
+    input: OrchestrationV2CatchUpBriefInput,
+    output: OrchestrationV2CatchUpBrief,
   },
 } as const;
 

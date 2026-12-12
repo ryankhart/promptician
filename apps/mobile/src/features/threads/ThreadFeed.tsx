@@ -1,4 +1,6 @@
 import { CollapsibleUserMessageBody } from "./CollapsibleUserMessageBody";
+import { CatchUpMarkerRow, type FeedCatchUp } from "./CatchUp";
+import { catchUpMarkerIndex } from "@t3tools/client-runtime/catch-up";
 import { msg, T, useGT, useLocale, useMessages } from "gt-react-native";
 import { m } from "../../i18n/messages";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
@@ -466,6 +468,8 @@ export interface ThreadFeedProps {
   readonly threadTitle: string;
   readonly workspaceRoot?: string | null;
   readonly feed: ReadonlyArray<ThreadFeedEntry>;
+  /** Custom build: the "since your last visit" marker and its brief; null shows none. */
+  readonly catchUp?: FeedCatchUp | null;
   readonly pendingHandoff?: HandoffEndpoints | null;
   /** Thread states that close the feed: background work, then snooze or settle. */
   readonly statusLines?: ReadonlyArray<ThreadStatusLineModel>;
@@ -3356,6 +3360,8 @@ const keyboardSettledOpen = () =>
 const keyboardSettledClosed = () =>
   !KeyboardController.isVisible() && !keyboardOpening && !keyboardClosing;
 
+const feedRowCreatedAt = (row: GroupedThreadFeedRow) => row.createdAt;
+
 export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   const gt = useGT();
   const locale = useLocale();
@@ -4110,6 +4116,8 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   const listAppearanceData = {
     // Rows hold translated text, so a language switch has to invalidate them.
     locale,
+    catchUpSince: props.catchUp == null ? null : props.catchUp.marker.since,
+    catchUpBriefOpen: props.catchUp?.briefOpen ?? false,
     setupDetailsOpen,
     disclosureLayout,
     reduceMotion,
@@ -5082,6 +5090,12 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     reflowAnchorRef,
   ]);
 
+  const catchUp = props.catchUp ?? null;
+  const catchUpRowId =
+    catchUp === null
+      ? null
+      : (groupedFeed[catchUpMarkerIndex(groupedFeed, feedRowCreatedAt, catchUp.marker)]?.id ??
+        null);
   const renderItem = (info: { item: GroupedThreadFeedRow; index: number }) => (
     <DisclosureRow
       key={info.item.id}
@@ -5097,6 +5111,9 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
       >
         <ThreadMediaVisibility rowId={info.item.id} setRetainedRowId={setRetainedMediaRowId}>
           {gapControls(info.item.id)}
+          {catchUp != null && info.item.id === catchUpRowId ? (
+            <CatchUpMarkerRow catchUp={catchUp} iconColor={iconSubtleColor} />
+          ) : null}
           {info.item.type === "message" &&
           info.item.message.projectedItem?.item.type === "user_message" &&
           info.item.message.projectedItem.item.freshContext ? (

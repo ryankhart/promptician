@@ -175,6 +175,10 @@
       "types": "./src/server/nextPromptSuggestions.ts",
       "import": "./src/server/nextPromptSuggestions.ts"
     },
+    "./server/catchUpBrief": {
+      "types": "./src/server/catchUpBrief.ts",
+      "import": "./src/server/catchUpBrief.ts"
+    },
     "./server/promptCompletion": {
       "types": "./src/server/promptCompletion.ts",
       "import": "./src/server/promptCompletion.ts"

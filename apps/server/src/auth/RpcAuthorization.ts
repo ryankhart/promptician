@@ -73,6 +73,8 @@ export const RPC_REQUIRED_SCOPES = {
   [ORCHESTRATION_V2_WS_METHODS.suggestNextPrompts]: AuthOrchestrationReadScope,
   // Custom build: runs the host's model on the caller's text, so read-only sessions may not.
   [ORCHESTRATION_V2_WS_METHODS.completePrompt]: AuthOrchestrationOperateScope,
+  // Custom build: runs the host's model, so read-only sessions may not.
+  [ORCHESTRATION_V2_WS_METHODS.catchUpBrief]: AuthOrchestrationOperateScope,
   [WS_METHODS.projectsMutate]: AuthOrchestrationOperateScope,
   [MT_ORCHESTRATION_WS_METHODS.getAgentHistory]: AuthOrchestrationReadScope,
   [WS_METHODS.serverProbe]: AuthOrchestrationReadScope,

@@ -24,6 +24,10 @@ import { museModelCapabilities, resolveMuseReasoningEffort } from "./modelCatalo
 import { isMuseUsageLimitFailure } from "./usageLimits.ts";
 import type { ProviderTextGeneration } from "@t3tools/provider-core/server/textGeneration";
 import {
+  buildCatchUpBriefPrompt,
+  sanitizeCatchUpBrief,
+} from "@t3tools/provider-core/server/catchUpBrief";
+import {
   buildPromptCompletionPrompt,
   sanitizePromptCompletion,
 } from "@t3tools/provider-core/server/promptCompletion";
@@ -427,6 +431,17 @@ export const makeMuseTextGeneration = Effect.fn("makeMuseTextGeneration")(functi
     });
     return { completion: sanitizePromptCompletion(input.draft, generated.completion) };
   });
+  // Custom build: "Catch me up" brief of a thread since the last visit.
+  const catchUpBrief: NonNullable<ProviderTextGeneration["catchUpBrief"]> = Effect.fn(
+    "MuseTextGeneration.catchUpBrief",
+  )(function* (input) {
+    const generated = yield* runMuseJson({
+      operation: "catchUpBrief",
+      ...buildCatchUpBriefPrompt(input),
+      modelSelection: input.modelSelection,
+    });
+    return { brief: sanitizeCatchUpBrief(generated.brief) };
+  });
   // Muse runs in an empty read-only directory and cannot be pointed at a checkout to read.
   const generateReviewGuide: ProviderTextGeneration["generateReviewGuide"] = () =>
     Effect.fail(investigationUnsupported("generateReviewGuide", "Muse Code"));
@@ -439,5 +454,6 @@ export const makeMuseTextGeneration = Effect.fn("makeMuseTextGeneration")(functi
     generateReviewGuide,
     generateTranscriptionPostProcessing,
     completePrompt,
+    catchUpBrief,
   } satisfies ProviderTextGeneration;
 });

@@ -130,6 +130,8 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   fastWorktreeCheckout: Schema.optionalKey(Schema.Boolean),
   /** Custom build: serves `orchestration.completePrompt`; clients ask nothing where absent. */
   promptCompletion: Schema.optionalKey(Schema.Boolean),
+  /** Custom build: serves `orchestration.catchUpBrief`; clients show no marker or brief where absent. */
+  catchUpBrief: Schema.optionalKey(Schema.Boolean),
   /** Server can exclude PR-linked threads from inactivity settlement. */
   threadAutoSettlementScope: Schema.optionalKey(Schema.Boolean),
   /** Server honors the `worktreesDirectory` setting. */

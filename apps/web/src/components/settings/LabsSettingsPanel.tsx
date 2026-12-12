@@ -46,6 +46,7 @@ export function LabsSettingsPanel() {
         <WorkflowSkippedRunsRow />
         <PromptSuggestionsRow />
         <PromptCompletionRow />
+        <CatchUpRow />
         <McpGatewayRow />
         <SimlockHostsRow />
         <FastWorktreeCheckoutRow />
@@ -336,6 +337,40 @@ function PromptCompletionRow() {
             updateSettings({ promptCompletionEnabled: Boolean(checked) })
           }
           aria-label={gt`Complete prompts as you type`}
+        />
+      }
+    />
+  );
+}
+
+/** Custom build: "Catch me up". Shows only when every machine in scope serves the brief. */
+function CatchUpRow() {
+  const searchableSetting = useSearchableSetting();
+  const { scope, connectedEnvironments } = useSettingsScope();
+  const settings = useScopedSettings();
+  const updateSettings = useUpdateScopedSettings();
+  const gt = useGT();
+  if (
+    scope.kind === "project" ||
+    scope.kind === "checkout" ||
+    connectedEnvironments.length === 0 ||
+    connectedEnvironments.some(
+      (environment) => environment.serverConfig?.environment.capabilities.catchUpBrief !== true,
+    )
+  )
+    return null;
+  return (
+    <SettingsRow
+      serverScoped
+      {...searchableSetting("catch-me-up-beta")}
+      settingKeys={["catchUpEnabled"]}
+      description={gt`Coming back to a chat shows a "Since your last visit" line where you left off. Its Catch me up button asks the text generation model for a short brief of what happened after it, shown only to you; it never starts a turn or changes the chat.`}
+      control={
+        <ScopedSwitch
+          settingKeys={["catchUpEnabled"]}
+          checked={settings.catchUpEnabled}
+          onCheckedChange={(checked) => updateSettings({ catchUpEnabled: Boolean(checked) })}
+          aria-label={gt`Catch me up`}
         />
       }
     />

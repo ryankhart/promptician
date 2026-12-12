@@ -2727,6 +2727,13 @@ const WsOrchestrationV2CompletePromptRpc = Rpc.make(ORCHESTRATION_V2_WS_METHODS.
   error: EnvironmentAuthorizationError,
 });
 
+// Custom build: "Catch me up". A model failure answers `unavailable` with the reason.
+const WsOrchestrationV2CatchUpBriefRpc = Rpc.make(ORCHESTRATION_V2_WS_METHODS.catchUpBrief, {
+  payload: OrchestrationV2RpcSchemas.catchUpBrief.input,
+  success: OrchestrationV2RpcSchemas.catchUpBrief.output,
+  error: EnvironmentAuthorizationError,
+});
+
 const WsSubscribeTerminalMetadataRpc = Rpc.make(WS_METHODS.subscribeTerminalMetadata, {
   payload: Schema.Struct({}),
   success: TerminalMetadataStreamEvent,
@@ -3261,6 +3268,7 @@ export const WsRpcGroupThird = RpcGroup.make(
   WsOrchestrationV2SubscribePromptSuggestionRpc,
   WsOrchestrationV2SuggestNextPromptsRpc,
   WsOrchestrationV2CompletePromptRpc,
+  WsOrchestrationV2CatchUpBriefRpc,
 ).middleware(RpcScopeAuthorization);
 
 export const WsRpcGroup = WsRpcGroupFirst.merge(WsRpcGroupSecond, WsRpcGroupThird);

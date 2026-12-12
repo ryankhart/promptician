@@ -13,6 +13,7 @@ import type {
   NextPromptSuggestionsInput,
   NextPromptSuggestionsResult,
 } from "./nextPromptSuggestions.ts";
+import type { CatchUpBriefInput, CatchUpBriefResult } from "./catchUpBrief.ts";
 import type { PromptCompletionInput, PromptCompletionResult } from "./promptCompletion.ts";
 import type {
   ThreadWorkspaceChoiceInput,
@@ -197,6 +198,11 @@ export interface ProviderTextGeneration {
   readonly completePrompt?: (
     input: PromptCompletionInput,
   ) => Effect.Effect<PromptCompletionResult, TextGenerationError>;
+
+  /** Custom build: brief what happened since the last visit. Optional, so other drivers need nothing. */
+  readonly catchUpBrief?: (
+    input: CatchUpBriefInput,
+  ) => Effect.Effect<CatchUpBriefResult, TextGenerationError>;
 
   /** Custom build: pick a new thread's workspace. Optional, so other drivers need nothing. */
   readonly chooseThreadWorkspace?: (

@@ -295,6 +295,7 @@ import * as PullRequestRanking from "./pullRequest/PullRequestRanking.ts";
 import { assertCheckoutIdle } from "./git/sharedCheckoutGuard.ts";
 import * as NextPromptSuggestions from "./orchestration-v2/NextPromptSuggestions.ts";
 import * as PromptCompletion from "./orchestration-v2/PromptCompletion.ts";
+import * as CatchUpBrief from "./orchestration-v2/CatchUpBrief.ts";
 import { refreshPushedPullRequests } from "./git/refreshPushedPullRequests.ts";
 import { linkCreatedPullRequest } from "./git/linkCreatedPullRequest.ts";
 import * as ReviewService from "./review/ReviewService.ts";
@@ -2110,6 +2111,7 @@ export const layerWsRpc = (
     const pullRequestRanking = yield* PullRequestRanking.PullRequestRankingService;
     const nextPromptSuggestions = yield* NextPromptSuggestions.NextPromptSuggestionsService;
     const promptCompletion = yield* PromptCompletion.PromptCompletionService;
+    const catchUpBriefs = yield* CatchUpBrief.CatchUpBriefService;
     const upstreamTake = yield* UpstreamTake.UpstreamTakeService;
     const review = yield* ReviewService.ReviewService;
     const vcsProvisioning = yield* VcsProvisioningService.VcsProvisioningService;
@@ -3209,6 +3211,13 @@ export const layerWsRpc = (
       [ORCHESTRATION_V2_WS_METHODS.completePrompt]: (input) =>
         PromptCompletion.completeForThread(input, {
           completion: promptCompletion,
+          threads: threadManagement,
+          projects: projectStore,
+          serverSettings,
+        }),
+      [ORCHESTRATION_V2_WS_METHODS.catchUpBrief]: (input) =>
+        CatchUpBrief.briefForThread(input, {
+          briefs: catchUpBriefs,
           threads: threadManagement,
           projects: projectStore,
           serverSettings,

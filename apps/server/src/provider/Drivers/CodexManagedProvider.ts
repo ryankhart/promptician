@@ -278,6 +278,7 @@ export const makeManagedCodexProvider = Effect.fn("makeManagedCodexProvider")(fu
     );
   const nativeSuggestNextPrompts = nativeGeneration.suggestNextPrompts;
   const nativeCompletePrompt = nativeGeneration.completePrompt;
+  const nativeCatchUpBrief = nativeGeneration.catchUpBrief;
   const nativeChooseThreadWorkspace = nativeGeneration.chooseThreadWorkspace;
   const textGeneration: ProviderInstance["textGeneration"] = {
     generateCommitMessage: (value) =>
@@ -308,6 +309,11 @@ export const makeManagedCodexProvider = Effect.fn("makeManagedCodexProvider")(fu
       ? {}
       : {
           completePrompt: (value) => protect("completePrompt", nativeCompletePrompt(value)),
+        }),
+    ...(nativeCatchUpBrief === undefined
+      ? {}
+      : {
+          catchUpBrief: (value) => protect("catchUpBrief", nativeCatchUpBrief(value)),
         }),
     ...(nativeChooseThreadWorkspace === undefined
       ? {}

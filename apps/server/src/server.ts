@@ -195,6 +195,7 @@ import * as UpstreamTake from "./pullRequest/UpstreamTake.ts";
 import * as PullRequestRanking from "./pullRequest/PullRequestRanking.ts";
 import * as NextPromptSuggestions from "./orchestration-v2/NextPromptSuggestions.ts";
 import * as PromptCompletion from "./orchestration-v2/PromptCompletion.ts";
+import * as CatchUpBrief from "./orchestration-v2/CatchUpBrief.ts";
 import * as ReviewService from "./review/ReviewService.ts";
 import * as SourceControlProviderRegistry from "./sourceControl/SourceControlProviderRegistry.ts";
 import * as PullRequestReadCache from "./pullRequest/PullRequestReadCache.ts";
@@ -880,6 +881,7 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
         // Custom build: next-prompt suggestion buttons; needs text generation like ranking.
         NextPromptSuggestions.layer.pipe(Layer.provide(TextGeneration.layer)),
         PromptCompletion.layer.pipe(Layer.provide(TextGeneration.layer)),
+        CatchUpBrief.layer.pipe(Layer.provide(TextGeneration.layer)),
       ).pipe(Layer.provideMerge(layerGit)),
     ),
     // Split: Effect's pipe takes at most 20 arguments.

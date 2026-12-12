@@ -9,8 +9,11 @@ import {
   resolveThreadSwitchTimeline,
   timelineHasEphemeralPreviewUrls,
 } from "../ChatView.logic";
+import { useTimelineCatchUp } from "./CatchUp";
 import { MessagesTimeline } from "./MessagesTimeline";
 import { applyOptimisticMessageEdit, type OptimisticMessageEdit } from "./userMessageEdit";
+
+const timelineEntryCreatedAt = (entry: TimelineEntry) => entry.createdAt;
 
 /**
  * The timeline with the streamed text. ChatView reads the thread through its quiet
@@ -63,7 +66,19 @@ export function ThreadTimeline({
     }
     rememberReadyThreadTimeline({ threadKey: activeThreadKey, entries });
   }, [activeThreadKey, detailLoading, entries]);
+  // Custom build: "Catch me up" marks where this look at a server thread starts.
+  const catchUp = useTimelineCatchUp({
+    threadRef: draftEntries === null ? threadDetailRef : null,
+    canOperate: timelineProps.canOperateThread ?? false,
+    items: displayedEntries,
+    createdAt: timelineEntryCreatedAt,
+  });
   return (
-    <MessagesTimeline {...timelineProps} syncing={syncing} timelineEntries={displayedEntries} />
+    <MessagesTimeline
+      {...timelineProps}
+      syncing={syncing}
+      timelineEntries={displayedEntries}
+      catchUp={catchUp}
+    />
   );
 }

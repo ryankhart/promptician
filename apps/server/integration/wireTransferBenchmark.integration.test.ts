@@ -207,6 +207,7 @@ import * as TextGenerators from "../src/textGeneration/TextGenerators.ts";
 import * as TriageService from "../src/triage/TriageService.ts";
 import * as NextPromptSuggestions from "../src/orchestration-v2/NextPromptSuggestions.ts";
 import * as PromptCompletion from "../src/orchestration-v2/PromptCompletion.ts";
+import * as CatchUpBrief from "../src/orchestration-v2/CatchUpBrief.ts";
 import * as ResourceStats from "../src/resourceStats/ResourceStats.ts";
 import * as UsageLimitSources from "../src/usage/UsageLimitSources.ts";
 import * as UsageService from "../src/usage/UsageService.ts";
@@ -1326,6 +1327,7 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
         // Promptician-only services the WebSocket layer needs.
         Layer.mock(NextPromptSuggestions.NextPromptSuggestionsService)({}),
         Layer.mock(PromptCompletion.PromptCompletionService)({}),
+        Layer.mock(CatchUpBrief.CatchUpBriefService)({}),
         Layer.mock(ResourceStats.ResourceStats)({}),
         Layer.mock(TextGenerators.TextGenerators)({}),
         Layer.mock(ProjectFaviconResolver.ProjectFaviconResolver)({}),

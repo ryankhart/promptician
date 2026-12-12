@@ -1,4 +1,5 @@
 import { ChildThreadApprovals } from "./ChildThreadApprovals";
+import { useFeedCatchUp } from "./CatchUp";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { useOpenThreadInspector } from "./thread-inspector-navigation";
 import { useSidebarWorkspaceTabs } from "../layout/workspace/useSystemWorkspaceTabBar";
@@ -368,6 +369,8 @@ export interface ThreadDetailScreenProps {
 
 // iOS questions overlay the controls; Android questions stack with child approvals.
 const ComposerPanels = Platform.OS === "android" ? Animated.ScrollView : Animated.View;
+
+const feedEntryCreatedAt = (entry: ThreadFeedEntry) => entry.createdAt;
 
 // A child, so focus and app state changes do not re-render the thread body.
 // The native stack keeps covered screens mounted, so gate on focus too.
@@ -763,6 +766,19 @@ function ThreadDetailBody(
     settled,
     lastVisitedAt: props.selectedThread.lastVisitedAt,
     latestRunCompletedAt: props.selectedThread.latestRun?.completedAt ?? null,
+  });
+  // Custom build: "Catch me up" marks where this look at the thread starts.
+  const catchUp = useFeedCatchUp({
+    environmentId: props.environmentId,
+    threadId: props.selectedThread.id,
+    enabled:
+      !props.draftMode &&
+      props.serverConfig?.environment.capabilities.catchUpBrief === true &&
+      props.serverConfig.settings.catchUpEnabled,
+    lastVisitedAt: props.selectedThread.lastVisitedAt,
+    canAsk: props.canOperateThread,
+    items: props.selectedThreadFeed,
+    createdAt: feedEntryCreatedAt,
   });
   const runStatusAction = async (action: "stop" | "wake" | "unsettle" | "dismiss") => {
     const permitted =
@@ -1760,6 +1776,7 @@ function ThreadDetailBody(
                       detailRef={props.selectedThreadDetailRef}
                       workspaceRoot={props.threadCwd}
                       feed={props.selectedThreadFeed}
+                      catchUp={catchUp}
                       pendingHandoff={props.pendingHandoff}
                       statusLines={statusLines}
                       footer={

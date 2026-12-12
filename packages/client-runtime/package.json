@@ -132,6 +132,10 @@
       "types": "./src/nextPromptDraft.ts",
       "default": "./src/nextPromptDraft.ts"
     },
+    "./catch-up": {
+      "types": "./src/catchUp.ts",
+      "default": "./src/catchUp.ts"
+    },
     "./prompt-completion": {
       "types": "./src/promptCompletion.ts",
       "default": "./src/promptCompletion.ts"

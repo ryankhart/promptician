@@ -10,6 +10,7 @@ import {
   buildNextPromptSuggestionsPrompt,
   sanitizeNextPromptSuggestions,
 } from "./nextPromptSuggestions.ts";
+import { buildCatchUpBriefPrompt, sanitizeCatchUpBrief } from "./catchUpBrief.ts";
 import { buildPromptCompletionPrompt, sanitizePromptCompletion } from "./promptCompletion.ts";
 import type { ProviderTextGeneration } from "./textGeneration.ts";
 import {
@@ -287,6 +288,19 @@ export function fromRunner(
     return { completion: sanitizePromptCompletion(input.draft, generated.completion) };
   });
 
+  // Custom build: "Catch me up" brief of a thread since the last visit.
+  const catchUpBrief: NonNullable<ProviderTextGeneration["catchUpBrief"]> = Effect.fn(
+    `${name}.catchUpBrief`,
+  )(function* (input) {
+    const generated = yield* run({
+      operation: "catchUpBrief",
+      cwd: input.cwd,
+      modelSelection: input.modelSelection,
+      ...buildCatchUpBriefPrompt(input),
+    });
+    return { brief: sanitizeCatchUpBrief(generated.brief) };
+  });
+
   // Custom build: where a new thread works when auto worktree is on.
   const chooseThreadWorkspace: NonNullable<ProviderTextGeneration["chooseThreadWorkspace"]> =
     Effect.fn(`${name}.chooseThreadWorkspace`)(function* (input) {
@@ -313,6 +327,7 @@ export function fromRunner(
 
     suggestNextPrompts,
     completePrompt,
+    catchUpBrief,
     chooseThreadWorkspace,
   } satisfies ProviderTextGeneration;
 }

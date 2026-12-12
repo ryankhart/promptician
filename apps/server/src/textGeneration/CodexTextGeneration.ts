@@ -79,6 +79,7 @@ const CODEX_THREAD_SOURCE = {
   rankPullRequests: undefined,
   suggestNextPrompts: undefined,
   completePrompt: undefined,
+  catchUpBrief: undefined,
   chooseThreadWorkspace: undefined,
 } as const satisfies Record<TextGenerationOperations.Operation, string | undefined>;
 // Without it `codex exec` tags these threads "user", like a user's own chat. Codex 0.150 added it.
@@ -284,9 +285,12 @@ export const makeCodexTextGeneration = Effect.fn("makeCodexTextGeneration")(func
     );
     // Custom build: prompt completions run on every typing pause, so they skip the project's
     // AGENTS.md chain by running in the schema file's own temp folder.
-    // Choosing a new thread's workspace reads only the prompt it is given, so it skips them too.
+    // Choosing a new thread's workspace reads only the prompt it is given, so it skips them too,
+    // and so does a catch-up brief.
     const workingDirectory =
-      operation === "completePrompt" || operation === "chooseThreadWorkspace"
+      operation === "completePrompt" ||
+      operation === "catchUpBrief" ||
+      operation === "chooseThreadWorkspace"
         ? path.dirname(schemaPath)
         : cwd;
 
