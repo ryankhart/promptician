@@ -275,7 +275,9 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
     });
   }
   const showsShareOfflineNotice =
-    incomingShare !== null && connectedEnvironmentIds.size === 0 && listScopes.length > 0;
+    incomingShare !== null &&
+    connectedEnvironmentIds.size === 0 &&
+    catalogState.hasLoadedShellSnapshot;
 
   async function selectProject(project: EnvironmentProject, signal?: AbortSignal): Promise<void> {
     if (incomingShare?.destination && !reservedDestinationProject) {

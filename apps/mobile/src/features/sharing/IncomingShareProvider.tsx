@@ -159,6 +159,9 @@ async function removeReplayedPayloadFiles(payloads: ReadonlyArray<SharePayload>)
 
 // The share the latest share-sheet handoff carried, set while a refresh reads it.
 let latestHandoffShareId: string | null = null;
+// A share just sent from the share sheet, until a screen shows it. It opens the
+// picker even over an open new-thread draft instead of joining that draft.
+let freshShareId: string | null = null;
 
 // Share the queue across remounts so lifecycle notifications cannot ingest one handoff twice.
 const incomingShareInbox = new IncomingShareInbox({
@@ -337,13 +340,29 @@ const refreshIncomingShares = coalescedRun(async () => {
   try {
     latestHandoffShareId = null;
     const drafts = await incomingShareInbox.refresh({ ingestNative: enabled });
-    publish(await replaceAbandonedShare(drafts, latestHandoffShareId));
+    const remaining = await replaceAbandonedShare(drafts, latestHandoffShareId);
+    if (latestHandoffShareId !== null) freshShareId = latestHandoffShareId;
+    publish(remaining);
   } catch (cause) {
     const persisted = await incomingShareInbox.refresh({ ingestNative: false }).catch(() => null);
     publish(persisted ?? snapshot.drafts);
     reportRefreshFailure(cause);
   }
 });
+
+function shareIdOfRoute(
+  route: { readonly name: string; readonly params?: object } | undefined,
+): string | undefined {
+  const params = route?.params as
+    | {
+        readonly incomingShareId?: string | string[];
+        readonly draft?: { readonly incomingShareId?: string | string[] };
+      }
+    | undefined;
+  const shareId =
+    route?.name === "NewTaskProject" ? params?.incomingShareId : params?.draft?.incomingShareId;
+  return Array.isArray(shareId) ? shareId[0] : shareId;
+}
 
 /**
  * Opens the oldest pending share as a new-task draft unless the user already
@@ -354,10 +373,20 @@ export function presentPendingIncomingShare(): void {
   const state = rootNavigationRef.getRootState();
   if (!state) return;
   const route = state.routes[state.index];
-  if (route && isDraftThreadRoute(route)) handPendingShareToOpenDraft(route);
+  const routeShareId = shareIdOfRoute(route);
+  if (freshShareId !== null && (!isPendingShare(freshShareId) || routeShareId === freshShareId)) {
+    freshShareId = null;
+  }
+  if (freshShareId === null && route && isDraftThreadRoute(route)) {
+    handPendingShareToOpenDraft(route);
+  }
+  // The picker counts as showing its share, so a share consumed there does not
+  // let the next one dismiss itself while the picker closes.
+  const isShareRoute =
+    isDraftThreadRoute(route) || (route?.name === "NewTaskProject" && routeShareId !== undefined);
   const transition = transitionIncomingSharePresentation(presentation, {
-    isShareSheetPresented: isDraftThreadRoute(state.routes[state.index]),
-    pendingShareId: snapshot.drafts[0]?.id ?? null,
+    isShareSheetPresented: isShareRoute && freshShareId === null,
+    pendingShareId: freshShareId ?? snapshot.drafts[0]?.id ?? null,
   });
   presentation = transition.state;
   if (!transition.shareIdToPresent) return;
