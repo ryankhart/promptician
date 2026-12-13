@@ -10,8 +10,48 @@ export const NOTIFICATION_MODE_LABELS = {
   off: msg({ context: "notification setting, no notifications or sound" })`Off`,
   notifications: msg("Notifications only"),
   sound: msg("Sound only"),
+  chime: msg("Background turn chime"),
   "notifications-and-sound": msg("Notifications with sound"),
-} satisfies Record<NotificationMode, string | Msg>;
+} satisfies Record<NotificationMode | "chime", string | Msg>;
+
+type ThreadAlertMode = keyof typeof NOTIFICATION_MODE_LABELS;
+
+export function threadAlertMode(settings: ClientSettings): ThreadAlertMode {
+  if (settings.desktopNotifications.enabled) {
+    return settings.desktopNotifications.soundEnabled ? "notifications-and-sound" : "notifications";
+  }
+  if (settings.notificationMode !== "off") return settings.notificationMode;
+  return settings.soundNotificationsEnabled ? "chime" : "off";
+}
+
+export function systemAlertSettings(settings: ClientSettings) {
+  const system = settings.desktopNotifications;
+  if (
+    system.enabled ||
+    !window.desktopBridge ||
+    !hasDesktopNotifications(settings.notificationMode)
+  ) {
+    return system;
+  }
+  return {
+    ...system,
+    enabled: true,
+    soundEnabled: hasNotificationSound(settings.notificationMode),
+  };
+}
+
+export function threadAlertPatch(settings: ClientSettings, mode: ThreadAlertMode) {
+  const notificationMode = mode === "chime" ? "off" : mode;
+  return {
+    notificationMode,
+    soundNotificationsEnabled: mode === "chime",
+    desktopNotifications: {
+      ...settings.desktopNotifications,
+      enabled: hasDesktopNotifications(notificationMode),
+      soundEnabled: hasNotificationSound(notificationMode),
+    },
+  };
+}
 
 export function hasNotificationSound(mode: NotificationMode) {
   return mode === "sound" || mode === "notifications-and-sound";

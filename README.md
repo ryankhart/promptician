@@ -203,6 +203,8 @@ Talk mode and voice briefings speak through a small speech service on the paired
 
 ### Fixes
 
+**Thread notifications** in Settings → General has one menu for silent system alerts, alerts with sound, sound alone, a chime when another thread finishes, or Off. Use **Test** to try your choice. System alerts appear while the app is in the background. Choose which events to include and whether to show thread names and previews. In-app notifications have their own switch.
+
 - **Phone app no longer crashes after pairing.** MT Code's computer-task code needs `crypto.getRandomValues`, which the phone's JavaScript engine lacks; this build supplies it.
 - **Settling a waiting question can't send the agent a blank answer.** Stop withdraws the question properly instead of answering it empty.
 - **Copy buttons work in inline pages on the phone.**

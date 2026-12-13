@@ -32,6 +32,7 @@ import {
   useClientSettings,
   useClientSettingsHydrated,
 } from "../../hooks/useSettings.ts";
+import { systemAlertSettings } from "../../threadNotifications";
 import { isElectron } from "../../env.ts";
 import {
   readThreadShell,
@@ -99,7 +100,7 @@ function BrowserNotificationPolicyObserver({
 
 export function DesktopNotificationCoordinator() {
   const bridge = isElectron ? window.desktopBridge?.notifications : undefined;
-  const settings = useClientSettings((current) => current.desktopNotifications);
+  const settings = useClientSettings(systemAlertSettings);
   const settingsHydrated = useClientSettingsHydrated();
   const authoritativeEnvironmentIds = useAuthoritativeShellEnvironmentIds();
   const connectedEnvironmentIds = useConnectedShellEnvironmentIds();
@@ -296,7 +297,7 @@ export function DesktopNotificationCoordinator() {
         if (lifecycleGenerationRef.current !== lifecycleGeneration) {
           return;
         }
-        const queuedSettings = getClientSettings().desktopNotifications;
+        const queuedSettings = systemAlertSettings(getClientSettings());
         if (!desktopNotificationEventEnabled(queuedSettings, transition.event)) {
           return;
         }
@@ -403,7 +404,7 @@ export function DesktopNotificationCoordinator() {
         };
 
         if (bridge) {
-          const deliverySettings = getClientSettings().desktopNotifications;
+          const deliverySettings = systemAlertSettings(getClientSettings());
           if (
             !desktopNotificationEventEnabled(deliverySettings, transition.event) ||
             shouldSuppressDesktopNotification(document.hasFocus())
@@ -429,7 +430,7 @@ export function DesktopNotificationCoordinator() {
             version: transition.state.notificationVersion,
           }),
           () => {
-            const deliverySettings = getClientSettings().desktopNotifications;
+            const deliverySettings = systemAlertSettings(getClientSettings());
             const policy =
               backgroundPoliciesRef.current.get(transition.state.environmentId) ?? null;
             if (policy === null) {

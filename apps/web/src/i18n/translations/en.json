@@ -1,4 +1,12 @@
 {
+  "35c2e9b876820aa1": "Background turn chime",
+  "d2bfadd15f945757": "Play a chime when a background thread finishes a turn. The thread you are looking at stays quiet.",
+  "e16cafc62376b4b9": "System notifications appear when the app is in the background.",
+  "566281ee7825b5c2": "Play a sound when a thread finishes, fails, or needs input or approval, even while you use the app.",
+  "d70cace0d097d5bc": "System notifications and sounds are off. In-app notifications are separate.",
+  "28956db74fa60beb": "Test sent. Check Notification Center.",
+  "94ae3dc857538b3b": "Could not show the test notification. Check notification permissions.",
+  "43947940812797d0": "Show thread names and previews",
   "58340a699c9ec941": "Side chat",
   "ee478f4526b4ca8f": "Thread",
   "e059497cb4d3306a": ["Thread on ", ["machine"]],
@@ -17505,7 +17513,6 @@
     }
   ],
   "b98758fde5f1896b": "System alerts when a thread finishes, fails, or needs input or approval. Applies to this device while T3 Code is open.",
-  "8f3543ce0f2efc8f": "Notifications need a supported browser over HTTPS, or the desktop app. Sound only is still available.",
   "ef17f1556922239b": "Notifications are unavailable in this browser. Sound only is still available.",
   "9ee6f063bf6f5ed6": "Allow notifications in your browser or system settings, then choose this option again. Sound only is still available.",
   "492e983fffbd2d95": "Thread notifications",

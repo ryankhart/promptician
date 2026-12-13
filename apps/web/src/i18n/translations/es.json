@@ -1,4 +1,12 @@
 {
+  "35c2e9b876820aa1": "Campana en segundo plano",
+  "d2bfadd15f945757": "Suena una campana cuando otro hilo termina un turno. El hilo abierto permanece en silencio.",
+  "e16cafc62376b4b9": "Las notificaciones del sistema aparecen cuando la aplicación está en segundo plano.",
+  "566281ee7825b5c2": "Suena un aviso cuando un hilo termina, falla o necesita información o aprobación, incluso mientras usas la aplicación.",
+  "d70cace0d097d5bc": "Las notificaciones del sistema y los sonidos están desactivados. Los avisos en la aplicación se configuran aparte.",
+  "28956db74fa60beb": "Prueba enviada. Revisa el centro de notificaciones.",
+  "94ae3dc857538b3b": "No se pudo mostrar la notificación de prueba. Revisa los permisos de notificación.",
+  "43947940812797d0": "Mostrar nombres de hilos y vistas previas",
   "58340a699c9ec941": "Chat lateral",
   "ee478f4526b4ca8f": "Hilo",
   "e059497cb4d3306a": ["Hilo en ", ["machine"]],
@@ -17713,7 +17721,6 @@
     }
   ],
   "b98758fde5f1896b": "Alertas del sistema cuando un hilo termina, falla o necesita una respuesta o aprobación. Se aplica a este dispositivo mientras T3 Code está abierto.",
-  "8f3543ce0f2efc8f": "Las notificaciones requieren un navegador compatible con HTTPS, o la app de escritorio. Solo sonido sigue disponible.",
   "ef17f1556922239b": "Las notificaciones no están disponibles en este navegador. Solo sonido sigue disponible.",
   "9ee6f063bf6f5ed6": "Permite las notificaciones en los ajustes del navegador o del sistema y vuelve a elegir esta opción. Solo sonido sigue disponible.",
   "492e983fffbd2d95": "Notificaciones de hilos",

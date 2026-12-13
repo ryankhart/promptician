@@ -1,4 +1,12 @@
 {
+  "35c2e9b876820aa1": "Carillon en arrière-plan",
+  "d2bfadd15f945757": "Un son retentit quand un autre fil termine un tour. Le fil ouvert reste silencieux.",
+  "e16cafc62376b4b9": "Les notifications système apparaissent lorsque l’application est en arrière-plan.",
+  "566281ee7825b5c2": "Un son retentit quand un fil se termine, échoue ou demande une réponse ou une approbation, même pendant l’utilisation de l’application.",
+  "d70cace0d097d5bc": "Les sons et les notifications système sont désactivés. Les notifications dans l’application se règlent séparément.",
+  "28956db74fa60beb": "Test envoyé. Consultez le centre de notifications.",
+  "94ae3dc857538b3b": "Impossible d’afficher la notification de test. Vérifiez les autorisations de notification.",
+  "43947940812797d0": "Afficher les noms des fils et les aperçus",
   "58340a699c9ec941": "Discussion annexe",
   "ee478f4526b4ca8f": "Fil",
   "e059497cb4d3306a": ["Fil sur ", ["machine"]],
@@ -17803,7 +17811,6 @@
     }
   ],
   "b98758fde5f1896b": "Alertes système quand un fil se termine, échoue ou attend une réponse ou une approbation. S’applique à cet appareil tant que T3 Code est ouvert.",
-  "8f3543ce0f2efc8f": "Les notifications nécessitent un navigateur compatible via HTTPS, ou l’app de bureau. Le son seul reste disponible.",
   "ef17f1556922239b": "Les notifications ne sont pas disponibles dans ce navigateur. Le son seul reste disponible.",
   "9ee6f063bf6f5ed6": "Autorisez les notifications dans les paramètres de votre navigateur ou de votre système, puis choisissez à nouveau cette option. Le son seul reste disponible.",
   "492e983fffbd2d95": "Notifications des fils",

@@ -1,4 +1,12 @@
 {
+  "35c2e9b876820aa1": "Dźwięk zakończenia w tle",
+  "d2bfadd15f945757": "Dźwięk po zakończeniu tury w innym wątku. Otwarty wątek pozostaje wyciszony.",
+  "e16cafc62376b4b9": "Powiadomienia systemowe pojawiają się, gdy aplikacja działa w tle.",
+  "566281ee7825b5c2": "Dźwięk po zakończeniu wątku, błędzie lub prośbie o odpowiedź lub zgodę, także podczas korzystania z aplikacji.",
+  "d70cace0d097d5bc": "Powiadomienia systemowe i dźwięki są wyłączone. Powiadomienia w aplikacji mają osobne ustawienie.",
+  "28956db74fa60beb": "Wysłano test. Sprawdź centrum powiadomień.",
+  "94ae3dc857538b3b": "Nie udało się wyświetlić powiadomienia testowego. Sprawdź uprawnienia do powiadomień.",
+  "43947940812797d0": "Pokaż nazwy wątków i podglądy",
   "58340a699c9ec941": "Czat boczny",
   "ee478f4526b4ca8f": "Wątek",
   "e059497cb4d3306a": ["Wątek na ", ["machine"]],
@@ -19144,7 +19152,6 @@
     }
   ],
   "b98758fde5f1896b": "Alerty systemowe, gdy wątek się zakończy, zakończy się niepowodzeniem albo wymaga danych lub zatwierdzenia. Dotyczy tego urządzenia, gdy T3 Code jest otwarty.",
-  "8f3543ce0f2efc8f": "Powiadomienia wymagają obsługiwanej przeglądarki przez HTTPS lub aplikacji pulpitowej. Sam dźwięk nadal jest dostępny.",
   "ef17f1556922239b": "Powiadomienia są niedostępne w tej przeglądarce. Sam dźwięk nadal jest dostępny.",
   "9ee6f063bf6f5ed6": "Zezwól na powiadomienia w ustawieniach przeglądarki lub systemu, a potem wybierz tę opcję ponownie. Sam dźwięk nadal jest dostępny.",
   "492e983fffbd2d95": "Powiadomienia wątków",

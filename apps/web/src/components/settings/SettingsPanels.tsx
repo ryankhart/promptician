@@ -135,7 +135,6 @@ import {
 import { useSearchableSetting } from "./settingsSearch";
 import { nativeLanguageName, SYSTEM_LANGUAGE } from "@t3tools/client-runtime/locales";
 import { SUPPORTED_LOCALES } from "../../i18n/locales";
-import { DesktopNotificationsSettings } from "./DesktopNotificationsSettings";
 import { ExternalTerminalSetting } from "./ExternalTerminalSetting";
 import { BackgroundActivitySettingsRow } from "./BackgroundActivitySettings";
 import { AdvancedSettings } from "./AdvancedSettings";
@@ -580,7 +579,9 @@ export function useSettingsRestore(onRestored?: () => void) {
     ...(settings.timestampFormat !== DEFAULT_UNIFIED_SETTINGS.timestampFormat
       ? [gt`Time format`]
       : []),
-    ...(settings.notificationMode !== DEFAULT_UNIFIED_SETTINGS.notificationMode
+    ...(isDesktopNotificationsDirty ||
+    settings.soundNotificationsEnabled !== DEFAULT_UNIFIED_SETTINGS.soundNotificationsEnabled ||
+    settings.notificationMode !== DEFAULT_UNIFIED_SETTINGS.notificationMode
       ? [gt`Thread notifications`]
       : []),
     ...(settings.inAppNotificationsEnabled !== DEFAULT_UNIFIED_SETTINGS.inAppNotificationsEnabled
@@ -684,7 +685,6 @@ export function useSettingsRestore(onRestored?: () => void) {
     ...(settings.enableProviderUpdateChecks !== DEFAULT_UNIFIED_SETTINGS.enableProviderUpdateChecks
       ? [gt`Provider update checks`]
       : []),
-    ...(isDesktopNotificationsDirty ? [gt`Notifications`] : []),
     ...(settings.continueThreadsAfterServerUpdate !==
     DEFAULT_UNIFIED_SETTINGS.continueThreadsAfterServerUpdate
       ? [gt`Continue threads after restarts`]
@@ -722,9 +722,6 @@ export function useSettingsRestore(onRestored?: () => void) {
       ? [gt`Delete confirmation`]
       : []),
     ...(settings.confirmQuit !== DEFAULT_UNIFIED_SETTINGS.confirmQuit ? [gt`Quit shortcut`] : []),
-    ...(settings.soundNotificationsEnabled !== DEFAULT_UNIFIED_SETTINGS.soundNotificationsEnabled
-      ? [gt`Background turn chime`]
-      : []),
     ...(isTextGenerationModelDirty ? [gt`Text generation model`] : []),
     ...(settings.threadTitleInstructions !== DEFAULT_UNIFIED_SETTINGS.threadTitleInstructions
       ? [gt`Thread title instructions`]
@@ -1051,35 +1048,7 @@ export function GeneralSettingsPanel() {
             />
           }
         />
-        <SettingsRow
-          {...setting("sound-notifications")}
-          description={gt`Play a chime when a background thread finishes a turn. The thread you are looking at stays quiet.`}
-          resetAction={
-            settings.soundNotificationsEnabled !==
-            DEFAULT_UNIFIED_SETTINGS.soundNotificationsEnabled ? (
-              <SettingResetButton
-                ariaLabel={gt`Reset background turn chime to default`}
-                onClick={() =>
-                  updateSettings({
-                    soundNotificationsEnabled: DEFAULT_UNIFIED_SETTINGS.soundNotificationsEnabled,
-                  })
-                }
-              />
-            ) : null
-          }
-          control={
-            <Switch
-              checked={settings.soundNotificationsEnabled}
-              onCheckedChange={(checked) =>
-                updateSettings({ soundNotificationsEnabled: Boolean(checked) })
-              }
-              aria-label={gt`Play a chime when a background thread finishes a turn`}
-            />
-          }
-        />
       </SettingsSection>
-
-      <DesktopNotificationsSettings />
 
       <SettingsSection id="sidebar" title={gt`Sidebar`}>
         <SidebarNavigationSettings />

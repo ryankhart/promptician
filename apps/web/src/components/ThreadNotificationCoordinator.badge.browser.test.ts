@@ -11,6 +11,7 @@ import { RELEASED_COMPLETION_GRACE_MS } from "./ThreadNotificationCoordinator.lo
 const state = vi.hoisted(() => ({
   mode: "notifications",
   inApp: false,
+  native: false,
   toast: vi.fn(),
   closeToast: vi.fn(),
   shells: null as unknown as { set: (id: string, value: unknown) => void },
@@ -74,6 +75,7 @@ vi.mock(import("../hooks/useSettings"), async (original) => ({
     return () => state.settingsListeners.delete(listener);
   }) as never,
   getClientSettings: (() => ({
+    desktopNotifications: { enabled: state.native },
     notificationMode: state.mode,
     inAppNotificationsEnabled: state.inApp,
   })) as never,
@@ -199,6 +201,7 @@ function setup() {
   stack.defer(() => testRegistry.dispose());
   state.mode = "notifications";
   state.inApp = false;
+  state.native = false;
   state.settingsListeners.clear();
   registry.set(environmentIdsAtom, ["one", "two"]);
   state.shells.set("one", shell());
@@ -435,4 +438,18 @@ it("gives each Windows notification for a thread its own tag and closes the prev
     to: "/$environmentId/$threadId",
     params: { environmentId: EnvironmentId.make("one"), threadId: "thread" },
   });
+});
+
+it("leaves system alerts and sound to the native coordinator when in-app toasts are enabled", async () => {
+  await using app = setup();
+  state.mode = "notifications-and-sound";
+  state.native = true;
+  state.inApp = true;
+  app.start();
+  state.shells.set("one", shell({ hasPendingApprovals: true }));
+  expect(TestNotification.sent).toHaveLength(0);
+  expect(state.sound).not.toHaveBeenCalled();
+  focused = true;
+  state.shells.set("two", shell({ hasPendingApprovals: true }));
+  expect(state.toast).toHaveBeenCalledTimes(1);
 });

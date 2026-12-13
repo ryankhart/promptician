@@ -1,4 +1,12 @@
 {
+  "35c2e9b876820aa1": "Ton für Hintergrund-Threads",
+  "d2bfadd15f945757": "Ein Ton erklingt, wenn ein anderer Thread einen Durchgang beendet. Der geöffnete Thread bleibt stumm.",
+  "e16cafc62376b4b9": "Systembenachrichtigungen erscheinen, wenn die App im Hintergrund ist.",
+  "566281ee7825b5c2": "Auch bei aktiver App erklingt ein Ton, wenn ein Thread fertig ist, fehlschlägt oder eine Eingabe oder Genehmigung benötigt.",
+  "d70cace0d097d5bc": "Systembenachrichtigungen und Töne sind aus. In-App-Benachrichtigungen werden separat gesteuert.",
+  "28956db74fa60beb": "Test gesendet. Sieh in der Mitteilungszentrale nach.",
+  "94ae3dc857538b3b": "Die Testbenachrichtigung konnte nicht angezeigt werden. Prüfe die Berechtigungen.",
+  "43947940812797d0": "Thread-Namen und Vorschauen anzeigen",
   "58340a699c9ec941": "Nebenchat",
   "ee478f4526b4ca8f": "Thread",
   "e059497cb4d3306a": ["Thread auf ", ["machine"]],
@@ -17796,7 +17804,6 @@
     }
   ],
   "b98758fde5f1896b": "Systembenachrichtigungen, wenn ein Thread fertig ist, fehlschlägt oder auf Eingabe oder Genehmigung wartet. Gilt für dieses Gerät, solange T3 Code geöffnet ist.",
-  "8f3543ce0f2efc8f": "Benachrichtigungen erfordern einen unterstützten Browser über HTTPS oder die Desktop-App. Nur Ton ist weiterhin verfügbar.",
   "ef17f1556922239b": "Benachrichtigungen sind in diesem Browser nicht verfügbar. Nur Ton ist weiterhin verfügbar.",
   "9ee6f063bf6f5ed6": "Erlaube Benachrichtigungen in deinen Browser- oder Systemeinstellungen und wähle diese Option dann erneut. Nur Ton ist weiterhin verfügbar.",
   "492e983fffbd2d95": "Thread-Benachrichtigungen",

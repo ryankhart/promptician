@@ -910,7 +910,10 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "thread-notifications",
     title: msg("Thread notifications"),
     to: "/settings/general",
-    searchTerms: [msg("notification sound alert completion input approval desktop")],
+    searchTerms: [
+      msg("Background turn chime"),
+      msg("notification sound alert completion input approval desktop"),
+    ],
   },
   {
     id: "in-app-notifications",
@@ -1052,11 +1055,6 @@ const SETTINGS_SEARCH_ITEMS = [
     ],
   },
   {
-    id: "desktop-notifications",
-    title: msg("Notifications"),
-    to: "/settings/general",
-  },
-  {
     id: "new-threads",
     title: msg("New threads"),
     to: "/settings/threads",
@@ -1138,11 +1136,6 @@ const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/general",
     searchTerms: [msg("confirmation desktop app exit direct hold double click press twice")],
     desktopOnly: true,
-  },
-  {
-    id: "sound-notifications",
-    title: msg("Background turn chime"),
-    to: "/settings/general",
   },
   {
     id: "text-generation-model",

@@ -1,4 +1,12 @@
 {
+  "35c2e9b876820aa1": "Ljud för turer i bakgrunden",
+  "d2bfadd15f945757": "En signal hörs när en annan tråd avslutar en tur. Den öppna tråden är tyst.",
+  "e16cafc62376b4b9": "Systemaviseringar visas när appen är i bakgrunden.",
+  "566281ee7825b5c2": "Ett ljud spelas när en tråd blir klar, misslyckas eller behöver svar eller godkännande, även när du använder appen.",
+  "d70cace0d097d5bc": "Systemaviseringar och ljud är avstängda. Aviseringar i appen styrs separat.",
+  "28956db74fa60beb": "Test skickat. Kontrollera aviseringscentret.",
+  "94ae3dc857538b3b": "Det gick inte att visa testaviseringen. Kontrollera aviseringsbehörigheterna.",
+  "43947940812797d0": "Visa trådnamn och förhandsvisningar",
   "58340a699c9ec941": "Sidochatt",
   "ee478f4526b4ca8f": "Tråd",
   "e059497cb4d3306a": ["Tråd på ", ["machine"]],
@@ -17617,7 +17625,6 @@
     }
   ],
   "b98758fde5f1896b": "Systemaviseringar när en tråd blir klar, misslyckas eller behöver indata eller godkännande. Gäller den här enheten medan T3 Code är öppen.",
-  "8f3543ce0f2efc8f": "Aviseringar kräver en webbläsare som stöds via HTTPS, eller skrivbordsappen. Endast ljud är fortfarande tillgängligt.",
   "ef17f1556922239b": "Aviseringar är inte tillgängliga i den här webbläsaren. Endast ljud är fortfarande tillgängligt.",
   "9ee6f063bf6f5ed6": "Tillåt aviseringar i webbläsarens eller systemets inställningar och välj sedan det här alternativet igen. Endast ljud är fortfarande tillgängligt.",
   "492e983fffbd2d95": "Trådaviseringar",

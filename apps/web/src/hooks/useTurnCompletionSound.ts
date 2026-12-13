@@ -4,6 +4,7 @@ import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { useMatches } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 
+import { threadAlertMode } from "../threadNotifications";
 import { playTurnCompletionSound } from "~/audio/turnChime";
 import { useClientSettings } from "./useSettings";
 import { useThreadShells } from "~/state/entities";
@@ -82,7 +83,7 @@ function useViewedThreadKey(): string | null {
 }
 
 export function useTurnCompletionSound(): void {
-  const settings = useClientSettings();
+  const mode = useClientSettings(threadAlertMode);
   const threads = useThreadShells();
   const viewedThreadKey = useViewedThreadKey();
   const knownCompletionsRef = useRef<Record<string, string>>({});
@@ -94,11 +95,8 @@ export function useTurnCompletionSound(): void {
     );
     knownCompletionsRef.current = nextCompletions;
 
-    if (
-      settings.soundNotificationsEnabled &&
-      shouldPlayTurnCompletionChime(completedThreadKeys, viewedThreadKey)
-    ) {
+    if (mode === "chime" && shouldPlayTurnCompletionChime(completedThreadKeys, viewedThreadKey)) {
       playTurnCompletionSound();
     }
-  }, [threads, settings.soundNotificationsEnabled, viewedThreadKey]);
+  }, [threads, mode, viewedThreadKey]);
 }

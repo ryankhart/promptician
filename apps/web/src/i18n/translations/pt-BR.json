@@ -1,4 +1,12 @@
 {
+  "35c2e9b876820aa1": "Som ao concluir em segundo plano",
+  "d2bfadd15f945757": "Um som toca quando outra conversa termina um turno. A conversa aberta fica em silêncio.",
+  "e16cafc62376b4b9": "As notificações do sistema aparecem quando o aplicativo está em segundo plano.",
+  "566281ee7825b5c2": "Um som toca quando uma conversa termina, falha ou precisa de resposta ou aprovação, mesmo durante o uso do aplicativo.",
+  "d70cace0d097d5bc": "As notificações do sistema e os sons estão desativados. Os avisos no aplicativo são configurados separadamente.",
+  "28956db74fa60beb": "Teste enviado. Confira a central de notificações.",
+  "94ae3dc857538b3b": "Não foi possível exibir a notificação de teste. Verifique as permissões de notificação.",
+  "43947940812797d0": "Mostrar nomes e prévias das conversas",
   "58340a699c9ec941": "Chat paralelo",
   "ee478f4526b4ca8f": "Thread",
   "e059497cb4d3306a": ["Thread em ", ["machine"]],
@@ -17750,7 +17758,6 @@
     }
   ],
   "b98758fde5f1896b": "Alertas do sistema quando uma thread termina, falha ou precisa de uma resposta ou aprovação. Vale para este dispositivo enquanto o T3 Code está aberto.",
-  "8f3543ce0f2efc8f": "As notificações exigem um navegador compatível via HTTPS ou o app desktop. A opção só som continua disponível.",
   "ef17f1556922239b": "As notificações não estão disponíveis neste navegador. A opção só som continua disponível.",
   "9ee6f063bf6f5ed6": "Permita notificações nas configurações do navegador ou do sistema e escolha esta opção novamente. A opção só som continua disponível.",
   "492e983fffbd2d95": "Notificações de threads",

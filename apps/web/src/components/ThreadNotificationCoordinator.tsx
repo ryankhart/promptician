@@ -30,6 +30,7 @@ import {
   hasNotificationSound,
   playNotificationSound,
   setNotificationBadge,
+  systemAlertSettings,
   threadNotificationTag,
   unlockNotificationAudio,
 } from "../threadNotifications";
@@ -45,6 +46,12 @@ import {
   type ThreadNotificationObservation,
 } from "./ThreadNotificationCoordinator.logic";
 import { toastManager } from "./ui/toast";
+
+// The native coordinator owns system alerts and their sound when enabled.
+// Older browser profiles can still have a standalone Notification API preference.
+function standaloneMode(settings: ClientSettings) {
+  return systemAlertSettings(settings).enabled ? "off" : settings.notificationMode;
+}
 
 interface NotificationState extends ThreadNotificationObservation {
   readonly raw: OrchestrationV2ThreadShell;
@@ -168,7 +175,9 @@ export function startThreadNotifications(
         .has(threadKey({ environmentId, threadId: thread.id }))
     )
       return;
-    const { notificationMode: mode, inAppNotificationsEnabled } = getClientSettings();
+    const settings = getClientSettings();
+    const mode = standaloneMode(settings);
+    const { inAppNotificationsEnabled } = settings;
     const active = activeThread();
     const title =
       kind === "completion"
@@ -184,7 +193,7 @@ export function startThreadNotifications(
                 : m(msg("Input needed"));
     if (hasNotificationSound(mode)) {
       void playNotificationSound(kind, () =>
-        hasNotificationSound(getClientSettings().notificationMode),
+        hasNotificationSound(standaloneMode(getClientSettings())),
       );
     }
     if (
@@ -392,9 +401,9 @@ export function startThreadNotifications(
   };
 
   const syncEnvironments = () => {
-    const { notificationMode, inAppNotificationsEnabled } = getClientSettings();
-    const enabled = notificationMode !== "off" || inAppNotificationsEnabled;
-    if (!enabled) closeToasts(() => true);
+    const settings = getClientSettings();
+    const enabled = standaloneMode(settings) !== "off" || settings.inAppNotificationsEnabled;
+    if (!settings.inAppNotificationsEnabled) closeToasts(() => true);
     const environmentIds = enabled ? registry.get(environmentSummaries.environmentIdsAtom) : [];
     const activeIds = new Set(environmentIds);
     for (const [environmentId, entry] of watched) {
@@ -423,7 +432,7 @@ export function startThreadNotifications(
   let appliedMode: ClientSettings["notificationMode"] | null = null;
   let stopModeListeners = () => {};
   const applyMode = () => {
-    const nextMode = getClientSettings().notificationMode;
+    const nextMode = standaloneMode(getClientSettings());
     if (nextMode === appliedMode) return;
     appliedMode = nextMode;
     stopModeListeners();
