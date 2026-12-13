@@ -2159,6 +2159,7 @@ function renderFeedEntry(
       measure: HtmlRenderFieldMeasure | null,
     ) => void;
     readonly onHtmlRenderPageTouch: () => void;
+    readonly onHtmlRenderPageDrag: () => void;
     readonly onPressPreview: (source: FilePreviewSource) => void;
     readonly onPlaybackStart: () => void;
     readonly markdownLinkHandlers: MarkdownLinkHandlers;
@@ -2280,6 +2281,7 @@ function renderFeedEntry(
         onResize={(previousRowHeight) => props.onHtmlRenderResize(entry.id, previousRowHeight)}
         onFieldFocus={(measure) => props.onHtmlRenderFieldFocus(entry.id, measure)}
         onPageTouch={props.onHtmlRenderPageTouch}
+        onPageDrag={props.onHtmlRenderPageDrag}
       />
     );
   }
@@ -3416,7 +3418,8 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     measure: HtmlRenderFieldMeasure;
     tapScroll: number | null;
   } | null>(null);
-  // The feed's scroll when a finger last went down on a page, kept for a moment.
+  // A page drag can arrive before the WebView reports which field was tapped.
+  const htmlRenderPageDragged = useRef(false);
   const htmlRenderPageTouch = useRef<number | null>(null);
   const htmlRenderPageTouchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [htmlRenderFieldFocused, setHtmlRenderFieldFocused] = useState(false);
@@ -4684,7 +4687,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   // while it is on screen, as a disclosure does; at the very end the list keeps the end in view.
   const onHtmlRenderResize = (rowKey: string, previousRowHeight: number) => {
     const list = listRef.current;
-    if (!list) return;
+    if (!list || isDraggingRef.current) return;
     const working = props.activeWorkStartedAt !== null || props.runlessWorkActive === true;
     if (working && list.getState().isFollowingEnd) return;
     const anchor = list.anchorVisibleContent({ key: rowKey, hold: false });
@@ -4703,7 +4706,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     const target = htmlRenderField.current;
     fieldReveal.current?.cancel();
     fieldReveal.current = null;
-    if (target === null) return;
+    if (target === null || htmlRenderPageDragged.current || isDraggingRef.current) return;
     let cancelled = false;
     fieldReveal.current = { rowKey: target.rowKey, cancel: () => (cancelled = true) };
     void (async () => {
@@ -4743,7 +4746,9 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     if (htmlRenderField.current !== null) revealHtmlRenderField();
   });
   const onKeyboardHidden = useEffectEvent(() => {
+    fieldReveal.current?.cancel();
     if (htmlRenderField.current === null) setHtmlRenderFieldFocused(false);
+    htmlRenderPageDragged.current = false;
   });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the keyboard a page field opened has closed (the composer lifts the feed again unless that field still has focus), or it is up and the field must sit above it
   useEffect(() => {
@@ -4756,9 +4761,18 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     };
   }, []);
 
+  const onHtmlRenderPageDrag = () => {
+    // A deliberate drag supersedes a pending keyboard reveal, even before didShow.
+    fieldReveal.current?.cancel();
+    htmlRenderPageTouch.current = null;
+    htmlRenderPageDragged.current = true;
+    if (htmlRenderField.current) htmlRenderField.current.tapScroll = null;
+  };
+
   // A tap on a page may focus one of its fields. Treat the keyboard that may follow as the page's
   // right away, so the feed can't lift for it before the field's focus message arrives.
   const onHtmlRenderPageTouch = () => {
+    htmlRenderPageDragged.current = false;
     htmlRenderPageTouch.current = listRef.current?.getState().scroll ?? null;
     const claim = htmlRenderField.current === null && keyboardSettledClosed();
     if (claim) setHtmlRenderFieldFocused(true);
@@ -5167,6 +5181,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             onHtmlRenderResize,
             onHtmlRenderFieldFocus,
             onHtmlRenderPageTouch,
+            onHtmlRenderPageDrag,
             onPressPreview,
             onPlaybackStart: onInlinePlaybackStart,
             markdownLinkHandlers,
@@ -5352,6 +5367,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             onScroll={handleScroll}
             onScrollBeginDrag={(event) => {
               isDraggingRef.current = true;
+              onHtmlRenderPageDrag();
               keyboardDismissDragOriginRef.current =
                 Platform.OS === "ios" && KeyboardController.isVisible()
                   ? event.nativeEvent.contentOffset.y

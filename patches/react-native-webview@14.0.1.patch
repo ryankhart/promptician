@@ -10,7 +10,7 @@ index 80c68034b193a47bedb56ca527352de9548e8ac6..1fac4b40c9f376a4f6d6b7fa60e4d247
  import android.webkit.JavascriptInterface;
  import android.webkit.ValueCallback;
  import android.webkit.WebChromeClient;
-@@ -122,14 +123,55 @@ public class RNCWebView extends WebView implements LifecycleEventListener {
+@@ -122,14 +123,61 @@ public class RNCWebView extends WebView implements LifecycleEventListener {
          cleanupCallbacksAndDestroy();
      }
  
@@ -19,6 +19,7 @@ index 80c68034b193a47bedb56ca527352de9548e8ac6..1fac4b40c9f376a4f6d6b7fa60e4d247
 +    private float lastTouchY;
 +    private boolean multiTouch;
 +    private boolean horizontalGesture;
++    private boolean verticalGesture;
 +    private final int touchSlop = ViewConfiguration.get(getContext()).getScaledTouchSlop();
 +
      @Override
@@ -42,6 +43,7 @@ index 80c68034b193a47bedb56ca527352de9548e8ac6..1fac4b40c9f376a4f6d6b7fa60e4d247
 +                lastTouchY = touchDownY;
 +                multiTouch = false;
 +                horizontalGesture = false;
++                verticalGesture = false;
 +                return false;
 +            case MotionEvent.ACTION_POINTER_DOWN:
 +                multiTouch = true;
@@ -50,12 +52,16 @@ index 80c68034b193a47bedb56ca527352de9548e8ac6..1fac4b40c9f376a4f6d6b7fa60e4d247
 +                if (multiTouch || horizontalGesture) return false;
 +                float dy = event.getY() - lastTouchY;
 +                lastTouchY = event.getY();
-+                float distanceX = Math.abs(event.getX() - touchDownX);
-+                float distanceY = Math.abs(event.getY() - touchDownY);
-+                if (Math.max(distanceX, distanceY) <= touchSlop) return false;
-+                if (distanceX > distanceY) {
-+                    horizontalGesture = true;
-+                    return false;
++                // Crossing the start point on a reversal must not change the gesture axis.
++                if (!verticalGesture) {
++                    float distanceX = Math.abs(event.getX() - touchDownX);
++                    float distanceY = Math.abs(event.getY() - touchDownY);
++                    if (Math.max(distanceX, distanceY) <= touchSlop) return false;
++                    if (distanceX > distanceY) {
++                        horizontalGesture = true;
++                        return false;
++                    }
++                    verticalGesture = true;
 +                }
 +                if (!this.nestedScrollEnabled) return true;
 +                if (dy == 0) return false;

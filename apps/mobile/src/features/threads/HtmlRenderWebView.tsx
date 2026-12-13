@@ -2,7 +2,6 @@ import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { useNavigation } from "@react-navigation/native";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import {
-  HTML_RENDER_MAX_FIT_HEIGHT,
   HTML_RENDER_NATIVE_OPEN_IMAGE_SCRIPT,
   htmlRenderFileName,
   htmlRenderFrameHeight,
@@ -91,7 +90,7 @@ const HEIGHT_SETTLE_MS = 80;
 const HEIGHT_SETTLE_MAX_MS = 250;
 // Android widens the viewport of a page wider than its frame, so innerHeight outgrows the frame.
 // Against clientHeight, the frame would chase its own viewport up to the fit cap.
-const OVERFLOW_SCRIPT = `(function(){var last;function post(m){window.ReactNativeWebView.postMessage(JSON.stringify(m));}function report(){var d=document.documentElement,b=document.body;var x=Math.max(d.scrollWidth,b?b.scrollWidth:0)>window.innerWidth+1,y=Math.max(d.scrollHeight,b?b.scrollHeight:0)>window.innerHeight+1,h=Math.ceil(d.scrollHeight>window.innerHeight?d.scrollHeight:d.getBoundingClientRect().height),o=x+","+y+","+h+","+window.innerWidth;if(o===last)return;last=o;post({type:${JSON.stringify(OVERFLOW_MESSAGE_TYPE)},x:x,y:y,h:h});}var timer,first=0;function flush(){first=0;report();}function settle(){clearTimeout(timer);var now=Date.now();if(!first)first=now;if(now-first>=${HEIGHT_SETTLE_MAX_MS}){flush();return;}timer=setTimeout(flush,${HEIGHT_SETTLE_MS});}report();if(window.ResizeObserver){var r=new ResizeObserver(settle);r.observe(document.documentElement);if(document.body)r.observe(document.body);}window.addEventListener("resize",settle);window.addEventListener("load",report);function isField(t){return !!t&&(t.isContentEditable||t.tagName==="TEXTAREA"||t.tagName==="INPUT"&&/^(text|search|email|url|tel|number|password)$/.test(t.type));}window.${FIELD_REPORT_FUNCTION}=function(reply){var t=document.activeElement;if(!isField(t)||!document.hasFocus()){post({type:${JSON.stringify(FIELD_FOCUS_MESSAGE_TYPE)},blur:true,reply:reply});return;}var f=t.getBoundingClientRect();post({type:${JSON.stringify(FIELD_FOCUS_MESSAGE_TYPE)},top:f.top,bottom:f.bottom,reply:reply});};document.addEventListener("focusin",function(e){if(isField(e.target))window.${FIELD_REPORT_FUNCTION}(false);},true);document.addEventListener("click",function(e){if(isField(e.target)&&e.target===document.activeElement)window.${FIELD_REPORT_FUNCTION}(false);},true);document.addEventListener("focusout",function(){post({type:${JSON.stringify(FIELD_FOCUS_MESSAGE_TYPE)},blur:true,reply:false});},true);window.addEventListener("blur",function(){post({type:${JSON.stringify(FIELD_FOCUS_MESSAGE_TYPE)},blur:true,reply:false});});})();true;`;
+const OVERFLOW_SCRIPT = `(function(){var last;function post(m){window.ReactNativeWebView.postMessage(JSON.stringify(m));}function report(){var d=document.documentElement,b=document.body;var x=Math.max(d.scrollWidth,b?b.scrollWidth:0)>window.innerWidth+1,y=(document.scrollingElement||d).scrollHeight>window.innerHeight+1||window.scrollY>0,h=Math.ceil(d.scrollHeight>window.innerHeight?d.scrollHeight:d.getBoundingClientRect().height),o=x+","+y+","+h+","+window.innerWidth;if(o===last)return;last=o;post({type:${JSON.stringify(OVERFLOW_MESSAGE_TYPE)},x:x,y:y,h:h});}var timer,first=0;function flush(){first=0;report();}function settle(){clearTimeout(timer);var now=Date.now();if(!first)first=now;if(now-first>=${HEIGHT_SETTLE_MAX_MS}){flush();return;}timer=setTimeout(flush,${HEIGHT_SETTLE_MS});}report();if(window.ResizeObserver){var r=new ResizeObserver(settle);r.observe(document.documentElement);if(document.body)r.observe(document.body);}window.addEventListener("resize",settle);window.addEventListener("scroll",settle);window.addEventListener("load",report);function isField(t){return !!t&&(t.isContentEditable||t.tagName==="TEXTAREA"||t.tagName==="INPUT"&&/^(text|search|email|url|tel|number|password)$/.test(t.type));}window.${FIELD_REPORT_FUNCTION}=function(reply){var t=document.activeElement;if(!isField(t)||!document.hasFocus()){post({type:${JSON.stringify(FIELD_FOCUS_MESSAGE_TYPE)},blur:true,reply:reply});return;}var f=t.getBoundingClientRect();post({type:${JSON.stringify(FIELD_FOCUS_MESSAGE_TYPE)},top:f.top,bottom:f.bottom,reply:reply});};document.addEventListener("focusin",function(e){if(isField(e.target))window.${FIELD_REPORT_FUNCTION}(false);},true);document.addEventListener("click",function(e){if(isField(e.target)&&e.target===document.activeElement)window.${FIELD_REPORT_FUNCTION}(false);},true);document.addEventListener("focusout",function(){post({type:${JSON.stringify(FIELD_FOCUS_MESSAGE_TYPE)},blur:true,reply:false});},true);window.addEventListener("blur",function(){post({type:${JSON.stringify(FIELD_FOCUS_MESSAGE_TYPE)},blur:true,reply:false});});})();true;`;
 
 type Overflow = { readonly x: boolean; readonly y: boolean };
 
@@ -211,6 +210,7 @@ export function HtmlRenderWebView(props: {
   readonly uri: string;
   readonly title: string;
   readonly nested: boolean;
+  readonly onPageDrag?: () => void;
   readonly onLoadError?: () => void;
   /** `afterTap` is true when the reader touched the page just before it resized. */
   readonly onContentHeight?: (height: number, afterTap: boolean) => void;
@@ -244,6 +244,11 @@ export function HtmlRenderWebView(props: {
   const frame = useRef<ViewInstance>(null);
   const touchStart = useRef<BallotTouchPoint | null>(null);
   const lastTouchAt = useRef<number | null>(null);
+  const cancelTouch = () => {
+    touchStart.current = null;
+    lastTouchAt.current = null;
+    tapGate.touchCancel();
+  };
   const pendingField = useRef<((field: { top: number; bottom: number } | null) => void) | null>(
     null,
   );
@@ -295,16 +300,26 @@ export function HtmlRenderWebView(props: {
       // the message box just after a tap (a touch that barely moved), not on load, on its own
       // timer or during a scroll.
       onTouchStart={(event) => {
+        cancelTouch();
+        if (event.nativeEvent.touches.length !== 1) return;
         touchStart.current = touchPoint(event);
         if (isBallot) tapGate.touchStart(touchStart.current);
       }}
+      onTouchMove={(event) => {
+        const start = touchStart.current;
+        if (start !== null && !isBallotTap(start, touchPoint(event))) {
+          cancelTouch();
+          props.onPageDrag?.();
+        }
+      }}
       onTouchEnd={(event) => {
         const start = touchStart.current;
+        touchStart.current = null;
         const end = touchPoint(event);
         if (start !== null && isBallotTap(start, end)) lastTouchAt.current = end.at;
         if (isBallot) handOverPicks(tapGate.touchEnd(end));
       }}
-      onTouchCancel={isBallot ? () => tapGate.touchCancel() : undefined}
+      onTouchCancel={cancelTouch}
       style={
         props.nested
           ? { flex: 1 }
@@ -328,8 +343,8 @@ export function HtmlRenderWebView(props: {
         showsHorizontalScrollIndicator={!props.nested}
         scrollEnabled={scrollable}
         decelerationRate={webViewDecelerationRate}
-        // Android's patched WebView always keeps horizontal drags. Only pages
-        // too tall for the frame to fit hold vertical drags until they reach an edge.
+        // Android hands vertical drags back to the feed at the document edge.
+        // A page can still scroll while the frame grows or after a keyboard pan.
         nestedScrollEnabled={props.nested && overflow.y}
         overScrollMode={props.nested ? "never" : "always"}
         onShouldStartLoadWithRequest={(request) =>
@@ -376,11 +391,8 @@ export function HtmlRenderWebView(props: {
           }
           const next = props.nested ? readOverflowMessage(message) : null;
           if (next !== null) {
-            // The frame grows to fit a page up to the cap, so only a taller page scrolls inside
-            // it. Counting a page that is about to be fitted would hold the reader's next drag.
-            const y = next.y && (next.height ?? Infinity) > HTML_RENDER_MAX_FIT_HEIGHT;
             setOverflow((current) =>
-              current.x === next.x && current.y === y ? current : { x: next.x, y },
+              current.x === next.x && current.y === next.y ? current : { x: next.x, y: next.y },
             );
             if (next.height !== undefined) {
               const touchedAt = lastTouchAt.current;
@@ -451,6 +463,7 @@ export function ThreadHtmlRender(props: {
   readonly onFieldFocus?: (measure: HtmlRenderFieldMeasure | null) => void;
   /** A finger went down on the page, before any field it focuses reports in. */
   readonly onPageTouch?: () => void;
+  readonly onPageDrag?: () => void;
 }) {
   const gt = useGT();
   const navigation = useNavigation();
@@ -534,6 +547,7 @@ export function ThreadHtmlRender(props: {
             nested
             onLoadError={handleLoadError}
             onContentHeight={handleContentHeight}
+            {...(props.onPageDrag ? { onPageDrag: props.onPageDrag } : {})}
             {...(props.onFieldFocus ? { onFieldFocus: props.onFieldFocus } : {})}
             onBallotPicks={(text) =>
               requestBallotPicks({
