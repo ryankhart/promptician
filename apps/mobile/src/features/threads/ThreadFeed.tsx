@@ -4284,11 +4284,18 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
       : feedEntryHistoryEndOrdinal(row),
   );
   const gapRowsKey = gapSeamsByRow.size === 0 ? "" : JSON.stringify([...gapSeamsByRow]);
+  const catchUp = props.catchUp ?? null;
+  const catchUpRowId =
+    catchUp === null
+      ? null
+      : (groupedFeed[catchUpMarkerIndex(groupedFeed, feedRowCreatedAt, catchUp.marker)]?.id ??
+        null);
   const historyLoading = props.historyControls?.loading ?? false;
   const listExtraData = {
     appearance: listAppearanceData,
     gapRowsKey,
     gapLoading: gapSeamsByRow.size > 0 && historyLoading,
+    catchUpRowId,
   };
   const onLoadGap = props.historyControls?.onLoadGap;
   const gapControls = (rowId: string | null) =>
@@ -4974,7 +4981,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   // estimatedItemSize tall, and scrolling up through unmeasured content
   // corrects each row's height as it mounts — the feed visibly jumps.
   const getFixedItemSize = (entry: ThreadFeedRow) => {
-    if (gapSeamsByRow.has(entry.id)) return undefined;
+    if (gapSeamsByRow.has(entry.id) || entry.id === catchUpRowId) return undefined;
     if (entry.type === "guest-pending") return undefined;
     if (entry.type === "pending-fold") {
       return workRowSizing.fixedRowHeight === undefined
@@ -5090,12 +5097,6 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     reflowAnchorRef,
   ]);
 
-  const catchUp = props.catchUp ?? null;
-  const catchUpRowId =
-    catchUp === null
-      ? null
-      : (groupedFeed[catchUpMarkerIndex(groupedFeed, feedRowCreatedAt, catchUp.marker)]?.id ??
-        null);
   const renderItem = (info: { item: GroupedThreadFeedRow; index: number }) => (
     <DisclosureRow
       key={info.item.id}
