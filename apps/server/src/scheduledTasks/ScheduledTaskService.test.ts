@@ -188,6 +188,8 @@ it.effect(
         yield* insertRow(sql, { ...row, enabled: 1 }, now);
       }
 
+      yield* insertRow(sql, { id: "due-backlog", next: now, status: "never", enabled: 1 }, now);
+      yield* sql`UPDATE scheduled_tasks SET title = '[spare] check' WHERE task_id='due-backlog'`;
       yield* TestClock.setTime(Date.parse(now) + 1_000);
       const dispatched = yield* Ref.make(0);
       const lastDispatched = yield* Deferred.make<void>();
@@ -243,7 +245,11 @@ it.effect(
       }>`SELECT task_id, last_run_status, last_run_error, next_run_at, run_count
        FROM scheduled_tasks ORDER BY task_id`;
       const byId = new Map(rows.map((row) => [row.task_id, row]));
-      assert.equal(rows.length, 9);
+      assert.equal(rows.length, 10);
+      const deferred = byId.get("due-backlog");
+      assert.equal(deferred?.run_count, 0);
+      assert.isTrue(deferred?.last_run_error?.includes("Spare capacity") === true);
+      assert.isTrue((deferred?.next_run_at ?? "") > now);
       assert.equal(byId.get("stuck-valid")?.last_run_status, "failed");
       assert.isNotNull(byId.get("stuck-valid")?.next_run_at);
       assert.equal(byId.get("stuck-corrupt")?.last_run_status, "failed");

@@ -1,3 +1,4 @@
+import { routingInstructions } from "../../astraRouting.ts";
 import { pipe } from "effect/Function";
 import * as DocumentText from "../../provider/DocumentText.ts";
 import { brokenRuntimeError } from "../../provider/providerCompatibility.ts";
@@ -965,6 +966,7 @@ export const buildCodexTurnStartParams = Effect.fn("CodexAdapterV2.buildCodexTur
     readonly modelSelection: ModelSelection;
     readonly models?: ReadonlyArray<ServerProviderModel>;
     readonly hasT3Mcp?: boolean;
+    readonly astraRouting?: boolean;
     readonly agentFeedback?: AgentFeedbackMode;
     readonly browserToolsAvailable?: boolean;
     readonly deviceToolsAvailable?: boolean;
@@ -1055,12 +1057,20 @@ export const buildCodexTurnStartParams = Effect.fn("CodexAdapterV2.buildCodexTur
       workspaceInstructions === ""
         ? undefined
         : { t3_code_workspace: { kind: "application" as const, value: workspaceInstructions } };
+    const routingContext =
+      input.astraRouting &&
+      input.hasT3Mcp &&
+      !input.subscriptionSharing &&
+      input.modelSelection.instanceId === "codex" &&
+      input.modelSelection.model === "gpt-6.3-astra"
+        ? { t3_astra_routing: { kind: "application" as const, value: routingInstructions } }
+        : undefined;
     const additionalContext =
       t3Context === undefined &&
       workspaceContext === undefined &&
       Object.keys(appContext).length === 0
         ? undefined
-        : { ...t3Context, ...workspaceContext, ...appContext };
+        : { ...t3Context, ...workspaceContext, ...appContext, ...routingContext };
     return yield* decodeCodexTurnStartParams({
       threadId: input.nativeThreadId,
       input: input.codexInput,
@@ -2282,6 +2292,10 @@ export const createCodexAdapterV2 = Effect.fn("CodexAdapterV2.createCodexAdapter
   const monitorSessions = yield* Effect.serviceOption(MonitorSession.MonitorSessions);
   const mtCodeHooks = Option.isSome(serverSettings)
     ? {
+        astraRoutingEnabled: serverSettings.value.getSettings.pipe(
+          Effect.map((s) => s.astraRouting === true),
+          Effect.orElseSucceed(() => false),
+        ),
         resolveDesktopMcp: yield* makeResolveEnabledDesktopMcp().pipe(
           Effect.provideService(ServerSettings.ServerSettingsService, serverSettings.value),
         ),
@@ -2335,6 +2349,7 @@ export interface CodexAdapterV2Options {
    * Computer Use is enabled. Re-read per session so Settings toggles apply to
    * the next session without restarting the app.
    */
+  readonly astraRoutingEnabled?: Effect.Effect<boolean>;
   readonly resolveDesktopMcp?: () => Effect.Effect<DesktopMcpLaunch | undefined>;
   /** MT Code: Computer History block injected into every turn, when enabled. */
   readonly loadComputerHistoryContext?: Effect.Effect<string | undefined>;
@@ -8598,6 +8613,10 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
               runtimePolicy: turnInput.runtimePolicy,
               modelSelection: turnInput.modelSelection,
               hasT3Mcp: mcpSession !== undefined,
+              astraRouting:
+                turnInput.modelSelection.model === "gpt-6.3-astra" &&
+                adapterOptions.astraRoutingEnabled !== undefined &&
+                (yield* adapterOptions.astraRoutingEnabled),
               agentFeedback: turnInput.agentFeedback ?? "off",
               browserToolsAvailable: mcpSession?.browserToolsAvailable ?? true,
               deviceToolsAvailable: mcpSession?.capabilities?.has("device") ?? false,

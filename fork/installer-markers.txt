@@ -43,3 +43,4 @@ t3code:sidebar:clear-pinned
 sidebar-needs-you
 stalledTurnFlagMinutes
 catch-me-up-beta
+Astra automatic routing is enabled

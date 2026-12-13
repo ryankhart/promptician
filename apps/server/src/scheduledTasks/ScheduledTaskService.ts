@@ -1,3 +1,6 @@
+import * as ServerSettings from "../serverSettings.ts";
+import { backlogReady } from "../astraRouting.ts";
+import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import {
   CommandId,
   MessageId,
@@ -515,6 +518,8 @@ export const layer = Layer.effect(
     const managedFolders = yield* ManagedProjectFolders.ManagedProjectFolders;
     const secretRequests = yield* SecretRequests.SecretRequests;
     const scheduler = yield* Scheduler.Scheduler;
+    const settings = yield* Effect.serviceOption(ServerSettings.ServerSettingsService);
+    const registry = yield* Effect.serviceOption(ProviderRegistry.ProviderRegistry);
     const readWebhookOrigin = yield* ScheduledTaskWebhookOrigin;
     const managedPolicy = yield* ManagedPolicy.ManagedPolicy;
     // A folder that is not a Git repository, Scratch included, cannot hold a worktree.
@@ -1152,6 +1157,40 @@ export const layer = Layer.effect(
                 : "previous occurrence still queued",
               occurrence === "held" ? HELD_OCCURRENCE_ERROR : undefined,
             );
+            return { task: active, threadId: null, dispatchFailed: false };
+          }
+        }
+        if (
+          trigger === "scheduled" &&
+          active.title.startsWith("[spare] ") &&
+          active.schedule.type !== "once" &&
+          active.schedule.type !== "webhook"
+        ) {
+          const enabled =
+            Option.isSome(settings) &&
+            (yield* settings.value.getSettings.pipe(
+              Effect.map((s) => s.astraRouting === true),
+              Effect.orElseSucceed(() => false),
+            ));
+          const providers =
+            enabled && Option.isSome(registry) ? yield* registry.value.getProviders : [];
+          const selection =
+            active.threadId === null
+              ? active.modelSelection
+              : (yield* threadManagement
+                  .getThreadShell(active.threadId)
+                  .pipe(Effect.orElseSucceed(() => null)))?.modelSelection;
+          if (
+            !selection ||
+            !backlogReady(
+              providers,
+              selection.instanceId,
+              selection.model,
+              DateTime.toEpochMillis(startedAt),
+            )
+          ) {
+            const reason = "Spare capacity unavailable or unknown. Retrying next scheduled slot.";
+            yield* rescheduleMissedRun(active, startedAt, reason, reason);
             return { task: active, threadId: null, dispatchFailed: false };
           }
         }

@@ -1859,6 +1859,7 @@ export const ServerSettings = Schema.Struct({
   sidebarAutoSettleAfterDays: Schema.NullOr(SidebarAutoSettleAfterDays).pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_SIDEBAR_AUTO_SETTLE_AFTER_DAYS)),
   ),
+  astraRouting: Schema.optionalKey(Schema.Boolean),
   /** Null turns the Stalled flag off. */
   stalledTurnFlagMinutes: Schema.NullOr(StalledTurnFlagMinutes).pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_STALLED_TURN_FLAG_MINUTES)),
@@ -2635,6 +2636,7 @@ export const ServerSettingsPatch = Schema.Struct({
   simlockDeviceHosts: Schema.optionalKey(SimlockDeviceHostConfigs),
   simlockDeviceHostsEnabled: Schema.optionalKey(Schema.Boolean),
   sidebarAutoSettleAfterDays: Schema.optionalKey(Schema.NullOr(SidebarAutoSettleAfterDays)),
+  astraRouting: Schema.optionalKey(Schema.Boolean),
   stalledTurnFlagMinutes: Schema.optionalKey(Schema.NullOr(StalledTurnFlagMinutes)),
   sidebarAutoSettleScope: Schema.optionalKey(Schema.Literals(["all", "without-pr"])),
   compactIdleThreads: Schema.optionalKey(LegacyCompactIdleThreads),

@@ -1,3 +1,4 @@
+import { chooseHelper } from "../astraRouting.ts";
 import {
   CommandId,
   ProviderDriverKind,
@@ -3128,9 +3129,57 @@ const make = Effect.gen(function* () {
         operation: "delegate-task",
       });
       const isRetryOfAcceptedDelegation = yield* threadManagement.hasReceipt(commandId);
+      const automatic =
+        input.target?.model === "auto" &&
+        Object.keys(input.target).every((key) => key === "model") &&
+        parentRun.providerInstanceId === "codex" &&
+        parentRun.modelSelection.model === "gpt-6.3-astra";
+      let selection = input.target;
+      let routedTitle = title;
+      if (automatic) {
+        if (parentRun.delegatedTaskId !== undefined) {
+          return yield* failure(
+            "invalid_request",
+            "Automatic delegation is only for the lead agent.",
+          );
+        }
+        selection = undefined;
+        if (!isRetryOfAcceptedDelegation) {
+          const settings = yield* serverSettings.getSettings.pipe(
+            Effect.mapError(() =>
+              failure("orchestration_error", "Unable to check project providers."),
+            ),
+          );
+          if (!settings.astraRouting)
+            return yield* failure("invalid_request", "Automatic routing is disabled.");
+          const capable = yield* loadOrchestrationCapableInstanceIds();
+          const candidates = withWorkspaceModels(
+            providers,
+            yield* parentWorkspaceCwd(parent),
+          ).filter(
+            (p) =>
+              providerConstraints(p, capable.has(p.instanceId)).length === 0 &&
+              resolveProjectProviderInstanceEnabled(
+                settings,
+                parent.thread.projectId,
+                p.instanceId,
+              ),
+          );
+          const route = chooseHelper(
+            candidates,
+            input.role ?? "general",
+            yield* Clock.currentTimeMillis,
+          );
+          if (!route.target)
+            return yield* failure("provider_unavailable", route.reason + ". Continue locally.");
+          selection = route.target;
+          routedTitle = [route.reason, title].filter(Boolean).join(" - ");
+        }
+      }
+      const isolated = automatic || input.isolation === "worktree";
       const target = yield* resolveTargetRechecking({
         parent,
-        target: input.target,
+        target: selection,
         providers,
         cwd: yield* parentWorkspaceCwd(parent),
         skipProjectEnablementFilter: isRetryOfAcceptedDelegation,
@@ -3147,7 +3196,7 @@ const make = Effect.gen(function* () {
       );
       let workspaceStrategy: OrchestrationV2ThreadLaunchWorkspaceStrategy | undefined;
       if (
-        input.isolation === "worktree" &&
+        isolated &&
         !isRetryOfAcceptedDelegation &&
         (yield* threadLaunch.isNonGitProject(parent.thread.projectId))
       ) {
@@ -3171,7 +3220,7 @@ const make = Effect.gen(function* () {
           baseRef: parent.thread.branch ?? "HEAD",
           ...(repositories === undefined ? {} : { repositories }),
         };
-      } else if (input.isolation === "worktree" && !isRetryOfAcceptedDelegation) {
+      } else if (isolated && !isRetryOfAcceptedDelegation) {
         const project = yield* requireProject(parent.thread.projectId);
         const base = yield* gitDriver
           .resolveCommit({
@@ -3233,7 +3282,7 @@ const make = Effect.gen(function* () {
               parentRunId: parentRun.id,
               parentNodeId,
               task: taskPrompt(input),
-              ...(title === undefined ? {} : { title }),
+              ...(routedTitle === undefined ? {} : { title: routedTitle }),
               modelSelection: target.modelSelection,
               runtimeMode,
               interactionMode,

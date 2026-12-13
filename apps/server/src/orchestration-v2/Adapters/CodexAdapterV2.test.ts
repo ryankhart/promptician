@@ -1,5 +1,4 @@
 import { buildCodexInitializeParams } from "../../provider/CodexProvider.ts";
-import * as NodeOS from "node:os";
 
 import { historyResponseItems } from "@t3tools/provider-core/server/handoffBudget";
 import {
@@ -64,7 +63,6 @@ import * as PlatformError from "effect/PlatformError";
 import { TestClock } from "effect/testing";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
-import packageJson from "../../../package.json" with { type: "json" };
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import * as ProviderEventLoggers from "@t3tools/provider-core/server/ProviderEventLoggers";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
@@ -266,6 +264,25 @@ describe("CodexAdapterV2 runtime policy", () => {
         autoAcceptEdits.additionalContext?.["t3_code_workspace"]?.value,
         "- api (Git repository): /work/api",
       );
+    }),
+  );
+
+  it.effect("only opts local Astra turns into automatic delegation", () =>
+    Effect.gen(function* () {
+      const build = (model: string, astraRouting: boolean, subscriptionSharing = false) =>
+        CodexAdapterV2.buildCodexTurnStartParams({
+          nativeThreadId: "routing",
+          codexInput: [{ type: "text", text: "review this change" }],
+          runtimePolicy: { runtimeMode: "full-access", interactionMode: "default", cwd: null },
+          modelSelection: { instanceId: ProviderInstanceId.make("codex"), model },
+          hasT3Mcp: true,
+          astraRouting,
+          subscriptionSharing,
+        }).pipe(Effect.map((params) => params.additionalContext?.["t3_astra_routing"]?.value));
+      assert.include(yield* build("gpt-6.3-astra", true), 'target.model="auto"');
+      assert.isUndefined(yield* build("gpt-6.3-astra", false));
+      assert.isUndefined(yield* build("gpt-6.3-astra", true, true));
+      assert.isUndefined(yield* build("gpt-6.2-sol", true));
     }),
   );
 

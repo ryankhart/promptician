@@ -209,6 +209,16 @@ Talk mode and voice briefings speak through a small speech service on the paired
 - **Long dictations on Android no longer cut off.** A dictation of a few minutes used to stop with "Speech recognition fell behind capture." Now you can talk up to the 5-minute limit even when the phone's speech recognition runs slower than you talk; it keeps transcribing the rest after you stop.
 - **Links point at this fork.** If the desktop app fails to start, its "Download and reinstall" and "File a bug report" links go to this repository, so reinstalling can't swap in MT Code and switch your updates to MT Code's releases. If you choose to file a report from **Triage an issue** in the command palette, it goes to this repository's issues. The phone set-up QR code and the **Android** button in **Settings → About** lead to this fork's releases, where the APK is, instead of the official T3 Code app's store page.
 
+### Automatic routing with Astra
+
+Set `astraRouting` to `true` in the server's settings to opt in. This allows GPT-6.3 Astra to share task context and repository access with your signed-in Claude and Google accounts. The same server handles desktop and phone requests. Keep paid overages disabled with each provider if you need a hard spending cap.
+
+Astra decides when a helper would be useful. For automatic requests (`delegate_task` with only `model: "auto"` in the target), the server prefers Opus 5.5 for implementation and review, and Gemini 4 Neon for design, research and tests. The child title shows the reason. Automatic helpers get separate Git worktrees based on the parent commit. Commit any changes they need first. Explicit model selections keep their usual behavior.
+
+Automatic routing skips a helper at 20% remaining or below, after a reset until refreshed, or if usage is missing or over 15 minutes old. If neither qualifies, Astra is instructed to work locally. The router only considers the built-in subscription accounts.
+
+For spare capacity, approve a recurring scheduled task by prefixing its title with `[spare] ` and choosing its model. Each scheduled occurrence requires at least 50% remaining on that model. Otherwise the scheduler records the reason and tries the next slot. Use a self-contained task that can safely repeat, such as checking new changes for missing tests. Manual runs, one-off schedules and webhooks keep their normal behavior.
+
 ## Download
 
 Get the newest release from **[GitHub Releases](https://github.com/ryankhart/promptician/releases/latest)**:
