@@ -585,6 +585,9 @@ export type VoiceTranscriptionDestination = typeof VoiceTranscriptionDestination
 export const NewThreadButtonTarget = Schema.Literals(["pick-project", "no-project"]);
 export type NewThreadButtonTarget = typeof NewThreadButtonTarget.Type;
 
+export const TabLimit = Schema.Literals([5, 10, 20]);
+export type TabLimit = typeof TabLimit.Type;
+
 export const ClientSettingsSchema = Schema.Struct({
   notificationMode: NotificationMode.pipe(
     Schema.withDecodingDefault(Effect.succeed("off" as const)),
@@ -753,8 +756,11 @@ export const ClientSettingsSchema = Schema.Struct({
     Schema.withDecodingDefault(Effect.succeed({})),
   ),
   // Off by default: the tab strip replaced the breadcrumb header and was too
-  // prominent for the shipping UI. Opt in from Settings → Workspace tabs.
+  // prominent for the shipping UI. Opt in from Settings → General → Sidebar → Tab bar.
   tabsEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  tabsShowNewThreadTab: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
+  // Null keeps every tab. A limit only evicts when a tab opens, never when the setting changes.
+  tabLimit: Schema.NullOr(TabLimit).pipe(Schema.withDecodingDefault(Effect.succeed(null))),
   // Thread details card section ids, top first. Sections missing here take their default place,
   // so new sections appear and unknown ids survive a downgrade. Empty means the default order.
   threadDetailsOrder: Schema.Array(Schema.String).pipe(
@@ -2914,6 +2920,8 @@ export const ClientSettingsPatch = Schema.Struct({
   threadDetailsUsageEnabled: Schema.optionalKey(Schema.Boolean),
   threadDetailsItems: Schema.optionalKey(Schema.Record(Schema.String, Schema.Boolean)),
   tabsEnabled: Schema.optionalKey(Schema.Boolean),
+  tabsShowNewThreadTab: Schema.optionalKey(Schema.Boolean),
+  tabLimit: Schema.optionalKey(Schema.NullOr(TabLimit)),
   threadDetailsOrder: Schema.optionalKey(Schema.Array(Schema.String)),
   sidebarRowLayout: Schema.optionalKey(Schema.Record(Schema.String, Schema.Array(Schema.String))),
   sidebarWorkingShelfEnabled: Schema.optionalKey(Schema.Boolean),

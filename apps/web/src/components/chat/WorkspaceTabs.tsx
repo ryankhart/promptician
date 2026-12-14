@@ -1,6 +1,7 @@
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { useNavigate } from "@tanstack/react-router";
+import { msg, useGT } from "gt-react";
 import { ChevronDown, Pin, Plus, X } from "lucide-react";
 import {
   type DragEvent as ReactDragEvent,
@@ -14,10 +15,13 @@ import {
   useState,
 } from "react";
 import type { DraftId } from "~/composerDraftStore";
+import { getClientSettings, updateClientSettings, useClientSettings } from "~/hooks/useSettings";
+import { m } from "~/i18n/messages";
 import { cn } from "~/lib/utils";
 import { readLocalApi } from "~/localApi";
 import { Button } from "../ui/button";
 import { ScrollArea } from "../ui/scroll-area";
+import { toastManager } from "../ui/toast";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { ProjectFavicon } from "../ProjectFavicon";
 import { useThreadShell } from "../../state/entities";
@@ -206,7 +210,9 @@ export function WorkspaceTabs({
   onRenameKeyDown,
   onOpenThreadMenu,
 }: WorkspaceTabsProps) {
+  const gt = useGT();
   const navigate = useNavigate();
+  const showNewThreadTab = useClientSettings((settings) => settings.tabsShowNewThreadTab);
   const tabs = useWorkspaceTabsStore((state) => state.tabs);
   const openTab = useWorkspaceTabsStore((state) => state.openTab);
   const closeTab = useWorkspaceTabsStore((state) => state.closeTab);
@@ -227,16 +233,20 @@ export function WorkspaceTabs({
 
   useEffect(() => {
     if (!activeThreadId) return;
-    openTab({
-      key: serverTabKey(activeThreadEnvironmentId, activeThreadId),
-      kind: "server",
-      environmentId: activeThreadEnvironmentId,
-      threadId: activeThreadId,
-      title: activeThreadTitle || "Thread",
-      projectName: activeProjectName,
-      projectCwd: activeProjectCwd,
-      faviconPath: activeProjectFaviconPath,
-    });
+    openTab(
+      {
+        key: serverTabKey(activeThreadEnvironmentId, activeThreadId),
+        kind: "server",
+        environmentId: activeThreadEnvironmentId,
+        threadId: activeThreadId,
+        title: activeThreadTitle || m(msg("Thread")),
+        projectName: activeProjectName,
+        projectCwd: activeProjectCwd,
+        faviconPath: activeProjectFaviconPath,
+      },
+      // Read at open time so changing the limit never closes tabs by itself.
+      getClientSettings().tabLimit,
+    );
   }, [
     activeProjectCwd,
     activeProjectFaviconPath,
@@ -261,7 +271,7 @@ export function WorkspaceTabs({
       kind: "server",
       environmentId: activeThreadEnvironmentId,
       threadId: activeThreadId,
-      title: activeThreadTitle || "Thread",
+      title: activeThreadTitle || gt`Thread`,
       projectName: activeProjectName,
       projectCwd: activeProjectCwd,
       faviconPath: activeProjectFaviconPath,
@@ -274,6 +284,7 @@ export function WorkspaceTabs({
     activeThreadEnvironmentId,
     activeThreadId,
     activeThreadTitle,
+    gt,
     tabs,
   ]);
 
@@ -327,26 +338,27 @@ export function WorkspaceTabs({
       if (tabIndex < 0) return;
 
       const items = [
-        { id: "close", label: "Close" },
+        { id: "close", label: gt`Close` },
         {
           id: "close-others",
-          label: "Close others",
+          label: gt`Close others`,
           disabled: effectiveTabs.length <= 1,
         },
         {
           id: "close-to-right",
-          label: "Close to the right",
+          label: gt`Close to the right`,
           disabled: tabIndex >= effectiveTabs.length - 1,
         },
         {
           id: "close-all",
-          label: "Close all",
+          label: gt`Close all`,
           disabled: effectiveTabs.length === 0,
         },
         {
           id: "toggle-pin",
-          label: tab.pinned ? "Unpin tab" : "Pin tab",
+          label: tab.pinned ? gt`Unpin tab` : gt`Pin tab`,
         },
+        { id: "hide-tab-bar", label: gt`Hide tab bar`, separatorBefore: true },
       ];
 
       const action = await api.contextMenu.show(items, { x: event.clientX, y: event.clientY });
@@ -389,6 +401,22 @@ export function WorkspaceTabs({
         case "toggle-pin":
           togglePinTab(tab.key);
           break;
+        case "hide-tab-bar": {
+          void updateClientSettings({ tabsEnabled: false });
+          const toastId = toastManager.add({
+            type: "info",
+            title: gt`Tab bar hidden`,
+            description: gt`Turn it back on in Settings → General → Sidebar → Tab bar.`,
+            actionProps: {
+              children: gt`Undo`,
+              onClick: () => {
+                toastManager.close(toastId);
+                void updateClientSettings({ tabsEnabled: true });
+              },
+            },
+          });
+          break;
+        }
         case null:
           break;
       }
@@ -399,6 +427,7 @@ export function WorkspaceTabs({
       closeTabsToRight,
       currentTabKey,
       effectiveTabs,
+      gt,
       handleCloseTab,
       handleNavigateToTab,
       onNewTab,
@@ -458,29 +487,32 @@ export function WorkspaceTabs({
           onWheel={handleWheel}
           className="flex h-full w-max min-w-full items-center gap-1 py-0.5"
         >
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <button
-                  type="button"
-                  aria-label="New thread"
-                  data-active-tab={isDraftActive ? "true" : "false"}
-                  data-tab-key="new-thread"
-                  onClick={onNewTab}
-                  className={cn(
-                    "group/tab relative flex h-7 max-w-40 min-w-24 shrink-0 cursor-pointer select-none items-center gap-1.5 rounded-md px-2.5 text-xs transition-colors duration-150 [-webkit-app-region:no-drag] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
-                    isDraftActive
-                      ? "border border-border/80 bg-accent text-foreground shadow-2xs font-medium"
-                      : "border border-transparent text-muted-foreground hover:bg-accent/60 hover:text-foreground",
-                  )}
-                >
-                  <Plus className="size-3.5 shrink-0 text-muted-foreground group-hover/tab:text-foreground" />
-                  <span className="truncate">New thread</span>
-                </button>
-              }
-            />
-            <TooltipPopup side="bottom">New thread</TooltipPopup>
-          </Tooltip>
+          {/* A draft keeps its tab even when hidden, so the bar always marks where you are. */}
+          {showNewThreadTab || isDraftActive ? (
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <button
+                    type="button"
+                    aria-label={gt`New thread`}
+                    data-active-tab={isDraftActive ? "true" : "false"}
+                    data-tab-key="new-thread"
+                    onClick={onNewTab}
+                    className={cn(
+                      "group/tab relative flex h-7 max-w-40 min-w-24 shrink-0 cursor-pointer select-none items-center gap-1.5 rounded-md px-2.5 text-xs transition-colors duration-150 [-webkit-app-region:no-drag] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                      isDraftActive
+                        ? "border border-border/80 bg-accent text-foreground shadow-2xs font-medium"
+                        : "border border-transparent text-muted-foreground hover:bg-accent/60 hover:text-foreground",
+                    )}
+                  >
+                    <Plus className="size-3.5 shrink-0 text-muted-foreground group-hover/tab:text-foreground" />
+                    <span className="truncate">{gt`New thread`}</span>
+                  </button>
+                }
+              />
+              <TooltipPopup side="bottom">{gt`New thread`}</TooltipPopup>
+            </Tooltip>
+          ) : null}
 
           {effectiveTabs.map((tab) => {
             const isActive = tab.key === currentTabKey;

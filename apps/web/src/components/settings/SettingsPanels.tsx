@@ -24,6 +24,7 @@ import {
   MAX_SIDEBAR_AUTO_SETTLE_AFTER_DAYS,
   MIN_SIDEBAR_AUTO_SETTLE_AFTER_DAYS,
   NewThreadButtonTarget,
+  TabLimit,
   type ResponseStreamingMode,
   type QuitConfirmationMode,
   SidebarProjectSortOrder,
@@ -172,6 +173,7 @@ const NEW_THREAD_BUTTON_TARGET_LABELS: Record<NewThreadButtonTarget, string> = {
   "no-project": "No project",
 };
 const isNewThreadButtonTarget = Schema.is(NewThreadButtonTarget);
+const TAB_LIMIT_CHOICES = TabLimit.literals;
 
 const TIMESTAMP_FORMAT_LABELS = {
   locale: msg("System default"),
@@ -620,7 +622,11 @@ export function useSettingsRestore(onRestored?: () => void) {
     ...(settings.sidebarAutoSettleOnMerge !== DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleOnMerge
       ? [gt`Auto-settle merged threads`]
       : []),
-    ...(settings.tabsEnabled !== DEFAULT_UNIFIED_SETTINGS.tabsEnabled ? [gt`Workspace tabs`] : []),
+    ...(settings.tabsEnabled !== DEFAULT_UNIFIED_SETTINGS.tabsEnabled ? [gt`Tab bar`] : []),
+    ...(settings.tabsShowNewThreadTab !== DEFAULT_UNIFIED_SETTINGS.tabsShowNewThreadTab
+      ? [gt`New thread tab`]
+      : []),
+    ...(settings.tabLimit !== DEFAULT_UNIFIED_SETTINGS.tabLimit ? [gt`Tab limit`] : []),
     ...(settings.sidebarAutoSettlePinnedThreads !==
     DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettlePinnedThreads
       ? [gt`Auto-settle pinned threads`]
@@ -829,6 +835,8 @@ export function useSettingsRestore(onRestored?: () => void) {
       sidebarAutoSettleOnMerge: DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleOnMerge,
       sidebarAutoSettlePinnedThreads: DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettlePinnedThreads,
       tabsEnabled: DEFAULT_UNIFIED_SETTINGS.tabsEnabled,
+      tabsShowNewThreadTab: DEFAULT_UNIFIED_SETTINGS.tabsShowNewThreadTab,
+      tabLimit: DEFAULT_UNIFIED_SETTINGS.tabLimit,
       autoResumeLimitedThreads: DEFAULT_UNIFIED_SETTINGS.autoResumeLimitedThreads,
       snoozeLimitedThreads: DEFAULT_UNIFIED_SETTINGS.snoozeLimitedThreads,
       snoozePresets: DEFAULT_UNIFIED_SETTINGS.snoozePresets,
@@ -1018,6 +1026,8 @@ function StalledTurnFlagRow() {
 export function GeneralSettingsPanel() {
   const gt = useGT();
   const m = useMessages();
+  const tabCountLabel = (count: number) =>
+    gt`${plural({ count }, { one: part`${{ count }} tab`, other: part`${{ count }} tabs` })}`;
   const setting = useSearchableSetting();
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
@@ -1168,11 +1178,11 @@ export function GeneralSettingsPanel() {
         />
         <SettingsRow
           {...setting("workspace-tabs")}
-          description={gt`Show open conversations as tabs in the workspace topbar.`}
+          description={gt`Show open threads as tabs along the top of the window. When off, the top bar shows the project and thread title and the sidebar lists every thread.`}
           resetAction={
             settings.tabsEnabled !== DEFAULT_UNIFIED_SETTINGS.tabsEnabled ? (
               <SettingResetButton
-                ariaLabel={gt`Reset workspace tabs to default`}
+                ariaLabel={gt`Reset tab bar to default`}
                 onClick={() =>
                   updateSettings({ tabsEnabled: DEFAULT_UNIFIED_SETTINGS.tabsEnabled })
                 }
@@ -1183,10 +1193,82 @@ export function GeneralSettingsPanel() {
             <Switch
               checked={settings.tabsEnabled}
               onCheckedChange={(checked) => updateSettings({ tabsEnabled: Boolean(checked) })}
-              aria-label={gt`Workspace tabs`}
+              aria-label={gt`Tab bar`}
             />
           }
         />
+        {settings.tabsEnabled ? (
+          <>
+            <SettingsRow
+              {...setting("workspace-tabs-new-thread")}
+              description={gt`Show the New thread tab at the start of the tab bar. A new thread you haven't sent yet still gets a tab.`}
+              resetAction={
+                settings.tabsShowNewThreadTab !== DEFAULT_UNIFIED_SETTINGS.tabsShowNewThreadTab ? (
+                  <SettingResetButton
+                    ariaLabel={gt`Reset New thread tab to default`}
+                    onClick={() =>
+                      updateSettings({
+                        tabsShowNewThreadTab: DEFAULT_UNIFIED_SETTINGS.tabsShowNewThreadTab,
+                      })
+                    }
+                  />
+                ) : null
+              }
+              control={
+                <Switch
+                  checked={settings.tabsShowNewThreadTab}
+                  onCheckedChange={(checked) =>
+                    updateSettings({ tabsShowNewThreadTab: Boolean(checked) })
+                  }
+                  aria-label={gt`New thread tab`}
+                />
+              }
+            />
+            <SettingsRow
+              {...setting("workspace-tabs-limit")}
+              description={gt`When a new tab opens past the limit, close the least recently used tabs to get back to the limit. Pinned tabs and the current thread stay open.`}
+              resetAction={
+                settings.tabLimit !== DEFAULT_UNIFIED_SETTINGS.tabLimit ? (
+                  <SettingResetButton
+                    ariaLabel={gt`Reset tab limit to default`}
+                    onClick={() => updateSettings({ tabLimit: DEFAULT_UNIFIED_SETTINGS.tabLimit })}
+                  />
+                ) : null
+              }
+              control={
+                <Select
+                  value={settings.tabLimit === null ? "unlimited" : String(settings.tabLimit)}
+                  onValueChange={(value) => {
+                    if (value === "unlimited") {
+                      updateSettings({ tabLimit: null });
+                      return;
+                    }
+                    const limit = TAB_LIMIT_CHOICES.find((choice) => String(choice) === value);
+                    if (limit !== undefined) updateSettings({ tabLimit: limit });
+                  }}
+                >
+                  <SelectTrigger size="sm" className="w-full sm:w-44" aria-label={gt`Tab limit`}>
+                    <SelectValue>
+                      {settings.tabLimit === null
+                        ? gt`Unlimited`
+                        : tabCountLabel(settings.tabLimit)}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectPopup align="end" alignItemWithTrigger={false}>
+                    <SelectItem hideIndicator value="unlimited">
+                      {gt`Unlimited`}
+                    </SelectItem>
+                    {TAB_LIMIT_CHOICES.map((choice) => (
+                      <SelectItem hideIndicator key={choice} value={String(choice)}>
+                        {tabCountLabel(choice)}
+                      </SelectItem>
+                    ))}
+                  </SelectPopup>
+                </Select>
+              }
+            />
+          </>
+        ) : null}
         <SettingsRow
           {...setting("working-shelf")}
           description={

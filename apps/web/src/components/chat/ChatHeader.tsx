@@ -220,6 +220,8 @@ export const ChatHeader = memo(function ChatHeader({
     parentThreadLink,
     interfaceFont,
     isRenamingTitle,
+    // Hiding the tab bar mounts the breadcrumb list after this effect last ran.
+    tabsEnabled,
   ]);
   const renameCommittedRef = useRef(false);
   const titleButtonRef = useRef<HTMLButtonElement>(null);

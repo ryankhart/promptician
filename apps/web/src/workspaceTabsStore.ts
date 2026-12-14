@@ -12,6 +12,8 @@ export interface WorkspaceTab {
   readonly projectName?: string | null | undefined;
   readonly faviconPath?: string | null | undefined;
   readonly pinned?: boolean | undefined;
+  /** Missing on tabs saved before the tab limit existed; those count as least recently used. */
+  readonly lastActiveAt?: number | undefined;
 }
 
 export function serverTabKey(environmentId: EnvironmentId, threadId: ThreadId): string {
@@ -21,7 +23,7 @@ export function serverTabKey(environmentId: EnvironmentId, threadId: ThreadId): 
 export interface WorkspaceTabsState {
   readonly tabs: readonly WorkspaceTab[];
   readonly activeTabKey: string | null;
-  readonly openTab: (tab: WorkspaceTab) => void;
+  readonly openTab: (tab: WorkspaceTab, limit?: number | null) => void;
   readonly closeTab: (tabKey: string) => WorkspaceTab | null;
   readonly closeOtherTabs: (keepTabKey: string) => void;
   readonly closeTabsToRight: (fromTabKey: string) => void;
@@ -92,13 +94,45 @@ function savePersistedTabs(tabs: readonly WorkspaceTab[], activeTabKey: string |
   } catch {}
 }
 
+let lastActiveStamp = 0;
+// Strictly increasing, so tabs opened within the same millisecond still have an order.
+function nextActiveStamp(): number {
+  lastActiveStamp = Math.max(Date.now(), lastActiveStamp + 1);
+  return lastActiveStamp;
+}
+
+const activeAt = (tab: WorkspaceTab) =>
+  typeof tab.lastActiveAt === "number" ? tab.lastActiveAt : 0;
+
+function evictLeastRecentlyUsed(
+  tabs: WorkspaceTab[],
+  activeKey: string,
+  limit: number | null | undefined,
+): WorkspaceTab[] {
+  if (!limit) return tabs;
+  let next = tabs;
+  while (next.length > limit) {
+    let oldest: WorkspaceTab | undefined;
+    for (const tab of next) {
+      if (tab.pinned || tab.key === activeKey) continue;
+      // Ties (tabs saved before lastActiveAt existed) go to the rightmost.
+      if (!oldest || activeAt(tab) <= activeAt(oldest)) oldest = tab;
+    }
+    if (!oldest) break;
+    const evicted = oldest;
+    next = next.filter((tab) => tab !== evicted);
+  }
+  return next;
+}
+
 const initial = loadPersistedTabs();
 
 export const useWorkspaceTabsStore = create<WorkspaceTabsState>((set, get) => ({
   tabs: initial.tabs,
   activeTabKey: initial.activeTabKey,
 
-  openTab: (tab: WorkspaceTab) => {
+  openTab: (incoming: WorkspaceTab, limit?: number | null) => {
+    const tab = { ...incoming, lastActiveAt: nextActiveStamp() };
     set((state) => {
       const existingIndex = state.tabs.findIndex((t) => t.key === tab.key);
       let nextTabs: WorkspaceTab[];
@@ -116,7 +150,8 @@ export const useWorkspaceTabsStore = create<WorkspaceTabsState>((set, get) => ({
             : t,
         );
       } else {
-        nextTabs = [tab, ...state.tabs];
+        // Only a newly opened tab can close others; refreshing or revisiting one never does.
+        nextTabs = evictLeastRecentlyUsed([tab, ...state.tabs], tab.key, limit);
       }
       savePersistedTabs(nextTabs, tab.key);
       return { tabs: nextTabs, activeTabKey: tab.key };

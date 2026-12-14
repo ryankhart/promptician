@@ -8,6 +8,12 @@ vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => vi.fn(),
 }));
 
+vi.mock("gt-react", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("gt-react")>()),
+  useGT: () => (strings: TemplateStringsArray | string) =>
+    typeof strings === "string" ? strings : strings.join(""),
+}));
+
 describe("WorkspaceTabs", () => {
   const envId = EnvironmentId.make("env-local");
   const threadId = ThreadId.make("thread-1");

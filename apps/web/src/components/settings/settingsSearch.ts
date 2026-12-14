@@ -1229,8 +1229,24 @@ const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "workspace-tabs",
-    title: msg("Workspace tabs"),
+    title: msg("Tab bar"),
     to: "/settings/general",
+    searchTerms: [msg("tabs tab strip top bar workspace tabs hide header")],
+  },
+  {
+    id: "workspace-tabs-new-thread",
+    title: msg("New thread tab"),
+    searchTerms: [msg("plus new tab button")],
+    to: "/settings/general",
+    // Shown only while the tab bar is on, so search lands on the bar's switch.
+    targetId: "workspace-tabs",
+  },
+  {
+    id: "workspace-tabs-limit",
+    title: msg("Tab limit"),
+    to: "/settings/general",
+    searchTerms: [msg("maximum tabs close least recently used")],
+    targetId: "workspace-tabs",
   },
   {
     id: "sidebar-artwork",

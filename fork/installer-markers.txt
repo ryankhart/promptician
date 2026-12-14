@@ -44,3 +44,4 @@ sidebar-needs-you
 stalledTurnFlagMinutes
 catch-me-up-beta
 Astra automatic routing is enabled
+workspace-tabs-limit

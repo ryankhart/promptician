@@ -5,7 +5,7 @@ import { threadErrorText, visibilityParentKey } from "@t3tools/client-runtime/st
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import * as Option from "effect/Option";
 import { Link, Navigate, useNavigate, useRouterState } from "@tanstack/react-router";
-import { T, useMessages } from "gt-react";
+import { msg, T, useMessages } from "gt-react";
 import { useEffect, useState } from "react";
 
 import ChatView from "./ChatView";
@@ -14,6 +14,8 @@ import { Button } from "./ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "./ui/empty";
 import { SidebarInset } from "./ui/sidebar";
 import { useComposerDraftStore } from "../composerDraftStore";
+import { getClientSettings, useTabsEnabled } from "../hooks/useSettings";
+import { m } from "../i18n/messages";
 import { useRecentThreadsStore } from "../recentThreadsStore";
 import { useSidebarPendingFileDropStore } from "../sidebarPendingFileDropStore";
 import { useAnyEnvironmentHiding, useQuietThreadShell } from "../state/entities";
@@ -172,22 +174,27 @@ export function ThreadRouteView({
     unlistedThreadDetail.error,
   );
 
+  const tabsEnabled = useTabsEnabled();
   const promotedThreadRef = draftSession === null ? draftRedirect : null;
   const promotedThreadShell = useQuietThreadShell(promotedThreadRef);
   const promotedThreadTitle = promotedThreadShell?.title;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- opens a workspace tab in the external tabs store once a draft is promoted to a server thread
   useEffect(() => {
-    if (!promotedThreadRef || background) {
+    // With the tab bar off the saved tabs stay frozen; turning it on adds the current thread.
+    if (!promotedThreadRef || background || !tabsEnabled) {
       return;
     }
-    useWorkspaceTabsStore.getState().openTab({
-      key: serverTabKey(promotedThreadRef.environmentId, promotedThreadRef.threadId),
-      kind: "server",
-      environmentId: promotedThreadRef.environmentId,
-      threadId: promotedThreadRef.threadId,
-      title: promotedThreadTitle || "Thread",
-    });
-  }, [background, promotedThreadRef, promotedThreadTitle]);
+    useWorkspaceTabsStore.getState().openTab(
+      {
+        key: serverTabKey(promotedThreadRef.environmentId, promotedThreadRef.threadId),
+        kind: "server",
+        environmentId: promotedThreadRef.environmentId,
+        threadId: promotedThreadRef.threadId,
+        title: promotedThreadTitle || m(msg("Thread")),
+      },
+      getClientSettings().tabLimit,
+    );
+  }, [background, promotedThreadRef, promotedThreadTitle, tabsEnabled]);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- clears pending file drops and navigates the router home once a server thread is confirmed missing
   useEffect(() => {

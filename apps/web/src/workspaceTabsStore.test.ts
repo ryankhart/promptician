@@ -35,6 +35,30 @@ describe("workspaceTabsStore", () => {
     expect(state.activeTabKey).toBe(tab1.key);
   });
 
+  it("closes the least recently used unpinned tab only when a new tab opens past the limit", () => {
+    const thread4Id = ThreadId.make("thread-4");
+    const openThreads = () => useWorkspaceTabsStore.getState().tabs.map((tab) => tab.threadId);
+    const store = useWorkspaceTabsStore.getState();
+    store.openTab(createServerTab(thread1Id), 3);
+    store.openTab(createServerTab(thread2Id), 3);
+    store.openTab(createServerTab(thread3Id), 3);
+    store.openTab(createServerTab(thread1Id), 3);
+
+    // Lowering the limit and revisiting a tab closes nothing.
+    store.openTab(createServerTab(thread1Id), 2);
+    expect(openThreads()).toEqual([thread3Id, thread2Id, thread1Id]);
+
+    store.openTab(createServerTab(thread4Id), 3);
+    expect(openThreads()).toEqual([thread4Id, thread3Id, thread1Id]);
+
+    // Pinned tabs never close, even when that leaves the bar over the limit.
+    store.togglePinTab(serverTabKey(envId, thread3Id));
+    store.togglePinTab(serverTabKey(envId, thread1Id));
+    const thread5Id = ThreadId.make("thread-5");
+    store.openTab(createServerTab(thread5Id), 2);
+    expect(openThreads()).toEqual([thread5Id, thread3Id, thread1Id]);
+  });
+
   it("updates existing tab title without creating duplicate", () => {
     const tab1 = createServerTab(thread1Id, "Initial Title");
     useWorkspaceTabsStore.getState().openTab(tab1);
