@@ -58,7 +58,7 @@ const hottestLevelAtom = Atom.family((environmentId: EnvironmentId) =>
   }),
 );
 
-/** Null until the machine reports, so the header can leave the button out on older servers. */
+/** Null while the machine has no live readings. */
 export function useHottestResourceStatsLevel(environmentId: EnvironmentId) {
   return useAtomValue(hottestLevelAtom(environmentId));
 }

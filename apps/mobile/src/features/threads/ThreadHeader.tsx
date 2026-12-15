@@ -91,18 +91,15 @@ export function ThreadHeader(props: {
   const filesVisible = props.inspectorMode === "files" && panes.auxiliaryPaneVisible;
   const navigation = useNavigation();
   const hottestLevel = useHottestResourceStatsLevel(environmentId);
-  const resourceStatsAction: AppBarAction[] =
-    hottestLevel === null
-      ? []
-      : [
-          {
-            accessibilityLabel: gt`Machine load`,
-            icon: "gauge.medium",
-            tintColorClassName: LEVEL_TINT[hottestLevel],
-            separateBackground: false,
-            onPress: () => navigation.navigate("ThreadResourceStats", { environmentId }),
-          },
-        ];
+  // Keep Settle in place while the first sample loads or the machine reconnects.
+  const resourceStatsAction: AppBarAction = {
+    accessibilityLabel: gt`Machine load`,
+    icon: "gauge.medium",
+    disabled: hottestLevel === null,
+    tintColorClassName: hottestLevel === null ? undefined : LEVEL_TINT[hottestLevel],
+    separateBackground: false,
+    onPress: () => navigation.navigate("ThreadResourceStats", { environmentId }),
+  };
   const settleAction: AppBarAction[] = props.settle
     ? [
         {
@@ -154,11 +151,11 @@ export function ThreadHeader(props: {
   const toolMenus = [gitMenu, terminalMenu].filter((menu): menu is AppBarMenu => menu !== null);
   const threadMenuItems = props.threadMenuItems ?? [];
   // Phones: the title needs the room, so files, Git, the terminal and the thread's actions share
-  // one overflow menu and only Settle stays a button.
+  // one overflow menu so Settle and machine load stay visible.
   const collapseTools = layout.variant === "compact";
   const actions = collapseTools
-    ? [...settleAction, ...devinActions, ...resourceStatsAction]
-    : [...settleAction, ...fileActions, ...devinActions, ...resourceStatsAction];
+    ? [...settleAction, ...devinActions, resourceStatsAction]
+    : [...settleAction, ...fileActions, ...devinActions, resourceStatsAction];
   const menus = collapseTools
     ? overflowMenu(
         fileActions.map((action) => ({
