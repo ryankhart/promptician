@@ -1,3 +1,4 @@
+import { ComposeProjectSheet } from "./ComposeProjectSheet";
 import { isDraftThreadRoute } from "./thread-route-state";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { msg, T, useGT, useMessages, plural, part } from "gt-react-native";
@@ -24,7 +25,14 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Platform, Pressable, View } from "react-native";
+import {
+  Platform,
+  Pressable,
+  View,
+  type ScrollViewInstance,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { cn } from "../../lib/cn";
 import { runtimeConnectionErrorText } from "../connection/environmentStatusText";
@@ -54,6 +62,7 @@ import {
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
 
 type NewTaskRouteParams = {
+  readonly composeSheet?: boolean;
   readonly incomingShareId?: string | string[];
   /** An existing draft whose project is gone; the chosen project takes it over. */
   readonly draftId?: string | string[];
@@ -131,6 +140,7 @@ function deriveProjectEmptyState(
 }
 
 function NewTaskHeader(props: {
+  readonly sheet: boolean;
   readonly title: string;
   readonly subtitle: string | null;
   readonly canAddProject: boolean;
@@ -147,10 +157,12 @@ function NewTaskHeader(props: {
   return (
     <>
       <AppBar
+        sheet={props.sheet}
         title={props.title}
         subtitle={props.subtitle ?? undefined}
         hideBottomBorder
-        onBack={goBack}
+        onBack={props.sheet ? undefined : goBack}
+        onClose={props.sheet ? goBack : undefined}
         actions={
           props.canAddProject
             ? [
@@ -195,13 +207,26 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
   const screenTitle = incomingShare ? gt`Share to` : gt`Choose project`;
   const projectEmptyState = deriveProjectEmptyState(catalogState, m);
   const serverConfigs = useServerConfigs();
-  const listScopes = pickableProjectGroups(projectScopes).filter(
+  const sheet = Platform.OS === "android" && route.params?.composeSheet === true;
+  const orderedScopes = sheet
+    ? projectScopes.filter((scope) => !scope.archived).reverse()
+    : pickableProjectGroups(projectScopes);
+  const listScopes = orderedScopes.filter(
     (scope) =>
       !scope.projects.every((project) =>
         isScratchProject(project, serverConfigs.get(project.environmentId)?.scratchWorkspaceRoot),
       ),
   );
   const visibleScopes = filterProjectScopes(listScopes, searchText);
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const followBottom = useRef(true);
+  const alignToBottom = () => {
+    if (followBottom.current) scrollRef.current?.scrollToEnd({ animated: false });
+  };
+  const trackBottom = ({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const { contentOffset, layoutMeasurement, contentSize } = nativeEvent;
+    followBottom.current = contentOffset.y + layoutMeasurement.height >= contentSize.height - 1;
+  };
   const resumedDestinationKeyRef = useRef<string | null>(null);
   const reservedDestinationProject = incomingShare?.destination
     ? (projects.find(
@@ -395,30 +420,110 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
     });
   }, [incomingShare, isFocused, reservedDestinationProject, selectDetail]);
 
-  return (
+  const scratchRow =
+    scratchOption !== null && listScopes.length > 0 ? (
+      Platform.OS === "android" ? (
+        <View collapsable={false} className="overflow-hidden rounded-[28px] bg-grouped-card">
+          <NavigationRow
+            className="bg-grouped-card"
+            title={gt`No project`}
+            subtitle={gt`Start a task without a project`}
+            disabled={!canStartScratch || addingToThreadKey !== null}
+            onPress={() => void startScratch()}
+            leading={
+              <SymbolView
+                name="text.bubble"
+                size={22}
+                tintColorClassName="accent-icon-muted"
+                type="monochrome"
+              />
+            }
+          />
+        </View>
+      ) : (
+        <View collapsable={false} className="overflow-hidden rounded-[24px] bg-grouped-card">
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={gt`No project`}
+            disabled={!canStartScratch || addingToThreadKey !== null}
+            onPress={() => void startScratch()}
+            className={cn(
+              "flex-row items-center gap-3 bg-grouped-card px-4 py-3.5",
+              !canStartScratch && "opacity-45",
+            )}
+          >
+            <View className="h-7 w-7 items-center justify-center">
+              <SymbolView
+                name="text.bubble"
+                size={18}
+                tintColorClassName="accent-icon-muted"
+                type="monochrome"
+              />
+            </View>
+            <View className="min-w-0 flex-1">
+              <Text className="text-base font-t3-bold leading-snug">
+                <T>No project</T>
+              </Text>
+              <Text className="text-xs leading-snug text-foreground-muted" numberOfLines={1}>
+                <T>Start a task without a project</T>
+              </Text>
+            </View>
+            <SymbolView
+              name="chevron.right"
+              size={14}
+              tintColorClassName="accent-chevron"
+              type="monochrome"
+            />
+          </Pressable>
+        </View>
+      )
+    ) : null;
+
+  const content = (
     <View collapsable={false} className="flex-1 bg-sheet">
       <NewTaskHeader
+        sheet={sheet}
         title={screenTitle}
         subtitle={incomingShareSubtitle}
         canAddProject={catalogState.hasReadyEnvironment}
         searchPlaceholder={incomingShare ? gt`Search threads and projects` : gt`Search projects`}
         searchText={searchText}
-        onSearchTextChange={setSearchText}
+        onSearchTextChange={(text) => {
+          followBottom.current = true;
+          if (sheet) alignToBottom();
+          setSearchText(text);
+        }}
       />
 
       <ScreenContent>
         <ScrollView
+          ref={scrollRef}
+          onContentSizeChange={sheet ? alignToBottom : undefined}
+          onLayout={sheet ? alignToBottom : undefined}
+          onScrollEndDrag={sheet ? trackBottom : undefined}
+          onMomentumScrollEnd={sheet ? trackBottom : undefined}
+          onScrollBeginDrag={
+            sheet
+              ? () => {
+                  followBottom.current = false;
+                }
+              : undefined
+          }
           contentInsetAdjustmentBehavior="automatic"
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
           className="flex-1"
           contentContainerStyle={{
+            ...(sheet ? { flexGrow: 1, justifyContent: "flex-end" as const } : {}),
             gap: Platform.OS === "android" ? 8 : 12,
-            paddingBottom: Math.max(insets.bottom, 18) + 18,
+            paddingBottom: Math.max(insets.bottom, 18) + (sheet ? 0 : 18),
             paddingHorizontal: Platform.OS === "android" ? 16 : 20,
             paddingTop: Platform.OS === "android" ? 16 : 8,
-            ...(Platform.OS === "android" && visibleScopes.length === 0 && shareThreads.length === 0
+            ...(Platform.OS === "android" &&
+            (!sheet || !scratchRow) &&
+            visibleScopes.length === 0 &&
+            shareThreads.length === 0
               ? { flexGrow: 1, justifyContent: "center" as const }
               : {}),
           }}
@@ -476,63 +581,7 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
               ) : null}
             </>
           ) : null}
-          {scratchOption !== null && listScopes.length > 0 ? (
-            Platform.OS === "android" ? (
-              <View collapsable={false} className="overflow-hidden rounded-[28px] bg-grouped-card">
-                <NavigationRow
-                  className="bg-grouped-card"
-                  title={gt`No project`}
-                  subtitle={gt`Start a task without a project`}
-                  disabled={!canStartScratch || addingToThreadKey !== null}
-                  onPress={() => void startScratch()}
-                  leading={
-                    <SymbolView
-                      name="text.bubble"
-                      size={22}
-                      tintColorClassName="accent-icon-muted"
-                      type="monochrome"
-                    />
-                  }
-                />
-              </View>
-            ) : (
-              <View collapsable={false} className="overflow-hidden rounded-[24px] bg-grouped-card">
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={gt`No project`}
-                  disabled={!canStartScratch || addingToThreadKey !== null}
-                  onPress={() => void startScratch()}
-                  className={cn(
-                    "flex-row items-center gap-3 bg-grouped-card px-4 py-3.5",
-                    !canStartScratch && "opacity-45",
-                  )}
-                >
-                  <View className="h-7 w-7 items-center justify-center">
-                    <SymbolView
-                      name="text.bubble"
-                      size={18}
-                      tintColorClassName="accent-icon-muted"
-                      type="monochrome"
-                    />
-                  </View>
-                  <View className="min-w-0 flex-1">
-                    <Text className="text-base font-t3-bold leading-snug">
-                      <T>No project</T>
-                    </Text>
-                    <Text className="text-xs leading-snug text-foreground-muted" numberOfLines={1}>
-                      <T>Start a task without a project</T>
-                    </Text>
-                  </View>
-                  <SymbolView
-                    name="chevron.right"
-                    size={14}
-                    tintColorClassName="accent-chevron"
-                    type="monochrome"
-                  />
-                </Pressable>
-              </View>
-            )
-          ) : null}
+          {sheet ? null : scratchRow}
           {listScopes.length === 0 ? (
             <View
               collapsable={false}
@@ -725,8 +774,10 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
               })}
             </View>
           )}
+          {sheet ? scratchRow : null}
         </ScrollView>
       </ScreenContent>
     </View>
   );
+  return sheet ? <ComposeProjectSheet>{content}</ComposeProjectSheet> : content;
 }

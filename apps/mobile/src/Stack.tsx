@@ -164,7 +164,13 @@ import {
   registerPresentedRoutes,
 } from "./features/layout/workspace-overlay-routes";
 import { ShowcaseReadyMarker } from "./features/showcase/ShowcaseCaptureCoordinator";
-import { immersiveRoute, modalRoute, pageRoute, sheetRoute } from "./features/layout/route-options";
+import {
+  composeSheetRoute,
+  immersiveRoute,
+  modalRoute,
+  pageRoute,
+  sheetRoute,
+} from "./features/layout/route-options";
 import { deriveLayout } from "./lib/layout";
 import { useNativeLayoutMetrics } from "./native/native-layout-metrics";
 import { isPresentedRoute } from "./native/workspace-stack-projection";
@@ -683,7 +689,10 @@ const RootStackConfig = createWorkspaceStackNavigator({
     NewTaskProject: createNativeStackScreen({
       screen: NewTaskRouteScreen,
       linking: { path: "new", alias: ["new/project"] },
-      options: pageRoute(),
+      options: ({ route }) =>
+        Platform.OS === "android" && route.params?.composeSheet === true
+          ? composeSheetRoute
+          : pageRoute(),
     }),
     NewTaskEnvironment: createNativeStackScreen({
       linking: "new/draft/environment",

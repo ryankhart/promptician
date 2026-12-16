@@ -65,6 +65,14 @@ export function pageRoute(options: PageRouteOptions = {}): AppScreenOptions {
   };
 }
 
+// The project list must scroll independently of the handle, even at its edges.
+export const composeSheetRoute = {
+  presentation: "transparentModal",
+  animation: "fade",
+  headerShown: false,
+  contentStyle: { backgroundColor: "transparent" },
+} satisfies AppScreenOptions;
+
 export interface SheetRouteOptions {
   readonly title?: string;
   /** Defaults to glass. "none" when the sheet draws no bar at all. */
