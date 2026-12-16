@@ -40,6 +40,7 @@ dataAgentSection
 ThreadLaunchService.chooseAutoWorkspaceStrategy
 Edge voices
 t3code:sidebar:clear-pinned
+pinned-thread-scroll
 sidebar-needs-you
 stalledTurnFlagMinutes
 catch-me-up-beta

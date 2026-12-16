@@ -6,7 +6,6 @@ import type {
 import {
   buildThreadListV2Items,
   buildThreadListV2ListItems,
-  getThreadListV2OrderedSection,
   THREAD_LIST_SETTLED_INITIAL_COUNT,
   THREAD_LIST_SETTLED_PAGE_COUNT,
   threadListInboxReturns,
@@ -15,7 +14,6 @@ import {
   type ThreadListV2ProjectFolders,
   type ThreadListV2ThreadListItem,
 } from "@t3tools/client-runtime/state/thread-list";
-import { computeThreadMoveAvailability } from "@t3tools/client-runtime/state/thread-order";
 import {
   areAllVisibleThreadsSelected,
   beginThreadSelectionDelete,
@@ -115,7 +113,7 @@ import {
   pendingTasksAtom,
   withLaunchingThreads,
 } from "../../state/threadOutbox.ts";
-import { pendingThreadOrderAtom } from "../../state/threadOrder.ts";
+
 import {
   environmentProjects,
   environmentThreadShells,
@@ -468,7 +466,7 @@ function ChatsContent() {
   const launching = useAtomValue(launchingChatsAtom);
   const threads = useMemo(() => withLaunchingThreads(shells, launching), [shells, launching]);
   const allPendingTasks = useAtomValue(pendingTasksAtom);
-  const pendingOrder = useAtomValue(pendingThreadOrderAtom);
+
   const projects = useAtomValue(environmentProjects.projectsAtom);
   const workspaceState = useAtomValue(workspaceStateAtom);
   const environments = useAtomValue(workspaceConnections.environmentsAtom);
@@ -671,7 +669,6 @@ function ChatsContent() {
   const layoutTime = threadListV2LayoutTime({ threads, now, searchQuery: query });
   const workingShelfEnabled = preferences.workingShelfEnabled;
   const boringSidebarEnabled = preferences.boringSidebarEnabled;
-  const activeReorderDisabled = workingShelfEnabled || boringSidebarEnabled;
   const [showAllFolderKeys, setShowAllFolderKeys] = useState<ReadonlySet<string>>(() => new Set());
   const { projectFolders, folderScopeByKey } = useMemo(() => {
     if (!boringSidebarEnabled) {
@@ -707,45 +704,7 @@ function ChatsContent() {
     () => observeInbox(workingShelfEnabled && !boringSidebarEnabled ? threads : null, inboxVersion),
     [threads, workingShelfEnabled, boringSidebarEnabled, inboxVersion],
   );
-  const {
-    settlementEnvironmentIds,
-    snoozeEnvironmentIds,
-    pinReorderEnvironmentIds,
-    activeReorderEnvironmentIds,
-  } = listEnvironments;
-  const moveAvailability = useMemo(() => {
-    const sections = activeReorderDisabled
-      ? (["pinned"] as const)
-      : (["pinned", "active"] as const);
-    return new Map(
-      sections.flatMap((section) => [
-        ...computeThreadMoveAvailability({
-          allThreads: threads,
-          section,
-          reorderableEnvironmentIds:
-            section === "pinned" ? pinReorderEnvironmentIds : activeReorderEnvironmentIds,
-          pendingOrder,
-          ordered: getThreadListV2OrderedSection({
-            threads,
-            section,
-            pendingOrder,
-            now: layoutTime,
-            settlementEnvironmentIds,
-            snoozeEnvironmentIds,
-          }),
-        }),
-      ]),
-    );
-  }, [
-    activeReorderDisabled,
-    threads,
-    pinReorderEnvironmentIds,
-    activeReorderEnvironmentIds,
-    pendingOrder,
-    layoutTime,
-    settlementEnvironmentIds,
-    snoozeEnvironmentIds,
-  ]);
+  const { settlementEnvironmentIds, snoozeEnvironmentIds } = listEnvironments;
   const {
     threadListWorkingShelfExpanded: workingShelfExpanded,
     threadListSnoozedShelfExpanded: snoozedShelfExpanded,
@@ -754,7 +713,6 @@ function ChatsContent() {
   const layout = useMemo(
     () =>
       buildThreadListV2Items({
-        pendingOrder,
         threads,
         environmentId: environmentFilter === "all" ? null : environmentFilter,
         projectRefs,
@@ -778,7 +736,6 @@ function ChatsContent() {
         selectedThreadKey,
       }),
     [
-      pendingOrder,
       threads,
       environmentFilter,
       projectRefs,
@@ -831,7 +788,6 @@ function ChatsContent() {
         settledShelfHeaderIndex: layout.settledShelfHeaderIndex,
         snoozeLabelNow,
         snoozeEnvironmentIds,
-        moveAvailability,
         resolve: m,
       }),
     [
@@ -842,7 +798,6 @@ function ChatsContent() {
       settledShelfExpanded,
       snoozeLabelNow,
       snoozeEnvironmentIds,
-      moveAvailability,
       m,
     ],
   );
@@ -995,7 +950,7 @@ function ChatsContent() {
   );
   const contextFor = useCallback(
     (item: ThreadListV2ThreadListItem): ThreadRowContext => {
-      const { thread, pinned } = item.item;
+      const { thread } = item.item;
       const environmentId = thread.environmentId;
       const matchKey = threadSearchMatchKey({ environmentId, threadId: thread.id });
       const operate = operateScopes.get(environmentId);
@@ -1019,9 +974,6 @@ function ChatsContent() {
           listEnvironments.autoSettleOptOutEnvironmentIds.has(environmentId),
         titleRegenerationSupported:
           listEnvironments.titleRegenerationEnvironmentIds.has(environmentId),
-        reorderSupported: pinned
-          ? pinReorderEnvironmentIds.has(environmentId)
-          : !activeReorderDisabled && activeReorderEnvironmentIds.has(environmentId),
         // Only rows listed for their messages show one.
         searchMatch: layout.contentOnlyThreadKeys.has(matchKey)
           ? searchMatches.get(matchKey)
@@ -1046,9 +998,6 @@ function ChatsContent() {
       resolveProviderInstance,
       settlementEnvironmentIds,
       snoozeEnvironmentIds,
-      pinReorderEnvironmentIds,
-      activeReorderDisabled,
-      activeReorderEnvironmentIds,
       layout.contentOnlyThreadKeys,
       searchMatches,
       rowSearchQuery,

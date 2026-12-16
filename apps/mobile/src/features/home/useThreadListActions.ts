@@ -1,5 +1,4 @@
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
-import type { ThreadMoveDestination } from "../threads/threadOrder";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import * as ThreadUndo from "@t3tools/client-runtime/state/thread-undo";
 import { showThreadUndoNotice } from "./thread-undo-notice";
@@ -20,29 +19,10 @@ import { refreshArchivedThreadsForEnvironment } from "../archive/useArchivedThre
 import { pinOrderKeyBetween } from "@t3tools/client-runtime/state/thread-sort";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { environmentServerConfigsAtom } from "../../state/server";
-import { connectedEnvironmentIdsAtom } from "../../state/presentation";
 import { readEnvironmentScope, readEnvironmentScopeDenied } from "../../state/session";
 import { clearComposerDraft } from "../../state/use-composer-drafts";
-import {
-  environmentThreadShells,
-  showLatestThreadRows,
-  steadyNavigationThreadShellsAtom,
-  steadyShellsHoldingAtom,
-  threadEnvironment,
-} from "../../state/threads";
-import { queuedThreadKeysAtom } from "../../state/use-thread-outbox";
+import { environmentThreadShells, threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
-import {
-  beginPendingThreadOrder,
-  getPendingThreadOrder,
-  threadDropBusyAtom,
-} from "../../state/thread-order";
-import {
-  createPendingThreadOrder,
-  createThreadMovePlanner,
-  threadDropLifecycle,
-} from "../threads/threadOrder";
-import { getThreadListV2OrderedSection } from "../threads/threadListV2";
 import { threadCanArchive } from "./threadArchive";
 import { resolveThreadTitleRename } from "../threads/thread-title-rename";
 import { useStableCallback } from "../../lib/useStableCallback";
@@ -296,11 +276,6 @@ export function useThreadListActions(): {
     thread: EnvironmentThreadShell,
     enabled: boolean,
   ) => Promise<boolean>;
-  readonly moveThread: (
-    thread: EnvironmentThreadShell,
-    direction: ThreadMoveDestination,
-    options?: { readonly skipActiveReorder?: boolean },
-  ) => Promise<boolean>;
   readonly renameThread: (thread: EnvironmentThreadShell) => void;
   readonly regenerateThreadTitle: (thread: EnvironmentThreadShell) => Promise<boolean>;
   readonly settleThreads: (threads: ReadonlyArray<EnvironmentThreadShell>) => Promise<number>;
@@ -326,6 +301,9 @@ export function useThreadListActions(): {
   const executeAction = useThreadActionExecutor();
   const archiveMutation = useAtomCommand(threadEnvironment.archive, { reportFailure: false });
   const deleteMutation = useAtomCommand(threadEnvironment.delete, { reportFailure: false });
+  const reorderActiveMutation = useAtomCommand(threadEnvironment.reorderActive, {
+    reportFailure: false,
+  });
   const settleMutation = useAtomCommand(threadEnvironment.settle, { reportFailure: false });
   const unsettleMutation = useAtomCommand(threadEnvironment.unsettle, { reportFailure: false });
   const snoozeMutation = useAtomCommand(threadEnvironment.snooze, { reportFailure: false });
@@ -839,174 +817,6 @@ export function useThreadListActions(): {
       confirmText: m(msg({ context: "verb, confirms renaming a thread" })`Rename`),
       onConfirm: commit,
     });
-  };
-
-  // Plan against the complete section so filtering does not change a move.
-  const reorderPinnedMutation = useAtomCommand(threadEnvironment.reorderPin, {
-    reportFailure: false,
-  });
-  const reorderActiveMutation = useAtomCommand(threadEnvironment.reorderActive, {
-    reportFailure: false,
-  });
-  const moveThread = async (
-    thread: EnvironmentThreadShell,
-    direction: ThreadMoveDestination,
-    options?: { readonly skipActiveReorder?: boolean },
-  ) => {
-    if (!checkThreadOperationPermission(thread, m(msg("Could not move thread")))) return false;
-    if (getPendingThreadOrder() !== null || appAtomRegistry.get(threadDropBusyAtom)) return false;
-    // Held rows could carry a pin or an order key that the server has replaced, so a move
-    // first shows the latest rows. A replay still holds rows until it is live; then it waits.
-    if (appAtomRegistry.get(steadyShellsHoldingAtom)) showLatestThreadRows();
-    if (appAtomRegistry.get(steadyShellsHoldingAtom)) return false;
-    const shells = appAtomRegistry.get(steadyNavigationThreadShellsAtom);
-    const current = shells.find(
-      (row) => row.id === thread.id && row.environmentId === thread.environmentId,
-    );
-    if (!current || current.archivedAt !== null) return false;
-    thread = current;
-    const section =
-      typeof direction === "object" && direction.section !== undefined
-        ? direction.section
-        : thread.pinnedAt != null
-          ? "pinned"
-          : "active";
-    if (section === "settled") {
-      if (!environmentConfigLoaded(thread.environmentId)) return false;
-      appAtomRegistry.set(threadDropBusyAtom, true);
-      const settled = await settleThread(thread);
-      appAtomRegistry.set(threadDropBusyAtom, false);
-      return settled;
-    }
-    if (section === "active" && options?.skipActiveReorder === true) {
-      if (!environmentConfigLoaded(thread.environmentId)) return false;
-      const lifecycle = threadDropLifecycle(thread, "active", new Date().toISOString());
-      if (!lifecycle.unpin && !lifecycle.unsettle && !lifecycle.unsnooze) return false;
-      appAtomRegistry.set(threadDropBusyAtom, true);
-      const moved =
-        (!lifecycle.unpin || (await unpinThread(thread))) &&
-        (!lifecycle.unsettle || (await unsettleThread(thread))) &&
-        (!lifecycle.unsnooze || (await unsnoozeThread(thread)));
-      appAtomRegistry.set(threadDropBusyAtom, false);
-      return moved;
-    }
-    const configs = appAtomRegistry.get(environmentServerConfigsAtom);
-    const connectedEnvironmentIds = new Set(appAtomRegistry.get(connectedEnvironmentIdsAtom));
-
-    if (!connectedEnvironmentIds.has(thread.environmentId)) return false;
-
-    if (!configs.has(thread.environmentId)) {
-      Dialog.alert(
-        m(msg("Could not move thread")),
-        m(
-          msg(
-            "This environment's server does not support reordering these threads. Update the server to arrange them.",
-          ),
-        ),
-      );
-      return false;
-    }
-    const ordered = getThreadListV2OrderedSection({
-      threads: shells,
-      section,
-      now: new Date().toISOString(),
-      queuedThreadKeys: appAtomRegistry.get(queuedThreadKeysAtom),
-      settlementEnvironmentIds: new Set(configs.keys()),
-      snoozeEnvironmentIds: new Set(configs.keys()),
-    });
-    const assignments = createThreadMovePlanner({
-      allThreads: shells,
-      ordered,
-      section,
-      reorderableEnvironmentIds: new Set(
-        [...configs.keys()].filter((environmentId) => connectedEnvironmentIds.has(environmentId)),
-      ),
-    })(scopedThreadKey(thread.environmentId, thread.id), direction);
-    if (assignments === null) return false;
-    const lifecycle = threadDropLifecycle(thread, section, new Date().toISOString());
-    const crossSection = !ordered.some(
-      (row) => row.id === thread.id && row.environmentId === thread.environmentId,
-    );
-    const shellByKey = new Map(
-      shells.map((shell) => [scopedThreadKey(shell.environmentId, shell.id), shell]),
-    );
-    for (const assignment of assignments) {
-      const target = shellByKey.get(assignment.id);
-      if (target && !checkThreadOperationPermission(target, m(msg("Could not move thread"))))
-        return false;
-    }
-    selectionHaptic();
-    appAtomRegistry.set(threadDropBusyAtom, true);
-    const pending = crossSection
-      ? null
-      : beginPendingThreadOrder(
-          createPendingThreadOrder({
-            section,
-            ordered,
-            movedId: scopedThreadKey(thread.environmentId, thread.id),
-            direction,
-            assignments,
-          }),
-        );
-    const reorder = section === "pinned" ? reorderPinnedMutation : reorderActiveMutation;
-    const moved = await (async () => {
-      if (crossSection) {
-        if (section === "pinned") {
-          const orderKey = assignments.find(
-            ({ id }) => id === scopedThreadKey(thread.environmentId, thread.id),
-          )?.orderKey;
-          // Same as pinThread: older Unpinned, Settled, or Snoozed undos would fight this pin.
-          ThreadUndo.invalidate("pin", scopedThreadKey(thread.environmentId, thread.id));
-          ThreadUndo.invalidate("settle", scopedThreadKey(thread.environmentId, thread.id));
-          ThreadUndo.invalidate("snooze", scopedThreadKey(thread.environmentId, thread.id));
-          const result = await pinMutation({
-            environmentId: thread.environmentId,
-            input: { threadId: thread.id, ...(orderKey === undefined ? {} : { orderKey }) },
-          });
-          if (result._tag === "Failure") {
-            Dialog.alert(m(msg("Could not pin thread")), String(Cause.squash(result.cause)));
-            return false;
-          }
-        } else {
-          if (lifecycle.unpin && !(await unpinThread(thread))) return false;
-          if (lifecycle.unsettle && !(await unsettleThread(thread))) return false;
-          if (lifecycle.unsnooze && !(await unsnoozeThread(thread))) return false;
-        }
-      }
-      for (const assignment of assignments) {
-        if (
-          crossSection &&
-          section === "pinned" &&
-          thread.pinnedAt == null &&
-          assignment.id === scopedThreadKey(thread.environmentId, thread.id)
-        )
-          continue;
-        if (pending !== null && !pending.isPending()) return false;
-        const target = shellByKey.get(assignment.id);
-        if (target === undefined) continue;
-        if (!checkThreadOperationPermission(target, m(msg("Could not move thread")))) return false;
-        ThreadUndo.invalidate("pin", scopedThreadKey(target.environmentId, target.id));
-        const result = await reorder({
-          environmentId: target.environmentId,
-          input: { threadId: target.id, orderKey: assignment.orderKey },
-        });
-        if (result._tag === "Failure") {
-          const error = Cause.squash(result.cause);
-          Dialog.alert(
-            m(msg("Could not move thread")),
-            error instanceof Error && errorDisplayMessage(error, m) !== null
-              ? (errorDisplayMessage(error, m) ?? error.message)
-              : m(msg("The thread could not be moved.")),
-          );
-          return false;
-        }
-      }
-      pending?.complete();
-      return true;
-    })();
-    if (!moved) pending?.cancel();
-    appAtomRegistry.set(threadDropBusyAtom, false);
-    return moved;
   };
 
   const confirmDeleteThread = (thread: EnvironmentThreadShell, onDeleted?: () => void) =>
@@ -1758,7 +1568,6 @@ export function useThreadListActions(): {
   };
 
   // Stable, so a list that re-renders does not re-render every row these reach.
-  // `moveThread` looks up its own row, and refuses while a list holds older rows.
   return {
     archiveThread: useStableCallback((thread: EnvironmentThreadShell) =>
       archiveThread(liveThread(thread)),
@@ -1767,8 +1576,9 @@ export function useThreadListActions(): {
       (thread: EnvironmentThreadShell, onDeleted?: () => void) =>
         confirmDeleteThread(liveThread(thread), onDeleted),
     ),
-    settleThread: useStableCallback((thread: EnvironmentThreadShell, options?: SettleThreadOptions) =>
-      settleThread(liveThread(thread), options),
+    settleThread: useStableCallback(
+      (thread: EnvironmentThreadShell, options?: SettleThreadOptions) =>
+        settleThread(liveThread(thread), options),
     ),
     snoozeThread: useStableCallback((thread: EnvironmentThreadShell, snoozedUntil: string) =>
       snoozeThread(liveThread(thread), snoozedUntil),
@@ -1786,7 +1596,6 @@ export function useThreadListActions(): {
     setThreadAutoSettle: useStableCallback((thread: EnvironmentThreadShell, enabled: boolean) =>
       setThreadAutoSettle(liveThread(thread), enabled),
     ),
-    moveThread: useStableCallback(moveThread),
     renameThread: useStableCallback((thread: EnvironmentThreadShell) =>
       renameThread(liveThread(thread)),
     ),

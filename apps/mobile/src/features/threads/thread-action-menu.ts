@@ -11,9 +11,6 @@ const SYMBOL_BY_ACTION_ID: Readonly<Record<string, string>> = {
   unsettle: "arrow.uturn.backward",
   snooze: "clock",
   unsnooze: "clock",
-  arrange: "line.3.horizontal",
-  "move-up": "arrow.up",
-  "move-down": "arrow.down",
   rename: "pencil",
   "regenerate-title": "arrow.clockwise",
   "mark-unread": "circle.fill",
@@ -63,7 +60,7 @@ function menuAction(item: ContextMenuItem<string>): MenuAction {
  */
 export function menuActionsFromThreadMenu(
   items: ReadonlyArray<ContextMenuItem<string>>,
-  options: { readonly nestAfterFirstGroup: boolean },
+  options: { readonly nestAfterFirstGroup: boolean; readonly moreTitle: string },
 ): MenuAction[] {
   const actions = items.map(menuAction);
   if (!options.nestAfterFirstGroup) return actions;
@@ -73,7 +70,7 @@ export function menuActionsFromThreadMenu(
     ...actions.slice(0, firstSeparator),
     {
       id: "more",
-      title: "More",
+      title: options.moreTitle,
       image: "ellipsis.circle",
       subactions: actions.slice(firstSeparator),
     },

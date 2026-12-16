@@ -29,7 +29,9 @@ const LAYOUTS: ReadonlyArray<{
   {
     value: "clear",
     label: msg("Clearer list"),
-    description: msg("Pinned threads in a tinted band you can fold, a few before Show more."),
+    description: msg(
+      "Pinned threads in a tinted band you can fold, with independent scrolling above Threads.",
+    ),
   },
   {
     value: "boxes",
@@ -175,18 +177,6 @@ export function ThreadListLayoutSettingsSection() {
           />
         ))}
       </SettingsSection>
-      {layout === "clear" ? (
-        <SettingsSection title={gt`Clearer list`}>
-          <StepperRow
-            label={gt`Pinned threads before Show more`}
-            value={preferences.clearPinnedLimit}
-            min={0}
-            max={50}
-            display={preferences.clearPinnedLimit === 0 ? gt`All` : undefined}
-            onChange={(value) => void save({ threadListClearPinnedLimit: value })}
-          />
-        </SettingsSection>
-      ) : null}
       {layout === "chips" ? (
         <SettingsSection title={gt`Pinned chips`}>
           <StepperRow

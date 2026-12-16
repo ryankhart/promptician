@@ -297,7 +297,6 @@ export interface ThreadRowContext {
   readonly pinningSupported: boolean;
   readonly autoSettleOptOutSupported: boolean;
   readonly titleRegenerationSupported: boolean;
-  readonly reorderSupported: boolean;
   readonly searchMatch: EnvironmentThreadSearchMatch | undefined;
   readonly searchQuery: string;
   readonly rowLayout: SidebarRowLayout;
@@ -1190,15 +1189,6 @@ function ThreadListRowView(props: ThreadRowData) {
       case "auto-settle:disabled":
         void Actions.setThreadAutoSettle(thread, false);
         return;
-      case "move-up":
-        void Actions.moveThread(thread, "up");
-        return;
-      case "move-down":
-        void Actions.moveThread(thread, "down");
-        return;
-      case "arrange":
-        navigation.push("ThreadArrangement", undefined);
-        return;
       case "rename":
         void Actions.renameThread(thread);
         return;
@@ -1287,8 +1277,6 @@ function ThreadListRowView(props: ThreadRowData) {
       regenerating,
       snoozeSecondary: swipeActions.secondary === "snooze",
       snoozeEntries,
-      canMoveUp: item.canMoveUp,
-      canMoveDown: item.canMoveDown,
       canShareWithGuest: canShareWithGuest(sharePermitted, config),
       canMoveWorkspace,
       canContinueElsewhere,
@@ -1645,8 +1633,6 @@ function threadRowMenu(input: {
   readonly regenerating: boolean;
   readonly snoozeSecondary: boolean;
   readonly snoozeEntries: ReadonlyArray<MenuEntry>;
-  readonly canMoveUp: boolean;
-  readonly canMoveDown: boolean;
   readonly canShareWithGuest: boolean;
   readonly canMoveWorkspace: boolean;
   readonly canContinueElsewhere: boolean;
@@ -1706,25 +1692,6 @@ function threadRowMenu(input: {
         ]
       : []),
   ];
-  const arrangeAction: RowMenuAction = {
-    id: "arrange",
-    title: m(msg("Arrange threads")),
-    image: "line.3.horizontal",
-  };
-  const reorder: RowMenuAction[] = context.reorderSupported
-    ? [
-        arrangeAction,
-        { id: "move-up", title: m(msg("Move up")), image: "arrow.up", disabled: !input.canMoveUp },
-        {
-          id: "move-down",
-          title: m(msg("Move down")),
-          image: "arrow.down",
-          disabled: !input.canMoveDown,
-        },
-      ]
-    : context.pinningSupported
-      ? [arrangeAction]
-      : [];
   const pin: RowMenuAction[] = context.pinningSupported
     ? [
         thread.pinnedAt != null
@@ -1788,19 +1755,23 @@ function threadRowMenu(input: {
       : []),
   ];
   const layout = (
-    parts: Omit<Parameters<typeof layoutThreadListV2RowMenuActions<RowMenuAction>>[0], "nested">,
+    parts: Omit<
+      Parameters<typeof layoutThreadListV2RowMenuActions<RowMenuAction>>[0],
+      "nested" | "reorder"
+    >,
   ) =>
-    layoutThreadListV2RowMenuActions<RowMenuAction>({ nested: true, ...parts }, m).map(toMenuEntry);
+    layoutThreadListV2RowMenuActions<RowMenuAction>({ nested: true, reorder: [], ...parts }, m).map(
+      toMenuEntry,
+    );
   if (input.snoozed) {
     return layout({
       direct: [...direct, { id: "unsnooze", title: m(msg("Wake thread")), image: "clock" }],
-      reorder: [],
       pin: [],
       secondary: [...title, ...autoSettle, ARCHIVE, DELETE],
     });
   }
   if (!context.settlementSupported) {
-    return layout({ direct: [...direct, ARCHIVE], reorder, pin, secondary: [...title, DELETE] });
+    return layout({ direct: [...direct, ARCHIVE], pin, secondary: [...title, DELETE] });
   }
   if (input.variant === "slim") {
     return layout({
@@ -1812,7 +1783,6 @@ function threadRowMenu(input: {
           image: "arrow.uturn.backward",
         },
       ],
-      reorder: reorder.filter((action) => action.id !== "move-up" && action.id !== "move-down"),
       pin,
       secondary: [...title, ...autoSettle, ARCHIVE, DELETE],
     });
@@ -1836,7 +1806,6 @@ function threadRowMenu(input: {
       },
       ...snooze,
     ],
-    reorder,
     pin,
     secondary: [...title, ...autoSettle, ARCHIVE, DELETE],
   });

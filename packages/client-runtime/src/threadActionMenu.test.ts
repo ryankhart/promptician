@@ -92,22 +92,9 @@ describe("buildThreadActionMenuItems", () => {
     expect(items.filter((item) => item.disabled).map((item) => item.id)).toEqual(["rename"]);
   });
 
-  it("orders list arranging after snooze and leaves out what a place can't do", () => {
+  it("omits project settings when unavailable", () => {
     const ids = (state: ThreadActionMenuState) =>
       buildThreadActionMenuItems(state).map((item) => item.id);
-    expect(
-      ids({ ...baseState, arrange: { moves: { canMoveUp: true, canMoveDown: false } } }).slice(
-        0,
-        6,
-      ),
-    ).toEqual(["pin", "settle", "snooze", "arrange", "move-up", "move-down"]);
-    expect(ids({ ...baseState, arrange: {} }).slice(0, 5)).toEqual([
-      "pin",
-      "settle",
-      "snooze",
-      "arrange",
-      "rename",
-    ]);
     expect(ids(baseState)).toContain("project-settings");
     expect(ids({ ...baseState, canOpenProjectSettings: false })).not.toContain("project-settings");
   });

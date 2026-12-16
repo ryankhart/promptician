@@ -59,33 +59,19 @@ type InboxThreadInput = Pick<
   EnvironmentThreadShell,
   "id" | "environmentId" | "createdAt" | "unsettledAt" | "latestRun"
 > &
-  Partial<Pick<EnvironmentThreadShell, "activeOrderKey" | "activeOrderAt">>;
+  Partial<Pick<EnvironmentThreadShell, "updatedAt" | "pinnedAt" | "latestUserMessageAt">>;
 
-const ORDER_CLOCK_SKEW_MS = 60_000;
-
-export function inboxThreadSortKey(thread: InboxThreadInput, observedReturnAt?: number): string {
+function inboxThreadSortKey(thread: InboxThreadInput, observedReturnAt?: number): string {
   const returnedAt = Math.max(
+    toSortableTimestamp(thread.updatedAt) ?? 0,
+    toSortableTimestamp(thread.pinnedAt ?? undefined) ?? 0,
+    toSortableTimestamp(thread.latestUserMessageAt ?? undefined) ?? 0,
     toSortableTimestamp(thread.createdAt) ?? 0,
     toSortableTimestamp(thread.unsettledAt ?? undefined) ?? 0,
     toSortableTimestamp(thread.latestRun?.requestedAt ?? undefined) ?? 0,
     toSortableTimestamp(thread.latestRun?.completedAt ?? undefined) ?? 0,
   );
-  const orderedAt = toSortableTimestamp(thread.activeOrderAt ?? undefined);
-  // No stamp: saved before Working allowed moves, or by a server too old to stamp. Sort by return.
-  // The tracker drops an observed return when it sees a later move, so one still here is newer
-  // than the move. Comparing it to the stamp would mix two clocks.
-  if (
-    thread.activeOrderKey == null ||
-    orderedAt === null ||
-    returnedAt > orderedAt ||
-    observedReturnAt !== undefined
-  ) {
-    return activeOrderKeyAt(Math.max(returnedAt, observedReturnAt ?? 0));
-  }
-  // A midpoint above the first row can sort years into the future. A later return must beat it.
-  // The margin keeps a drop above a fresh return in place when the two servers' clocks differ.
-  const top = activeOrderKeyAt(orderedAt + ORDER_CLOCK_SKEW_MS);
-  return thread.activeOrderKey < top ? top : thread.activeOrderKey;
+  return activeOrderKeyAt(Math.max(returnedAt, observedReturnAt ?? 0));
 }
 
 export function sortInboxThreadsByReturn<T extends InboxThreadInput>(
@@ -177,7 +163,6 @@ export function createInboxReturnTracker() {
       pending: { deadline: number; completedAt: number | null } | null;
       placement: string | null;
       endedAt: number | null;
-      orderedAt: string | null;
     }
   >();
   const returns = new Map<string, number>();
@@ -251,7 +236,6 @@ export function createInboxReturnTracker() {
                 thread.settledAt,
                 thread.snoozedAt,
                 thread.snoozedUntil,
-                thread.activeOrderKey,
               ])
             : null;
         const actionable =
@@ -284,15 +268,11 @@ export function createInboxReturnTracker() {
             : null;
         const working = actual || (pending !== null && pending.deadline > at);
         if (previous?.working && !working) returns.set(key, completedAt ?? at);
-        // A move seen after the return replaces it, whatever the client and server clocks say.
-        const orderedAt = thread.activeOrderAt ?? null;
-        if (previous !== undefined && previous.orderedAt !== orderedAt) returns.delete(key);
         states.set(key, {
           working,
           pending: working ? pending : null,
           placement,
           endedAt,
-          orderedAt,
         });
       }
       for (const key of states.keys()) {

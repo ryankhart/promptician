@@ -151,7 +151,6 @@ export function HomeRouteScreen() {
     pinThread,
     unpinThread,
     setThreadAutoSettle,
-    moveThread,
     renameThread,
     regenerateThreadTitle,
     unsettleThread,
@@ -286,7 +285,6 @@ export function HomeRouteScreen() {
     onPinThread: pinThread,
     onUnpinThread: unpinThread,
     onSetThreadAutoSettle: setThreadAutoSettle,
-    onMoveThread: moveThread,
     onRenameThread: renameThread,
     onRegenerateThreadTitle: regenerateThreadTitle,
     onEnvironmentChange: setSelectedEnvironmentId,
@@ -400,20 +398,13 @@ export function HomeRouteScreen() {
           {...(listLayout === "clear"
             ? {
                 pinnedBand: {
-                  limit: layoutPreferences.clearPinnedLimit,
                   expanded: layoutPreferences.clearPinned !== "collapsed",
-                  showAll: layoutPreferences.clearPinned === "all",
                   attentionCount: pinnedAttentionCount,
                 },
                 onTogglePinnedBand: () =>
                   void layoutPreferences.save({
                     threadListClearPinned:
                       layoutPreferences.clearPinned === "collapsed" ? "limited" : "collapsed",
-                  }),
-                onTogglePinnedShowAll: () =>
-                  void layoutPreferences.save({
-                    threadListClearPinned:
-                      layoutPreferences.clearPinned === "all" ? "limited" : "all",
                   }),
               }
             : {})}

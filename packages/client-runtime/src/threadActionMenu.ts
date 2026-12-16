@@ -19,9 +19,6 @@ export type ThreadActionMenuId =
   | "snooze"
   | `snooze:${string}`
   | "unsnooze"
-  | "arrange"
-  | "move-up"
-  | "move-down"
   | "rename"
   | "regenerate-title"
   | "mark-unread"
@@ -134,13 +131,6 @@ export interface ThreadActionMenuState {
   readonly canMoveWorkspace?: boolean;
   /** A No project thread with its own folder, on a server that can promote it. */
   readonly canTurnIntoProject?: boolean;
-  /**
-   * Hand-ordering a thread list (phone); absent where it can't be arranged. `moves` adds one-step
-   * Move up/down, which only make sense beside the thread's neighbours in that list.
-   */
-  readonly arrange?: {
-    readonly moves?: { readonly canMoveUp: boolean; readonly canMoveDown: boolean };
-  };
   readonly canOpenProjectSettings: boolean;
 }
 
@@ -241,33 +231,6 @@ export function buildThreadActionMenuItems(
                   },
                 ],
               },
-        ]
-      : []),
-    ...(state.arrange
-      ? [
-          {
-            id: "arrange" as const,
-            label: "Arrange threads…",
-            icon: "arrow-up-down",
-            // Keeps iOS's short top level, which nests everything after the first group.
-            separatorBefore: true,
-          },
-          ...(state.arrange.moves
-            ? [
-                {
-                  id: "move-up" as const,
-                  label: "Move up",
-                  icon: "arrow-up",
-                  disabled: !state.arrange.moves.canMoveUp,
-                },
-                {
-                  id: "move-down" as const,
-                  label: "Move down",
-                  icon: "arrow-down",
-                  disabled: !state.arrange.moves.canMoveDown,
-                },
-              ]
-            : []),
         ]
       : []),
     {

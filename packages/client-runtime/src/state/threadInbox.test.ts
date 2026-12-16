@@ -110,7 +110,7 @@ describe("createInboxReturnTracker", () => {
     },
   );
 
-  it("keeps manual placement until the next return, even above a thread moved to the top", () => {
+  it("ignores saved manual positions and promotes new pins and subsequent activity", () => {
     const moved = {
       ...thread("moved", false),
       activeOrderKey: "t",
@@ -118,7 +118,10 @@ describe("createInboxReturnTracker", () => {
     };
     const top = { ...moved, id: ThreadId.make("top"), activeOrderKey: "0n" };
     const middle = thread("middle", false);
-    expect(sortInboxThreadsByReturn([moved, middle, top])).toEqual([top, middle, moved]);
+    const pinned = { ...moved, pinnedAt: "2026-06-02T00:00:00Z" };
+    const updated = { ...top, updatedAt: "2026-06-02T00:00:01Z" };
+    expect(sortInboxThreadsByReturn([middle, pinned, top])).toEqual([pinned, middle, top]);
+    expect(sortInboxThreadsByReturn([pinned, updated])).toEqual([updated, pinned]);
 
     const returned = {
       ...moved,
@@ -131,7 +134,7 @@ describe("createInboxReturnTracker", () => {
         completedAt: "2026-06-02T01:00:01Z",
       },
     };
-    expect(sortInboxThreadsByReturn([middle, top, returned])).toEqual([returned, top, middle]);
+    expect(sortInboxThreadsByReturn([middle, top, returned])).toEqual([returned, middle, top]);
 
     const tracker = createInboxReturnTracker();
     vi.setSystemTime(Date.parse(returned.latestRun.completedAt) + 100);
@@ -139,10 +142,6 @@ describe("createInboxReturnTracker", () => {
     tracker.observe([returned]);
     vi.advanceTimersByTime(2_000);
     expect(tracker.returnedAt(returned)).toBe(Date.parse(returned.latestRun.completedAt));
-
-    // A move after the return wins, even when its server stamp reads older than the return.
-    tracker.observe([{ ...returned, activeOrderAt: "2026-06-02T01:00:00Z" }]);
-    expect(tracker.returnedAt(returned)).toBeUndefined();
   });
 
   it("stamps only stable returns and sorts them in their actual return order", () => {
