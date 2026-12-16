@@ -87,6 +87,7 @@ export function FloatingWorkingControl(props: {
   readonly devicePreview: { readonly count: number; readonly onPress: () => void } | null;
   readonly browserPreview: { readonly count: number; readonly onPress: () => void } | null;
   readonly showScrollToEnd: boolean;
+  readonly answer?: boolean;
   readonly onScrollToEnd: () => void;
   readonly agents: SubagentPillSegment | null;
   readonly onOpenAgents: () => void;
@@ -97,6 +98,14 @@ export function FloatingWorkingControl(props: {
   readonly reserveSideControls?: boolean;
 }) {
   const gt = useGT();
+  const scrollPill = useBottomPill();
+  const bottomPill = props.answer
+    ? {
+        accessibilityLabel: gt`Answer pending questions`,
+        label: gt`Answer`,
+        variant: "primary" as const,
+      }
+    : scrollPill;
   const { width: windowWidth } = useWindowDimensions();
   const reducedMotion = useReducedMotion();
   const [overlayWidth, setOverlayWidth] = useState(windowWidth);
@@ -424,8 +433,12 @@ export function FloatingWorkingControl(props: {
           >
             <View className={FLOATING_CONTROL_UNDERLAY}>
               <ControlPill
-                {...BOTTOM_PILL}
-                className={`${BOTTOM_PILL_CLASS} ${FLOATING_CONTROL_FALLBACK}`}
+                {...bottomPill}
+                className={
+                  props.answer
+                    ? BOTTOM_PILL_CLASS
+                    : `${BOTTOM_PILL_CLASS} ${FLOATING_CONTROL_FALLBACK}`
+                }
                 disabled={!props.showScrollToEnd}
                 onPress={props.onScrollToEnd}
               />
@@ -445,8 +458,10 @@ export function FloatingWorkingControl(props: {
       ) : (
         <View className={FLOATING_CONTROL_UNDERLAY} onLayout={handleBottomLayout}>
           <ControlPill
-            {...BOTTOM_PILL}
-            className={`${BOTTOM_PILL_CLASS} ${FLOATING_CONTROL_FALLBACK}`}
+            {...bottomPill}
+            className={
+              props.answer ? BOTTOM_PILL_CLASS : `${BOTTOM_PILL_CLASS} ${FLOATING_CONTROL_FALLBACK}`
+            }
             onPress={props.onScrollToEnd}
           />
         </View>
@@ -640,19 +655,22 @@ function StatusLabelRow(props: {
 }
 
 // Custom build: a labelled "Bottom" pill, so it reads apart from the "Next prompt" arrow.
-const BOTTOM_PILL = {
-  accessibilityLabel: "Scroll to bottom",
-  activateOnPressIn: true,
-  icon: { ios: "arrow.down.to.line", android: "vertical_align_bottom" },
-  label: "Bottom",
-  variant: "pill",
-} as const;
+function useBottomPill() {
+  const gt = useGT();
+  return {
+    accessibilityLabel: gt`Scroll to bottom`,
+    activateOnPressIn: true,
+    icon: { ios: "arrow.down.to.line", android: "vertical_align_bottom" },
+    label: gt`Bottom`,
+    variant: "pill",
+  } as const;
+}
 const BOTTOM_PILL_CLASS = "h-11 pl-3.5 pr-4";
 
 function ScrollToEndButton(props: { readonly disabled?: boolean; readonly onPress: () => void }) {
   return (
     <ControlPill
-      {...BOTTOM_PILL}
+      {...useBottomPill()}
       className={`${BOTTOM_PILL_CLASS} bg-transparent`}
       disabled={props.disabled}
       onPress={props.onPress}

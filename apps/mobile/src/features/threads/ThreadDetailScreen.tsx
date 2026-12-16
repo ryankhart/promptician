@@ -1146,7 +1146,7 @@ function ThreadDetailBody(
     readonly collapsed: boolean;
   } | null>(null);
   const activeUserInputRequestId = props.activePendingUserInput?.requestId ?? null;
-  const questionInFlow = Platform.OS === "android" && activeUserInputRequestId !== null;
+  const inlineQuestion = Platform.OS === "android" && activeUserInputRequestId !== null;
   const talkAnswer = useTalkAnswer(props.selectedThreadDetailRef, props.selectedThreadFeed);
   const composerSlotHidden =
     activeUserInputRequestId !== null ||
@@ -1246,10 +1246,9 @@ function ThreadDetailBody(
       windowHeight: screenAreaHeight,
       keyboardHeight: keyboardStickyEnabled ? -keyboardTranslation.value : 0,
       navigationHeaderHeight,
-      // An in-flow question shares the room above it with the floating control.
       composerOverlapHeight:
         composerBottomInset +
-        (questionInFlow && showFloatingStatus ? FLOATING_WORKING_CONTROL_COVERAGE : 0),
+        (inlineQuestion && showFloatingStatus ? FLOATING_WORKING_CONTROL_COVERAGE : 0),
     }),
   );
   // A question pads itself clear of the bottom inset, below the card's own height limit.
@@ -1274,7 +1273,7 @@ function ThreadDetailBody(
   const usageLimitsOpen = usageLimitsReport !== null && activeUserInputRequestId === null;
   const [usageLimitsLayout, setUsageLimitsLayout] = useState({ overlay: 0, panel: 0 });
   const handleComposerOverlayLayout = (event: LayoutChangeEvent) => {
-    if (!questionInFlow) onComposerLayout(event);
+    onComposerLayout(event);
     if (!usageLimitsOpen) return;
     const overlay = event.nativeEvent.layout.height;
     setUsageLimitsLayout((current) =>
@@ -1334,22 +1333,17 @@ function ThreadDetailBody(
     [floatingCoverageTarget],
   );
   const userInputCoverageApplies = Platform.OS === "ios" && activeUserInputRequestId !== null;
-  const questionStatusSpace = useAnimatedStyle(() => ({ height: floatingControlCoverage.value }));
   const combinedContentInsetEndAdjustment = useSharedValue(estimatedOverlayHeight);
   useAnimatedReaction(
     () =>
-      questionInFlow
-        ? 0
-        : contentInsetEndAdjustment.value +
-          // The feed's last row keeps a gap above the composer; the status row grows from it.
-          Math.max(FEED_END_GAP, floatingControlCoverage.value) +
-          (userInputCoverageApplies
-            ? userInputInsetProgress.value * userInputCardCoverage.value
-            : 0),
+      contentInsetEndAdjustment.value +
+      // The feed's last row keeps a gap above the composer; the status row grows from it.
+      Math.max(FEED_END_GAP, floatingControlCoverage.value) +
+      (userInputCoverageApplies ? userInputInsetProgress.value * userInputCardCoverage.value : 0),
     (value) => {
       combinedContentInsetEndAdjustment.set(value);
     },
-    [questionInFlow, userInputCoverageApplies],
+    [userInputCoverageApplies],
   );
   const composerPopoverLift = useDerivedValue(() =>
     withTiming(
@@ -1637,6 +1631,49 @@ function ThreadDetailBody(
     });
   };
 
+  const [questionLayout, setQuestionLayout] = useState<{
+    id: RuntimeRequestId;
+    height: number;
+  } | null>(null);
+  const [belowId, setBelowId] = useState<RuntimeRequestId | null>(null);
+  const [expandedId, setExpandedId] = useState<RuntimeRequestId | null>(null);
+  const questionHeight =
+    questionLayout?.id === activeUserInputRequestId ? questionLayout.height : 0;
+  const questionBelow = inlineQuestion && belowId === activeUserInputRequestId;
+  const questionExpanded = questionBelow && expandedId === activeUserInputRequestId;
+  const minimizeQuestion = () => {
+    if (questionExpanded) Keyboard.dismiss();
+    setExpandedId(null);
+  };
+  const questionCard = props.activePendingUserInput ? (
+    <PendingUserInputCard
+      environmentId={props.environmentId}
+      threadId={props.selectedThread.id}
+      workspaceRoot={props.threadCwd}
+      canOperateThread={props.canOperateThread}
+      presentation={inlineQuestion ? (questionExpanded ? "floating" : "inline") : undefined}
+      pendingUserInput={props.activePendingUserInput}
+      maxHeight={pendingUserInputMaxHeight}
+      collapsed={!inlineQuestion && userInputCollapsed}
+      onToggleCollapsed={inlineQuestion ? minimizeQuestion : handleToggleUserInputCollapsed}
+      onStopThread={props.onStopThread}
+      cardProgress={userInputCardProgress}
+      cardCoverage={userInputCardCoverage}
+      onLayout={
+        Platform.OS === "ios"
+          ? (event) => userInputCardTop.set(event.nativeEvent.layout.y)
+          : undefined
+      }
+      onInputFocusChange={handleOwnedInputFocusChange}
+      drafts={props.activePendingUserInputDrafts}
+      answers={props.activePendingUserInputAnswers}
+      respondingUserInputId={props.respondingUserInputId}
+      onSelectOption={props.onSelectUserInputOption}
+      onChangeCustomAnswer={props.onChangeUserInputCustomAnswer}
+      onSubmit={props.onSubmitUserInput}
+      onDismiss={props.onDismissUserInput}
+    />
+  ) : null;
   const showScrollToEndButton = !props.draftMode && contentPresentationKind === "ready" && !isAtEnd;
   const showPromptJumpButtons =
     !props.draftMode &&
@@ -1779,12 +1816,42 @@ function ThreadDetailBody(
                       catchUp={catchUp}
                       pendingHandoff={props.pendingHandoff}
                       statusLines={statusLines}
+                      questionHeight={questionHeight}
+                      onQuestionMinimize={questionExpanded ? minimizeQuestion : undefined}
+                      onQuestionBelowChange={
+                        inlineQuestion
+                          ? (below) => {
+                              setBelowId(below ? activeUserInputRequestId : null);
+                              if (!below && questionExpanded) minimizeQuestion();
+                            }
+                          : undefined
+                      }
                       footer={
-                        props.missingWorkspace ? (
-                          <MissingWorkspaceCard
-                            thread={props.selectedThread}
-                            workspace={props.missingWorkspace}
-                          />
+                        inlineQuestion || props.missingWorkspace ? (
+                          <>
+                            {props.missingWorkspace ? (
+                              <MissingWorkspaceCard
+                                thread={props.selectedThread}
+                                workspace={props.missingWorkspace}
+                              />
+                            ) : null}
+                            {inlineQuestion ? (
+                              <View
+                                className="self-center w-full px-4 py-3"
+                                style={{
+                                  maxWidth: contentMaxWidth,
+                                  height: questionExpanded ? questionHeight : undefined,
+                                }}
+                                onLayout={(event) => {
+                                  const height = event.nativeEvent.layout.height;
+                                  if (height !== questionHeight && activeUserInputRequestId)
+                                    setQuestionLayout({ id: activeUserInputRequestId, height });
+                                }}
+                              >
+                                {questionExpanded ? null : questionCard}
+                              </View>
+                            ) : null}
+                          </>
                         ) : null
                       }
                       worktreeSetup={props.worktreeSetup}
@@ -1817,12 +1884,9 @@ function ThreadDetailBody(
                       contentInsetEndAdjustment={combinedContentInsetEndAdjustment}
                       keyboardOffset={composerKeyboardOffset}
                       sendingWithKeyboard={sendingWithKeyboard}
-                      fitShortFeedToViewport={questionInFlow && !isKeyboardVisible}
                       contentBottomInset={
-                        questionInFlow
-                          ? 0
-                          : estimatedOverlayHeight +
-                            (showFloatingStatus ? FLOATING_WORKING_CONTROL_COVERAGE : FEED_END_GAP)
+                        estimatedOverlayHeight +
+                        (showFloatingStatus ? FLOATING_WORKING_CONTROL_COVERAGE : FEED_END_GAP)
                       }
                       contentMaxWidth={contentMaxWidth}
                       historyControls={props.historyControls}
@@ -1874,21 +1938,13 @@ function ThreadDetailBody(
         <KeyboardStickyView
           enabled={keyboardStickyEnabled}
           pointerEvents="box-none"
-          style={
-            questionInFlow
-              ? {
-                  marginLeft: controlInsets.left,
-                  marginRight: controlInsets.right,
-                  marginBottom: controlInsets.bottom,
-                }
-              : { position: "absolute", bottom: 0, left: 0, right: 0, top: 0 }
-          }
+          style={{ position: "absolute", bottom: 0, left: 0, right: 0, top: 0 }}
           offset={{ closed: 0, opened: composerKeyboardOffset }}
         >
           <ComposerPopoverHost
             hidden={composerSlotHidden}
             popoverHeight={composerPopoverHeight}
-            inFlow={questionInFlow}
+            inFlow={false}
           >
             {/* The fixed sticky host gives this bottom-anchored child a stable
               coordinate space. Its top and height can then animate together
@@ -1896,35 +1952,30 @@ function ThreadDetailBody(
             <Animated.View
               pointerEvents="box-none"
               style={
-                questionInFlow
-                  ? (columnComposerWidthStyle ?? (isSplitLayout ? composerWidthStyle : undefined))
-                  : columnComposerWidthStyle
-                    ? [
-                        {
-                          position: "absolute",
-                          bottom: controlInsets.bottom,
-                          left: controlInsets.left,
-                          paddingTop: FLOATING_WORKING_CONTROL_COVERAGE,
-                        },
-                        columnComposerWidthStyle,
-                      ]
-                    : [
-                        {
-                          position: "absolute",
-                          bottom: controlInsets.bottom,
-                          left: controlInsets.left,
-                          right: controlInsets.right,
-                          paddingTop: FLOATING_WORKING_CONTROL_COVERAGE,
-                        },
-                        composerWidthStyle,
-                      ]
+                columnComposerWidthStyle
+                  ? [
+                      {
+                        position: "absolute",
+                        bottom: controlInsets.bottom,
+                        left: controlInsets.left,
+                        paddingTop: FLOATING_WORKING_CONTROL_COVERAGE,
+                      },
+                      columnComposerWidthStyle,
+                    ]
+                  : [
+                      {
+                        position: "absolute",
+                        bottom: controlInsets.bottom,
+                        left: controlInsets.left,
+                        right: controlInsets.right,
+                        paddingTop: FLOATING_WORKING_CONTROL_COVERAGE,
+                      },
+                      composerWidthStyle,
+                    ]
               }
             >
               {/* Android clips accessibility bounds to the parent, so the floating control's
                 space stays inside this host, or TalkBack cannot reach the pill. */}
-              {questionInFlow ? (
-                <Animated.View pointerEvents="none" style={questionStatusSpace} />
-              ) : null}
               {/* No paddingTop here: the overlay's measured height becomes the
                 list's bottom inset, so any padding above the pill/composer
                 pushes the resting content floor up by the same amount. */}
@@ -1949,8 +2000,13 @@ function ThreadDetailBody(
                         ? { count: browserTabCount, onPress: () => openBrowserPreview() }
                         : null
                     }
-                    showScrollToEnd={showScrollToEndButton}
-                    onScrollToEnd={handleScrollToEnd}
+                    showScrollToEnd={!questionExpanded && (questionBelow || showScrollToEndButton)}
+                    answer={questionBelow}
+                    onScrollToEnd={
+                      questionBelow
+                        ? () => setExpandedId(activeUserInputRequestId)
+                        : handleScrollToEnd
+                    }
                     reserveSideControls={showPromptJumpButtons}
                     agents={agentsSegment}
                     onOpenAgents={() => {
@@ -2098,7 +2154,8 @@ function ThreadDetailBody(
                       environmentId={props.environmentId}
                       threadId={props.selectedThread.id}
                     />
-                    {props.activePendingApproval || props.activePendingUserInput ? (
+                    {props.activePendingApproval ||
+                    (!inlineQuestion && props.activePendingUserInput) ? (
                       <Animated.View
                         className="shrink-0 gap-3 px-4 pb-3"
                         style={
@@ -2129,34 +2186,7 @@ function ThreadDetailBody(
                             />
                           </Animated.ScrollView>
                         ) : null}
-                        {props.activePendingUserInput ? (
-                          <PendingUserInputCard
-                            environmentId={props.environmentId}
-                            threadId={props.selectedThread.id}
-                            workspaceRoot={props.threadCwd}
-                            canOperateThread={props.canOperateThread}
-                            pendingUserInput={props.activePendingUserInput}
-                            maxHeight={pendingUserInputMaxHeight}
-                            collapsed={userInputCollapsed}
-                            onToggleCollapsed={handleToggleUserInputCollapsed}
-                            onStopThread={props.onStopThread}
-                            cardProgress={userInputCardProgress}
-                            cardCoverage={userInputCardCoverage}
-                            onLayout={
-                              Platform.OS === "ios"
-                                ? (event) => userInputCardTop.set(event.nativeEvent.layout.y)
-                                : undefined
-                            }
-                            onInputFocusChange={handleOwnedInputFocusChange}
-                            drafts={props.activePendingUserInputDrafts}
-                            answers={props.activePendingUserInputAnswers}
-                            respondingUserInputId={props.respondingUserInputId}
-                            onSelectOption={props.onSelectUserInputOption}
-                            onChangeCustomAnswer={props.onChangeUserInputCustomAnswer}
-                            onSubmit={props.onSubmitUserInput}
-                            onDismiss={props.onDismissUserInput}
-                          />
-                        ) : null}
+                        {inlineQuestion ? null : questionCard}
                       </Animated.View>
                     ) : null}
                   </ComposerPanels>
@@ -2301,6 +2331,17 @@ function ThreadDetailBody(
               </View>
             </Animated.View>
           </ComposerPopoverHost>
+          {questionExpanded ? (
+            <View
+              className="absolute px-4 w-full self-center"
+              style={{
+                bottom: controlInsets.bottom + composerBottomInset,
+                maxWidth: contentMaxWidth,
+              }}
+            >
+              {questionCard}
+            </View>
+          ) : null}
         </KeyboardStickyView>
       ) : null}
       {goalSheetOpen ? (

@@ -39,6 +39,7 @@ import {
 import type { PendingUserInput } from "@t3tools/client-runtime/work-log/thread-feed";
 
 export interface PendingUserInputCardProps {
+  readonly presentation?: "inline" | "floating";
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
   readonly workspaceRoot: string | null;
@@ -231,19 +232,22 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
       {stopButton}
     </View>
   );
+  const inline = props.presentation === "inline";
+  const Body = inline ? View : ScrollView;
   const card = (
     <Animated.View
-      onLayout={handleCardLayout}
+      onLayout={inline ? undefined : handleCardLayout}
       pointerEvents={props.collapsed ? "none" : "auto"}
       accessibilityElementsHidden={props.collapsed}
       importantForAccessibility={props.collapsed ? "no-hide-descendants" : "auto"}
       className="overflow-hidden gap-2.5 rounded-[20px] border border-border bg-card-alt p-4"
-      style={cardAnimatedStyle}
+      style={inline ? undefined : cardAnimatedStyle}
     >
       <View className="flex-row items-start gap-2">
         <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={gt`Collapse user input`}
+          disabled={inline}
+          accessibilityRole={inline ? undefined : "button"}
+          accessibilityLabel={inline ? undefined : gt`Collapse user input`}
           onPress={props.onToggleCollapsed}
           className="flex-1 flex-row items-start gap-2"
         >
@@ -255,25 +259,31 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
               <T>Fill in the pending answers</T>
             </Text>
           </View>
-          <View className="h-8 w-8 items-center justify-center rounded-full bg-subtle-strong">
-            <SymbolView
-              name="chevron.down"
-              size={13}
-              tintColorClassName={"accent-icon-subtle"}
-              type="monochrome"
-            />
-          </View>
+          {inline ? null : (
+            <View className="h-8 w-8 items-center justify-center rounded-full bg-subtle-strong">
+              <SymbolView
+                name="chevron.down"
+                size={13}
+                tintColorClassName={"accent-icon-subtle"}
+                type="monochrome"
+              />
+            </View>
+          )}{" "}
         </Pressable>
         {stopButton}
       </View>
-      <ScrollView
-        bounces={false}
-        className="min-h-0"
-        contentContainerClassName="gap-2.5 pb-1"
-        keyboardShouldPersistTaps="handled"
-        nestedScrollEnabled
-        showsVerticalScrollIndicator
-        style={{ flexShrink: 1 }}
+      <Body
+        {...(inline
+          ? { className: "gap-2.5 pb-1" }
+          : {
+              bounces: false,
+              className: "min-h-0",
+              contentContainerClassName: "gap-2.5 pb-1",
+              keyboardShouldPersistTaps: "handled" as const,
+              nestedScrollEnabled: true,
+              showsVerticalScrollIndicator: true,
+              style: { flexShrink: 1 },
+            })}
       >
         {!canRespond ? (
           <Text className="font-sans text-sm leading-5 text-foreground-muted">
@@ -378,7 +388,7 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
             </View>
           );
         })}
-      </ScrollView>
+      </Body>
       <Button
         label={gt`Submit answers`}
         fullWidth
@@ -401,6 +411,7 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
       ) : null}
     </Animated.View>
   );
+  if (props.presentation) return card;
   return (
     <Animated.View
       className="relative"

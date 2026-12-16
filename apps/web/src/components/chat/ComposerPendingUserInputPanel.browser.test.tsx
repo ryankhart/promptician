@@ -1,5 +1,7 @@
 import { EnvironmentId, RuntimeRequestId, ThreadId } from "@t3tools/contracts";
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
+import { useInlineQuestion } from "./useInlineQuestion";
+import { ScrollToEndButton } from "./TimelineOverlays";
 import { expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 
@@ -169,4 +171,45 @@ it("lets active option digits answer the question before type-to-focus types int
 
   expect(onToggleOption.mock.calls).toEqual([["question", "Incremental"]]);
   expect(composerKeys).toEqual(["2", "a", "1"]);
+});
+
+it("opens an offscreen question without moving the reader and minimizes on the next scroll", async () => {
+  function Thread() {
+    const viewport = useRef<HTMLDivElement>(null);
+
+    const question = useInlineQuestion(() => viewport.current, 40, "request");
+    return (
+      <>
+        <div ref={viewport} data-testid="history" style={{ height: 300, overflow: "auto" }}>
+          <div style={{ height: 900 }} />
+          <div ref={question.setSlot} style={{ height: question.placeholderHeight }}>
+            {question.expanded ? null : <div style={{ height: 200 }}>Inline question</div>}
+          </div>
+          <div style={{ height: 40 }} />
+        </div>
+        {question.expanded ? (
+          panel(() => true)
+        ) : question.below ? (
+          <ScrollToEndButton bottom={4} summary={null} answer onScrollToEnd={question.open} />
+        ) : null}
+      </>
+    );
+  }
+  await using screen = await render(<Thread />);
+  const history = screen.getByTestId("history").element();
+  const answer = screen.getByRole("button", { name: "Answer", exact: true });
+  await expect.element(answer).toBeVisible();
+  history.scrollTop = 710;
+  await expect.element(answer).not.toBeInTheDocument();
+  history.scrollTop = 320;
+  await expect.element(answer).toBeVisible();
+  const height = history.scrollHeight;
+  await answer.click();
+  await expect.element(screen.getByText("Incremental")).toBeVisible();
+  expect(history.scrollTop).toBe(320);
+  expect(history.scrollHeight).toBe(height);
+  history.scrollTop = 250;
+  await expect.element(answer).toBeVisible();
+  await expect.element(screen.getByText("Incremental")).not.toBeInTheDocument();
+  expect(history.scrollTop).toBe(250);
 });

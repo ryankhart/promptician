@@ -1,3 +1,4 @@
+import { useInlineQuestion } from "./chat/useInlineQuestion";
 import { m } from "../i18n/messages";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { T, useGT, useMessages, plural, part as gtPart } from "gt-react";
@@ -4037,6 +4038,16 @@ export default function ChatView(props: ChatViewProps) {
       .join(" · ") || null;
   // The end of the timeline holds the thread's present and next turns: what it is doing now,
   // its lifecycle status, guest messages awaiting you, then your queued messages.
+  const questionId =
+    activePendingUserInput && !heldApprovalRequestIds.has(activePendingUserInput.requestId)
+      ? activePendingUserInput.requestId
+      : null;
+  const getQuestionViewport = useStableCallback(() => legendListRef.current?.getScrollableNode());
+  const { setSlot: setQuestionSlot, ...question } = useInlineQuestion(
+    getQuestionViewport,
+    composerTimelineInset,
+    questionId,
+  );
   const timelineFooter =
     pendingHandoff === null &&
     !hasThreadNow &&
@@ -4430,7 +4441,22 @@ export default function ChatView(props: ChatViewProps) {
                     : {})}
                   {...(onOpenWorktreeSetupTerminal ? { onOpenWorktreeSetupTerminal } : {})}
                   isPreparingWorktree={isPreparingWorktree}
-                  footer={timelineFooter}
+                  footer={
+                    questionId === null ? (
+                      timelineFooter
+                    ) : (
+                      <>
+                        {timelineFooter}
+                        <div
+                          key={questionId}
+                          ref={setQuestionSlot}
+                          style={{ height: question.placeholderHeight }}
+                          className="chat-content-lane"
+                          data-inline-question=""
+                        />
+                      </>
+                    )
+                  }
                   footerStatus={
                     shownThreadSyncPhase === null ? null : (
                       <ThreadSyncStatus phase={shownThreadSyncPhase} />
@@ -4492,13 +4518,16 @@ export default function ChatView(props: ChatViewProps) {
                 />
               </WorkspaceMutationIdContext>
 
-              {showScrollToBottom && !isThreadFindActive && (
-                <ScrollToEndButton
-                  bottom={scrollToEndClearance + 4}
-                  summary={scrollToEndSummary}
-                  onScrollToEnd={() => scrollToEnd(true)}
-                />
-              )}
+              {(showScrollToBottom || question.below) &&
+                !question.expanded &&
+                !isThreadFindActive && (
+                  <ScrollToEndButton
+                    bottom={scrollToEndClearance + 4}
+                    summary={scrollToEndSummary}
+                    answer={question.below}
+                    onScrollToEnd={question.below ? question.open : () => scrollToEnd(true)}
+                  />
+                )}
             </div>
 
             <div
@@ -4675,6 +4704,7 @@ export default function ChatView(props: ChatViewProps) {
                                 activePendingApproval={activePendingApproval}
                                 pendingApprovals={pendingApprovals}
                                 onHeldRequestIdsChange={onHeldRequestIdsChange}
+                                question={question}
                                 pendingUserInputs={pendingUserInputs}
                                 activePendingIsResponding={activePendingIsResponding}
                                 respondingRequestIds={respondingRequestIds}

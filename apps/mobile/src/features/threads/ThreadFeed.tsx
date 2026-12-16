@@ -407,6 +407,11 @@ import {
 import { useMessageTimeFormatter } from "./useMessageTimeFormatter";
 import { perfProbe, type PerfProbe } from "../development/perf-probe-hooks";
 
+const QUESTION_END_FOLLOW = {
+  ...THREAD_FEED_MAINTAIN_SCROLL_AT_END,
+  on: { ...THREAD_FEED_MAINTAIN_SCROLL_AT_END.on, footerLayout: true },
+} as const;
+
 // iOS interactive dismissal starts only once the finger reaches the keyboard, below the floating
 // composer, so a drag toward older messages dismisses it explicitly.
 const KEYBOARD_DISMISS_DRAG_DISTANCE = 16;
@@ -474,6 +479,9 @@ export interface ThreadFeedProps {
   /** Thread states that close the feed: background work, then snooze or settle. */
   readonly statusLines?: ReadonlyArray<ThreadStatusLineModel>;
   readonly footer?: ReactNode;
+  readonly questionHeight?: number;
+  readonly onQuestionBelowChange?: (below: boolean) => void;
+  readonly onQuestionMinimize?: () => void;
   readonly contentPresentation: ThreadContentPresentation;
   readonly latestRun: ThreadFeedLatestRun | null;
   readonly activeWorkStartedAt: string | null;
@@ -495,7 +503,6 @@ export interface ThreadFeedProps {
   readonly contentInsetEndAdjustment: SharedValue<number>;
   readonly keyboardOffset: number;
   readonly sendingWithKeyboard?: boolean;
-  readonly fitShortFeedToViewport?: boolean;
   readonly contentBottomInset?: number;
   readonly historyControls?: ThreadFeedHistoryControls;
   readonly contentMaxWidth?: number;
@@ -4184,6 +4191,9 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     // Offset 0 before the first positioning, and the gaps while rows measure in, are not the
     // user leaving the end; only a scroll away stops end following. A held prompt is not
     // following, whatever the list's flag still says.
+    if (props.questionHeight && props.onQuestionBelowChange) {
+      props.onQuestionBelowChange(state.distanceFromEnd >= props.questionHeight);
+    }
     onIsAtEndChange?.(settling || state.isAtEnd || (state.isFollowingEnd && !holdingSentPrompt));
   };
   const handleMetricsChange = () => reportMetrics(loadedListKey === feedThreadKey);
@@ -5267,7 +5277,9 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             maintainScrollAtEnd={
               jumpReady || openingReady || holdingSentPrompt
                 ? false
-                : THREAD_FEED_MAINTAIN_SCROLL_AT_END
+                : props.onQuestionBelowChange
+                  ? QUESTION_END_FOLLOW
+                  : THREAD_FEED_MAINTAIN_SCROLL_AT_END
             }
             maintainScrollAtEndThreshold={THREAD_FEED_MAINTAIN_SCROLL_AT_END_THRESHOLD}
             maintainVisibleContentPosition
@@ -5366,6 +5378,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             onItemSizeChanged={handleItemSizeChanged}
             onScroll={handleScroll}
             onScrollBeginDrag={(event) => {
+              props.onQuestionMinimize?.();
               isDraggingRef.current = true;
               onHtmlRenderPageDrag();
               keyboardDismissDragOriginRef.current =
@@ -5428,7 +5441,6 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
               ) : null
             }
             contentContainerStyle={{
-              ...(props.fitShortFeedToViewport ? { minHeight: "100%" } : {}),
               paddingTop: FEED_PADDING_TOP,
               paddingLeft: contentHorizontalPadding + contentLeftInset,
               paddingRight: contentHorizontalPadding + contentRightInset,
@@ -5437,6 +5449,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
         </View>
         {presentedFeed.length === 0 &&
         !props.worktreeSetup &&
+        !props.footer &&
         props.activeWorkStartedAt === null &&
         props.contentPresentation.kind === "ready" ? (
           <View

@@ -1,3 +1,4 @@
+import type { useInlineQuestion } from "./useInlineQuestion";
 import { copySnapshot } from "./copySnapshot";
 import { VoiceInputSetup } from "./VoiceInputSetup";
 import { useComposerTypingGuard } from "./useComposerTypingGuard";
@@ -481,6 +482,7 @@ export interface ChatComposerProps {
   activePendingApproval: PendingApproval | null;
   pendingApprovals: PendingApproval[];
   onHeldRequestIdsChange: (requestIds: ReadonlySet<string>) => void;
+  question?: Omit<ReturnType<typeof useInlineQuestion>, "setSlot">;
   pendingUserInputs: PendingUserInput[];
   activePendingIsResponding: boolean;
   respondingRequestIds: RuntimeRequestId[];
@@ -4242,6 +4244,32 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       },
     },
   );
+  const questionPanel = showComposerTopDrawer ? (
+    <ComposerBanner.Root
+      detached={Boolean(props.question && !props.question.expanded)}
+      data-chat-composer-top-drawer="true"
+      variant="info"
+    >
+      <ComposerPendingUserInputPanel
+        inline={Boolean(props.question && !props.question.expanded)}
+        offscreen={Boolean(props.question?.below && !props.question?.expanded)}
+        pendingUserInputs={pendingUserInputs}
+        cwd={gitCwd ?? undefined}
+        threadRef={routeThreadRef}
+        disabled={!canOperateThread}
+        respondingRequestIds={
+          activePendingIsResponding && activePendingUserInput
+            ? [...respondingRequestIds, activePendingUserInput.requestId]
+            : respondingRequestIds
+        }
+        answers={activePendingDraftAnswers}
+        questionIndex={activePendingQuestionIndex}
+        onToggleOption={onSelectActivePendingUserInputOption}
+        onAdvance={onAdvanceActivePendingUserInput}
+        onDismiss={onDismissActivePendingUserInput}
+      />
+    </ComposerBanner.Root>
+  ) : null;
   return (
     <form
       ref={composerFormRef}
@@ -4263,6 +4291,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           activeElement instanceof Element &&
           activeElement.closest('[data-testid="composer-editor"]')
         ) {
+          if (props.question?.below && !props.question?.expanded) props.question.open();
           onTypingGuardFocus();
         }
         if (composerControlsCollapsed && isInsideRestingComposerControlScope(activeElement)) {
@@ -4307,6 +4336,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       data-chat-composer-form="true"
       {...threadContextDropTargetProps()}
     >
+      {showComposerTopDrawer && props.question?.slot && !props.question?.expanded
+        ? createPortal(questionPanel, props.question.slot)
+        : null}
       {nextPromptChipsSlot === null
         ? null
         : createPortal(
@@ -4330,29 +4362,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         <ComposerBanner.Column>
           <ComposerBannerStack items={shelfItems} />
           <ReadAloudBar />
-          {showComposerTopDrawer ? (
-            <ComposerBanner.Attachment>
-              <ComposerBanner.Root data-chat-composer-top-drawer="true" variant="info">
-                {pendingUserInputs.length > 0 ? (
-                  <ComposerPendingUserInputPanel
-                    pendingUserInputs={pendingUserInputs}
-                    cwd={gitCwd ?? undefined}
-                    threadRef={routeThreadRef}
-                    disabled={!canOperateThread}
-                    respondingRequestIds={
-                      activePendingIsResponding && activePendingUserInput
-                        ? [...respondingRequestIds, activePendingUserInput.requestId]
-                        : respondingRequestIds
-                    }
-                    answers={activePendingDraftAnswers}
-                    questionIndex={activePendingQuestionIndex}
-                    onToggleOption={onSelectActivePendingUserInputOption}
-                    onAdvance={onAdvanceActivePendingUserInput}
-                    onDismiss={onDismissActivePendingUserInput}
-                  />
-                ) : null}
-              </ComposerBanner.Root>
-            </ComposerBanner.Attachment>
+          {showComposerTopDrawer && (!props.question || props.question.expanded) ? (
+            <ComposerBanner.Attachment>{questionPanel}</ComposerBanner.Attachment>
           ) : null}
         </ComposerBanner.Column>
         <ComposerStashBadge

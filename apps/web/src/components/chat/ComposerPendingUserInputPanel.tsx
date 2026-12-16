@@ -17,6 +17,8 @@ import { ComposerBanner } from "./ComposerBanner";
 import ChatMarkdown from "../ChatMarkdown";
 
 interface PendingUserInputPanelProps {
+  inline?: boolean;
+  offscreen?: boolean;
   pendingUserInputs: PendingUserInput[];
   cwd: string | undefined;
   threadRef: ScopedThreadRef;
@@ -31,6 +33,8 @@ interface PendingUserInputPanelProps {
 }
 
 export const ComposerPendingUserInputPanel = memo(function ComposerPendingUserInputPanel({
+  inline = false,
+  offscreen = false,
   pendingUserInputs,
   cwd,
   threadRef,
@@ -49,6 +53,8 @@ export const ComposerPendingUserInputPanel = memo(function ComposerPendingUserIn
   return (
     <ComposerPendingUserInputCard
       key={activePrompt.requestId}
+      inline={inline}
+      offscreen={offscreen}
       prompt={activePrompt}
       cwd={cwd}
       threadRef={threadRef}
@@ -64,6 +70,8 @@ export const ComposerPendingUserInputPanel = memo(function ComposerPendingUserIn
 });
 
 const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard({
+  inline,
+  offscreen,
   prompt,
   cwd,
   threadRef,
@@ -75,6 +83,8 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
   onAdvance,
   onDismiss,
 }: {
+  inline: boolean;
+  offscreen: boolean;
   prompt: PendingUserInput;
   cwd: string | undefined;
   threadRef: ScopedThreadRef;
@@ -151,7 +161,7 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
   const selectOptionFromShortcut = useEffectEvent(handleOptionSelection);
   const backgroundThread = use(BackgroundThreadContext);
   const shortcutOptionCount =
-    activeQuestion && !responseDisabled && !isCollapsed && !backgroundThread
+    activeQuestion && !responseDisabled && !isCollapsed && !backgroundThread && !offscreen
       ? Math.min(activeQuestion.options.length, 9)
       : 0;
 
@@ -199,6 +209,7 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
   );
   const questionTextAlign = promptDirection === "rtl" ? "text-right" : "text-left";
 
+  const BodyContainer = inline ? "div" : ComposerBanner.Scroll;
   return (
     <Collapsible
       dir={promptDirection}
@@ -270,7 +281,7 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
         </ComposerBanner.Actions>
       </CollapsibleTrigger>
       <CollapsiblePanel>
-        <ComposerBanner.Scroll>
+        <BodyContainer>
           <ComposerBanner.Body className="ps-6 pe-4 pb-1 wrap-anywhere sm:ps-5.5">
             <ChatMarkdown
               text={activeQuestion.question}
@@ -353,7 +364,7 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
               })}
             </div>
           </ComposerBanner.Body>
-        </ComposerBanner.Scroll>
+        </BodyContainer>
       </CollapsiblePanel>
     </Collapsible>
   );
