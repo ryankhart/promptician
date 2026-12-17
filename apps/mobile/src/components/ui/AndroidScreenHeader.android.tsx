@@ -49,6 +49,7 @@ export function AndroidHeaderIconButton(props: {
 
 export function AndroidScreenHeader(props: {
   readonly title: string;
+  readonly scrollTitleOnMount?: boolean;
   readonly titleContent?: ReactNode;
   readonly subtitle?: string | null;
   readonly actions?: ReadonlyArray<AndroidHeaderAction>;
@@ -65,12 +66,12 @@ export function AndroidScreenHeader(props: {
   const inFormSheet = use(RoutedFormSheetContext);
   const { paddingTop, paddingBottom } = useToolbarLayout(props.embedded || inFormSheet);
   const [headerWidth, setHeaderWidth] = useState(0);
-  // The text each line had at the last tap; a line whose text changed since then doesn't scroll.
+  // Keep each lap tied to the text it started with.
   const [marquee, setMarquee] = useState<{
     title: string | null;
     subtitle: string | null;
     run: number;
-  }>({ title: null, subtitle: null, run: 0 });
+  }>({ title: props.scrollTitleOnMount ? props.title : null, subtitle: null, run: 0 });
   const subtitle = props.subtitle || null;
   if (
     (marquee.title !== null && marquee.title !== props.title) ||
@@ -82,7 +83,8 @@ export function AndroidScreenHeader(props: {
       run: marquee.run,
     });
   }
-  const titleScrolls = marquee.title !== null && marquee.title === props.title;
+  // Wait for the final action count before Compose decides whether the title fits.
+  const titleScrolls = headerWidth > 0 && marquee.title === props.title;
   const subtitleScrolls = marquee.subtitle !== null && marquee.subtitle === subtitle;
   const { visibleActions, overflowActions } = splitAndroidHeaderActions(
     props.actions ?? [],

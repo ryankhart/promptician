@@ -192,6 +192,8 @@ function AppBarView(props: AppBarProps & { readonly searchState?: SearchState })
     );
   const header = (
     <AndroidScreenHeader
+      key={props.titleMarqueeKey}
+      scrollTitleOnMount={props.titleMarqueeKey !== undefined}
       title={props.title}
       titleContent={props.titleContent}
       subtitle={props.subtitle}
