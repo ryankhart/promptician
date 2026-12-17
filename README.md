@@ -89,6 +89,8 @@ When an agent shows you choices as an inline page, its **Done** button drops you
   <img alt="Ticking choices on an inline page and pressing Done fills the message box with the picked items as a list" src="./.github/readme/fork/ballot.gif" width="755">
 </p>
 
+Selections and comments in standard ballot fields save automatically on this device. Switch threads or open the ballot full screen and your answers follow you. Only Done adds text to your message. Custom widgets can save JSON with `window.t3Ballot.save(value)` and restore it from the `t3-ballot-restored` event’s `detail`. Older custom widgets may reset.
+
 For agent authors: an `html_render` page calls `t3Compose(text)`, which only adds text, only after a real click, and only to the thread the page is in.
 
 ### Jump between your prompts

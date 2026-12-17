@@ -37,6 +37,7 @@ export function AttachmentDocumentBody(props: {
   readonly name: string;
   readonly environmentId: EnvironmentId | null;
   readonly htmlRender: boolean;
+  readonly ballotDraftKey?: string;
   /** Custom build: picks a ballot's `t3Compose(text)` hands to its thread's draft. */
   readonly onBallotPicks?: (text: string) => void;
   readonly nativeViewer: "pending" | "open" | "unavailable" | null;
@@ -104,6 +105,7 @@ export function AttachmentDocumentBody(props: {
         uri={document.uri}
         title={props.name}
         nested={false}
+        {...(props.ballotDraftKey !== undefined ? { ballotDraftKey: props.ballotDraftKey } : {})}
         {...(props.onBallotPicks ? { onBallotPicks: props.onBallotPicks } : {})}
       />
     ) : (

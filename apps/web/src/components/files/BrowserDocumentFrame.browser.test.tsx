@@ -1,4 +1,6 @@
 import {
+  ballotDraftScript,
+  ballotDraftKey,
   FILE_PREVIEW_SCROLL_SCRIPT,
   HTML_RENDER_ESCAPE_SCRIPT,
   injectHtmlRenderBootstrap,
@@ -33,6 +35,63 @@ const sizeChanged = (height: number) => ({
 });
 
 describe("HtmlRenderDocument", () => {
+  it("keeps unfinished ballot edits through remounts and shares them only with the same ballot", async () => {
+    const threadRef = scopeThreadRef(EnvironmentId.make("local"), ThreadId.make("thread"));
+    const key = ballotDraftKey("local", "thread", "first");
+    localStorage.removeItem(key);
+    const restored = vi.fn();
+    const listener = new AbortController();
+    using _listener = { [Symbol.dispose]: () => listener.abort() };
+    window.addEventListener(
+      "message",
+      (event) => {
+        if (event.data?.result) restored(event.data.result);
+      },
+      { signal: listener.signal },
+    );
+    const html =
+      injectHtmlRenderBootstrap(`<label><input type="checkbox">Yes</label><textarea></textarea>
+      <button onclick="t3Ballot.save({pick:42})">Custom</button><output></output>
+      <script>addEventListener("t3-ballot-restored", e=>parent.postMessage({result:[document.querySelector('input').checked,document.querySelector('textarea').value,e.detail?.pick]},'*'))</script>`) +
+      `<script>${ballotDraftScript}</script>`;
+    const src = URL.createObjectURL(new Blob([html], { type: "text/html" }));
+    using _cleanup = {
+      [Symbol.dispose]: () => {
+        URL.revokeObjectURL(src);
+        localStorage.removeItem(key);
+      },
+    };
+    const view = (id: string, title: string) => (
+      <HtmlRenderDocument
+        key={id + title}
+        src={src}
+        title={title}
+        attachmentId={id}
+        threadRef={threadRef}
+      />
+    );
+    await using screen = await render(view("first", "Inline"));
+    const inline = page.frameLocator(screen.getByTitle("Inline"));
+    await vi.waitFor(() => expect(restored).toHaveBeenCalledWith([false, "", undefined]));
+    await inline.getByRole("checkbox").click();
+    await inline.getByRole("button").click();
+    await inline.getByRole("textbox").fill("last words");
+    await screen.rerender(view("second", "Other"));
+    await vi.waitFor(() => expect(restored).toHaveBeenCalledTimes(2));
+    expect(restored).toHaveBeenLastCalledWith([false, "", undefined]);
+    await screen.rerender(
+      <>
+        {view("first", "Inline")}
+        {view("first", "Expanded")}
+      </>,
+    );
+    const expanded = page.frameLocator(screen.getByTitle("Expanded"));
+    await vi.waitFor(() => expect(restored).toHaveBeenCalledTimes(4));
+    expect(restored).toHaveBeenLastCalledWith([true, "last words", 42]);
+    await expanded.getByRole("textbox").fill("updated");
+    await vi.waitFor(() => expect(restored).toHaveBeenCalledWith([true, "updated", 42]));
+  });
+
   it("focuses the fullscreen document and closes on an unhandled Escape", async () => {
     const reported = vi.fn();
     const listener = new AbortController();

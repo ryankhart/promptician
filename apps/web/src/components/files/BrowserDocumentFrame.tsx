@@ -1,3 +1,5 @@
+import { useGT } from "gt-react";
+import { toastManager } from "../ui/toast";
 import { useAtomValue } from "@effect/atom-react";
 import {
   type KeybindingCommand,
@@ -7,6 +9,10 @@ import {
   THREAD_JUMP_KEYBINDING_COMMANDS,
 } from "@t3tools/contracts";
 import {
+  BALLOT_DRAFT_PARAM,
+  ballotDraftKey,
+  ballotRestoreMessage,
+  readBallotDraftMessage,
   type FilePreviewScroll,
   filePreviewRestoreScrollMessage,
   isFilePreviewScrollRestored,
@@ -163,6 +169,7 @@ export function BrowserDocumentFrame(props: {
   readonly pdf: boolean;
   readonly isLocalFile?: boolean;
   readonly htmlRender?: boolean;
+  readonly attachmentId?: string | undefined;
   readonly threadRef?: ScopedThreadRef | undefined;
   /** Stable resource identity and revision; defaults to src for callers that reload on URL changes. */
   readonly documentKey?: string | undefined;
@@ -184,6 +191,7 @@ export function BrowserDocumentFrame(props: {
     />
   ) : props.htmlRender ? (
     <HtmlRenderDocument
+      attachmentId={props.attachmentId}
       key={key}
       src={props.src}
       title={props.title}
@@ -307,8 +315,43 @@ function FileDocument(props: {
   );
 }
 
+const editors = new Map<string, Set<MessagePort>>();
+
+function connectBallot(key: string, port: MessagePort, onFailure: () => void) {
+  let warned = false;
+  const views = editors.get(key) ?? new Set<MessagePort>();
+  views.add(port);
+  editors.set(key, views);
+  let saved = null;
+  try {
+    saved = localStorage.getItem(key);
+  } catch {
+    // Storage can be disabled by the browser.
+  }
+  port.onmessage = (event) => {
+    const next = readBallotDraftMessage(event.data);
+    if (next === undefined) return;
+    try {
+      localStorage.setItem(key, next);
+    } catch {
+      if (!warned) onFailure();
+      warned = true;
+    }
+    for (const other of views) {
+      if (other !== port) other.postMessage(ballotRestoreMessage(next), []);
+    }
+  };
+  port.postMessage(ballotRestoreMessage(saved), []);
+  return () => {
+    views.delete(port);
+    if (!views.size) editors.delete(key);
+    port.close();
+  };
+}
+
 /** Keep the initial URL while mounted; re-signing must not reload the page. */
 export function HtmlRenderDocument(props: {
+  readonly attachmentId?: string | undefined;
   readonly src: string;
   readonly title: string;
   readonly frameRef?: React.RefObject<HTMLIFrameElement | null>;
@@ -321,13 +364,28 @@ export function HtmlRenderDocument(props: {
   /** Reports fullscreen changes so virtualized rows can stay mounted. */
   readonly onFullscreenChange?: ((fullscreen: boolean) => void) | undefined;
 }) {
+  const gt = useGT();
+  const saveFailed = useEffectEvent(() =>
+    toastManager.add({
+      type: "error",
+      title: gt`Failed to save action.`,
+      description: props.title,
+    }),
+  );
+  const draftKey =
+    props.threadRef && props.attachmentId
+      ? ballotDraftKey(props.threadRef.environmentId, props.threadRef.threadId, props.attachmentId)
+      : null;
   const theme = useHtmlRenderTheme();
   const internalFrameRef = useRef<HTMLIFrameElement>(null);
   const frameRef = props.frameRef ?? internalFrameRef;
-  const [src] = useState(
-    () =>
-      `${props.src.split("#", 1)[0]}${htmlRenderThemeFragment(theme)}${props.containScroll ? HTML_RENDER_CONTAIN_SCROLL_FRAGMENT : ""}`,
-  );
+  const [src] = useState(() => {
+    const url = new URL(props.src, document.baseURI);
+    if (draftKey && (url.protocol === "http:" || url.protocol === "https:"))
+      url.searchParams.set(BALLOT_DRAFT_PARAM, "");
+    url.hash = "";
+    return `${url.href}${htmlRenderThemeFragment(theme)}${props.containScroll ? HTML_RENDER_CONTAIN_SCROLL_FRAGMENT : ""}`;
+  });
   const [loaded, setLoaded] = useState(false);
   const [expandedImage, setExpandedImage] = useState<ExpandedImagePreview | null>(null);
   const postTheme = () => {
@@ -464,12 +522,22 @@ export function HtmlRenderDocument(props: {
   useLayoutEffect(() => {
     const frame = frameRef.current;
     if (frame === null) return;
+    let disconnect: (() => void) | undefined;
     const onMessage = (event: MessageEvent) => {
-      if (event.source === frame.contentWindow) onFrameMessage(frame, event);
+      if (event.source !== frame.contentWindow) return;
+      if (draftKey && event.data?.method === "t3/ballot-ready" && event.ports[0]) {
+        disconnect?.();
+        disconnect = connectBallot(draftKey, event.ports[0], saveFailed);
+        return;
+      }
+      onFrameMessage(frame, event);
     };
     window.addEventListener("message", onMessage);
-    return () => window.removeEventListener("message", onMessage);
-  }, [frameRef]);
+    return () => {
+      disconnect?.();
+      window.removeEventListener("message", onMessage);
+    };
+  }, [frameRef, draftKey]);
   return (
     <>
       <iframe

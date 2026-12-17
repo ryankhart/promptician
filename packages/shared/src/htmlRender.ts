@@ -287,6 +287,14 @@ const OPEN_IMAGE_METHOD = "t3/notifications/open-image";
 const BALLOT_PICKS_METHOD = "t3/compose";
 export const BALLOT_PICKS_MAX_LENGTH = 20_000;
 
+export {
+  BALLOT_DRAFT_PARAM,
+  ballotDraftKey,
+  ballotDraftScript,
+  ballotRestoreMessage,
+  readBallotDraftMessage,
+} from "./ballotDraft.ts";
+
 export const HTML_RENDER_FULLSCREEN_PARAM = "t3-fullscreen";
 
 // Served with the fullscreen document so previously published pages get the bridge too.

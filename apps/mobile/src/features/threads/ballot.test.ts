@@ -21,6 +21,40 @@ import {
   requestBallotPicks,
 } from "./ballot";
 
+import { readDraft, writeDraft, subscribeDraft } from "./ballotDrafts";
+
+vi.mock("expo-sqlite/kv-store", () => {
+  const rows = new Map<string, string>();
+  return {
+    Storage: {
+      getItemAsync: async (key: string) => rows.get(key) ?? null,
+      setItemAsync: async (key: string, value: string) => {
+        rows.set(key, value);
+      },
+    },
+  };
+});
+
+it("reads the last edit on immediate remount and keeps other ballot views isolated", async () => {
+  const source = {};
+  const inline = vi.fn();
+  const expanded = vi.fn();
+  const stopInline = subscribeDraft("a", source, inline);
+  const stopExpanded = subscribeDraft("a", {}, expanded);
+  try {
+    writeDraft("a", "first", source);
+    writeDraft("b", "other", source);
+    writeDraft("a", "last", source);
+    expect(await readDraft("a")).toBe("last");
+    expect(await readDraft("b")).toBe("other");
+    expect(inline).not.toHaveBeenCalled();
+    expect(expanded.mock.calls).toEqual([["first"], ["last"]]);
+  } finally {
+    stopInline();
+    stopExpanded();
+  }
+});
+
 const token = "abc123";
 const message = (text: unknown, extra: Record<string, unknown> = { t3BallotToken: token }) =>
   JSON.stringify({ jsonrpc: "2.0", method: "t3/compose", params: { text }, ...extra });

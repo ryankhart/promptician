@@ -89,6 +89,7 @@ export function HtmlRenderFrame(props: {
       {src !== null ? (
         <>
           <HtmlRenderDocument
+            attachmentId={attachmentId}
             src={src}
             title={title}
             threadRef={props.threadRef}

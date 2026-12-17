@@ -2,6 +2,10 @@ import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { useNavigation } from "@react-navigation/native";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import {
+  ballotDraftKey,
+  ballotDraftScript,
+  ballotRestoreMessage,
+  readBallotDraftMessage,
   HTML_RENDER_NATIVE_OPEN_IMAGE_SCRIPT,
   htmlRenderFileName,
   htmlRenderFrameHeight,
@@ -12,7 +16,7 @@ import {
   type HtmlRenderTheme,
 } from "@t3tools/shared/htmlRender";
 import { T, useGT } from "gt-react-native";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   Platform,
   Pressable,
@@ -48,6 +52,8 @@ import {
   htmlRenderClipboardReply,
   readHtmlRenderClipboardMessage,
 } from "./htmlRenderClipboard";
+
+import { readDraft, writeDraft, subscribeDraft } from "./ballotDrafts";
 
 const ROW_BOTTOM_MARGIN = 8;
 const ACTION_ROW_HEIGHT = 32;
@@ -210,6 +216,7 @@ export function HtmlRenderWebView(props: {
   readonly uri: string;
   readonly title: string;
   readonly nested: boolean;
+  readonly ballotDraftKey?: string;
   readonly onPageDrag?: () => void;
   readonly onLoadError?: () => void;
   /** `afterTap` is true when the reader touched the page just before it resized. */
@@ -241,6 +248,16 @@ export function HtmlRenderWebView(props: {
   const [overflow, setOverflow] = useState(NO_OVERFLOW);
   const [preview, setPreview] = useState<FilePreviewSource | null>(null);
   const webView = useRef<WebView<object>>(null);
+  const draftKey = props.ballotDraftKey;
+  const restore = useCallback((value: string | null) => {
+    webView.current?.injectJavaScript(
+      `window.postMessage(${JSON.stringify(ballotRestoreMessage(value))}, "*"); true;`,
+    );
+  }, []);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- forward edits between inline and full-screen WebViews
+  useEffect(() => {
+    if (draftKey) return subscribeDraft(draftKey, webView, restore);
+  }, [draftKey, restore]);
   const frame = useRef<ViewInstance>(null);
   const touchStart = useRef<BallotTouchPoint | null>(null);
   const lastTouchAt = useRef<number | null>(null);
@@ -365,9 +382,9 @@ export function HtmlRenderWebView(props: {
         onContentProcessDidTerminate={restart}
         onRenderProcessGone={restart}
         injectedJavaScript={
-          props.nested
-            ? OVERFLOW_SCRIPT + HTML_RENDER_NATIVE_OPEN_IMAGE_SCRIPT
-            : HTML_RENDER_NATIVE_OPEN_IMAGE_SCRIPT
+          (props.nested ? OVERFLOW_SCRIPT : "") +
+          HTML_RENDER_NATIVE_OPEN_IMAGE_SCRIPT +
+          (draftKey ? "\n;" + ballotDraftScript : "")
         }
         injectedJavaScriptBeforeContentLoaded={
           isBallot
@@ -384,6 +401,20 @@ export function HtmlRenderWebView(props: {
             return;
           }
           const message = parseMessage(event.nativeEvent.data);
+          if (draftKey && typeof message === "object" && message !== null && "method" in message) {
+            if (message.method === "t3/ballot-ready") {
+              const view = webView.current;
+              void readDraft(draftKey).then((value) => {
+                if (view === webView.current) restore(value);
+              });
+              return;
+            }
+            const saved = readBallotDraftMessage(message);
+            if (saved !== undefined) {
+              writeDraft(draftKey, saved, webView);
+              return;
+            }
+          }
           const image = imagePreviewSource(message);
           if (image !== null) {
             setPreview(image);
@@ -545,6 +576,7 @@ export function ThreadHtmlRender(props: {
             uri={uri}
             title={title}
             nested
+            ballotDraftKey={ballotDraftKey(props.environmentId, props.threadId, attachmentId)}
             onLoadError={handleLoadError}
             onContentHeight={handleContentHeight}
             {...(props.onPageDrag ? { onPageDrag: props.onPageDrag } : {})}

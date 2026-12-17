@@ -1,6 +1,7 @@
 import * as Dialog from "../../components/ui/Dialog";
 import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { ballotDraftKey } from "@t3tools/shared/htmlRender";
 import {
   clampFileAttachmentUploadBytes,
   formatAttachmentSize,
@@ -118,6 +119,10 @@ export function AttachmentFileScreen(props: AttachmentFileScreenProps) {
     params.htmlRender === "1" && environmentId && params.threadId
       ? scopedThreadKey(environmentId, ThreadId.make(params.threadId))
       : null;
+  const htmlRenderBallotDraftKey =
+    params.htmlRender === "1" && environmentId && params.threadId
+      ? ballotDraftKey(environmentId, ThreadId.make(params.threadId), params.attachmentId)
+      : undefined;
   const leftForBallot = useRef(false);
   const handleBallotPicks = (threadKey: string, text: string) => {
     if (!requestBallotPicks({ threadKey, text })) {
@@ -289,6 +294,9 @@ export function AttachmentFileScreen(props: AttachmentFileScreenProps) {
         name={params.name}
         environmentId={environmentId}
         htmlRender={params.htmlRender === "1"}
+        {...(htmlRenderBallotDraftKey !== undefined
+          ? { ballotDraftKey: htmlRenderBallotDraftKey }
+          : {})}
         {...(htmlRenderThreadKey
           ? {
               onBallotPicks: (text: string) => handleBallotPicks(htmlRenderThreadKey, text),
