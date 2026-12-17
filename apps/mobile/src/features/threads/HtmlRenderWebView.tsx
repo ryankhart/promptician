@@ -249,7 +249,7 @@ export function HtmlRenderWebView(props: {
     at: Date.now(),
   });
   const handOverPicks = (texts: readonly string[]) => {
-    for (const text of texts) props.onBallotPicks?.(text);
+    if (texts.length) props.onBallotPicks?.(texts.join("\n"));
   };
   const [initialTheme] = useState(theme);
   const [generation, setGeneration] = useState(0);
@@ -607,7 +607,7 @@ export function ThreadHtmlRender(props: {
                   text,
                 })
               ) {
-                recordBallotAnswer(props.environmentId, props.threadId, attachmentId, text);
+                recordBallotAnswer(props.environmentId, props.threadId, attachmentId, text, title);
               }
             }}
           />

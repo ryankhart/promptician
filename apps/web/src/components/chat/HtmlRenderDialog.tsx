@@ -62,7 +62,12 @@ export function HtmlRenderDialog(props: {
           <div className="max-h-[min(86vh,calc(100vh-160px))] overflow-y-auto overscroll-contain rounded-lg bg-background p-4 shadow-2xl ring-1 ring-border/70">
             <div ref={measureBox}>
               <div
-                style={{ zoom, height: props.resume ? "min(78vh,calc(100vh - 200px))" : height }}
+                style={{
+                  zoom,
+                  height: props.resume
+                    ? `min(${contentHeight ?? 10000}px, calc(min(78vh, 100vh - 200px) / ${zoom}))`
+                    : height,
+                }}
               >
                 <HtmlRenderDocument
                   attachmentId={props.htmlRender.attachmentId}
@@ -72,7 +77,8 @@ export function HtmlRenderDialog(props: {
                   threadRef={props.threadRef}
                   className="block size-full outline-none"
                   resume={props.resume}
-                  {...(props.resume ? {} : { onContentHeight: setContentHeight })}
+                  onContentHeight={setContentHeight}
+                  onBallotDone={props.resume ? props.onClose : undefined}
                   onUnhandledEscape={props.onClose}
                 />
               </div>

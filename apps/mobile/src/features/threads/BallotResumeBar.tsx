@@ -1,16 +1,20 @@
 // Custom build: compact Resume shortcut above the message box for unfinished ballots in this thread.
 import { useNavigation } from "@react-navigation/native";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
-import { htmlRenderFileName } from "@t3tools/shared/htmlRender";
+import {
+  htmlRenderFileName,
+  ballotDisplayTitle,
+  type UnfinishedBallot,
+} from "@t3tools/shared/htmlRender";
 import { useGT } from "gt-react-native";
 import { Keyboard, View } from "react-native";
 
 import { Chip } from "../../components/ui/Chip";
 import { Menu } from "../../components/ui/Menu";
 import type { AttachmentFileRouteParams } from "../files/AttachmentFileScreen";
-import { useUnfinishedBallots, type UnfinishedBallot } from "./ballotDrafts";
+import { useUnfinishedBallots } from "./ballotDrafts";
 
-export function ballotResumeRouteParams(
+function ballotResumeRouteParams(
   environmentId: EnvironmentId,
   threadId: ThreadId,
   ballot: Pick<UnfinishedBallot, "attachmentId" | "title">,
@@ -25,11 +29,6 @@ export function ballotResumeRouteParams(
     htmlRender: "1",
     resume: "1",
   };
-}
-
-function ballotDisplayTitle(title: string): string {
-  const trimmed = title.trim();
-  return trimmed.length > 0 && trimmed !== "HTML" ? trimmed : "";
 }
 
 export function BallotResumeBar(props: {

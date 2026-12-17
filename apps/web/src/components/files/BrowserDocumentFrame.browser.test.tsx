@@ -167,7 +167,7 @@ describe("HtmlRenderDocument", () => {
     ballotMessageSent(key, "unrelated");
     await expect.element(trigger).toHaveTextContent("Resume (2)");
     ballotMessageSent(key, "notes\nDinner answers");
-    await expect.element(trigger).toHaveTextContent("Resume Travel plans");
+    await expect.element(trigger).toHaveTextContent("Resume · Travel plans");
     await trigger.click();
     await vi.waitFor(() => expect(landed).toHaveBeenCalledWith("done"));
     await page
@@ -175,7 +175,7 @@ describe("HtmlRenderDocument", () => {
       .getByRole("button", { name: "Done" })
       .click();
     await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
-    await expect.element(trigger).toHaveTextContent("Resume Travel plans");
+    await expect.element(trigger).toHaveTextContent("Resume · Travel plans");
     ballotMessageSent(key, "Travel answers");
     await expect.element(trigger).not.toBeInTheDocument();
   });

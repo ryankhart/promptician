@@ -363,6 +363,7 @@ function connectBallot(
 /** Keep the initial URL while mounted; re-signing must not reload the page. */
 export function HtmlRenderDocument(props: {
   readonly resume?: boolean | undefined;
+  readonly onBallotDone?: (() => void) | undefined;
   readonly attachmentId?: string | undefined;
   readonly src: string;
   readonly title: string;
@@ -384,6 +385,7 @@ export function HtmlRenderDocument(props: {
       description: props.title,
     }),
   );
+  const picks = useRef<string[]>([]);
   const record = useEffectEvent((answer?: string) => {
     if (props.threadRef && props.attachmentId)
       rememberBallot(scopedThreadKey(props.threadRef), {
@@ -535,8 +537,16 @@ export function HtmlRenderDocument(props: {
     const ballotPicks = readBallotPicksRequest(event.data);
     if (ballotPicks !== undefined) {
       if (requestBallotPicks({ threadRef: props.threadRef, text: ballotPicks.text })) {
-        record(ballotPicks.text);
-        if (props.resume) props.onUnhandledEscape?.();
+        const batch = picks.current;
+        batch.push(ballotPicks.text);
+        record(batch.join("\n"));
+        if (batch.length === 1) {
+          const close = props.onBallotDone;
+          requestAnimationFrame(() => {
+            picks.current = [];
+            if (frame.isConnected) close?.();
+          });
+        }
       }
     }
   });

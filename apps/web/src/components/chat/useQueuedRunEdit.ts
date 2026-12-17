@@ -26,6 +26,7 @@ import {
   type ThreadContextRecord,
   type ThreadId,
 } from "@t3tools/contracts";
+import { ballotMessageSent } from "~/unfinishedBallots";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import {
   restoreAttachmentOnlyBootstrapPrompt,
@@ -609,6 +610,7 @@ export function useQueuedRunEdit(input: {
       return;
     }
     if (error !== null) return;
+    ballotMessageSent(editKey, content.prompt);
     if (changedAfterSave) return;
     releaseDraftAttachments(newAttachments);
     clearEditDraft(editing.runId);

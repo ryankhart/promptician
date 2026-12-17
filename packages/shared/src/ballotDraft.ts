@@ -25,6 +25,50 @@ export function readBallotDraftMessage(value: unknown): string | undefined {
   return undefined;
 }
 
+export interface UnfinishedBallot {
+  readonly attachmentId: string;
+  readonly title: string;
+  readonly answer?: string;
+}
+
+const EMPTY_UNFINISHED: ReadonlyArray<UnfinishedBallot> = [];
+export function parseUnfinishedBallots(raw: string | null): ReadonlyArray<UnfinishedBallot> {
+  if (!raw) return EMPTY_UNFINISHED;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return EMPTY_UNFINISHED;
+    const seen = new Set<string>();
+    const list: UnfinishedBallot[] = [];
+    for (const item of parsed) {
+      if (typeof item !== "object" || item === null) continue;
+      const { attachmentId, title, answer } = item as Record<string, unknown>;
+      if (typeof attachmentId !== "string" || attachmentId.length === 0 || seen.has(attachmentId)) {
+        continue;
+      }
+      seen.add(attachmentId);
+      list.push({
+        attachmentId,
+        title: typeof title === "string" ? title : "",
+        ...(typeof answer === "string" && answer.length > 0 ? { answer } : {}),
+      });
+    }
+    return list.length > 0 ? list : EMPTY_UNFINISHED;
+  } catch {
+    return EMPTY_UNFINISHED;
+  }
+}
+
+export function upsertUnfinishedBallot(list: readonly UnfinishedBallot[], entry: UnfinishedBallot) {
+  const current = list.find((item) => item.attachmentId === entry.attachmentId);
+  const title = ballotDisplayTitle(current?.title ?? "") || ballotDisplayTitle(entry.title);
+  if (current && current === list[0] && current.answer === entry.answer && current.title === title)
+    return list;
+  return [{ ...entry, title }, ...list.filter((item) => item !== current)];
+}
+export function ballotDisplayTitle(title: string) {
+  const text = title.trim();
+  return text === "HTML" ? "" : text;
+}
 // Match whole lines, consuming each block once so overlapping summaries cannot clear two shortcuts.
 export function remainingBallots<T extends { readonly answer?: string }>(
   items: readonly T[],
@@ -69,14 +113,16 @@ export const ballotDraftScript = String.raw`
     return JSON.stringify([el.type, el.id, el.name, choice ? el.value : el.placeholder,
       el.id ? null : list.indexOf(el)]);
   }
-  let ballot;
+  let ballot, lastState;
   function save() {
     if (!ready || restoring) return;
     const state = JSON.stringify({fields:Array.from(values),custom});
+    if (state === lastState) return;
+    lastState = state;
     // The host bootstrap defines the bridge on every page, including non-ballot forms.
     ballot ??= Array.from(document.scripts).some(script =>
       script.previousElementSibling?.id !== 't3-theme' && script.textContent.includes('t3' + 'Compose')) ||
-      Array.from(document.querySelectorAll('[onclick]')).some(el => el.getAttribute('onclick').includes('t3' + 'Compose'));
+      Array.from(document.querySelectorAll('[onclick],[onsubmit]')).some(el => ['onclick','onsubmit'].some(name => el.getAttribute(name)?.includes('t3' + 'Compose')));
     const message = {method:'t3/ballot-save',state,ballot};
     if (native) native.postMessage(JSON.stringify(message));
     else channel.port1.postMessage(message);
@@ -100,7 +146,7 @@ export const ballotDraftScript = String.raw`
     const hasChoices = fields.some(el => el.matches('select,input[type=radio],input[type=checkbox]'));
     const group = el => el.closest('[data-ballot-question],fieldset,[role=group],[role=radiogroup]');
     function unanswered(el) {
-      if (el.matches('[data-ballot-unanswered]')) return true;
+      if (el.matches('[data-ballot-unanswered]')) return !el.closest('[hidden],[data-ballot-optional]');
       if (!fields.includes(el)) return false;
       if (el.type === 'radio' || el.type === 'checkbox') {
         if (el.required && el.type === 'checkbox') return !el.checked;
@@ -124,6 +170,7 @@ export const ballotDraftScript = String.raw`
     const message = event.data;
     if (message?.method !== 't3/ballot-restore') return;
     const state = JSON.parse(message.state || '{"fields":[]}');
+    lastState = message.state;
     restoring = true;
     try {
       values.clear();

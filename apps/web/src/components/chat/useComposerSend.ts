@@ -1389,6 +1389,7 @@ export function useComposerSend(input: ComposerSendInput) {
           onRespondToApprovalStable,
         ).catch(() => false);
         sendInFlightRef.current = false;
+        if (sent && activeThreadKey) ballotMessageSent(activeThreadKey, messageTextForSend);
         if (
           sent &&
           !draftChangedSinceSend() &&

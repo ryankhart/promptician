@@ -1,6 +1,10 @@
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import type { ScopedThreadRef } from "@t3tools/contracts";
-import { htmlRenderFileName, HTML_RENDER_FULLSCREEN_PARAM } from "@t3tools/shared/htmlRender";
+import {
+  ballotDisplayTitle,
+  htmlRenderFileName,
+  HTML_RENDER_FULLSCREEN_PARAM,
+} from "@t3tools/shared/htmlRender";
 import { useGT } from "gt-react";
 import { ClipboardListIcon, ChevronDownIcon } from "lucide-react";
 import { useState } from "react";
@@ -16,6 +20,7 @@ export function BallotResume({ thread }: { thread: ScopedThreadRef }) {
   const [selected, select] = useState<string | null>(null);
   const first = items[0];
   const active = items.find((item) => item.attachmentId === selected);
+  const [revision, retry] = useState(0);
   const asset = useAssetUrlState(
     active ? thread.environmentId : null,
     active
@@ -27,30 +32,34 @@ export function BallotResume({ thread }: { thread: ScopedThreadRef }) {
           disposition: "inline",
         }
       : null,
+    String(revision),
   );
   if (!first) return null;
-  const title = first.title;
+  const title = ballotDisplayTitle(first.title);
   const url = active && asset._tag === "Success" ? new URL(asset.url, window.location.href) : null;
   if (url && url.protocol !== "blob:") url.searchParams.set(HTML_RENDER_FULLSCREEN_PARAM, "");
   return (
-    <div className="mb-1 flex min-w-0 items-center gap-2">
+    <div className="mb-2 px-1 flex min-w-0 items-center gap-2">
       {items.length === 1 ? (
         <div className="grid min-w-0">
-          <Button size="sm" variant="secondary" onClick={() => select(first.attachmentId)}>
+          <Button size="sm" variant="outline" onClick={() => select(first.attachmentId)}>
             <ClipboardListIcon />
-            <span className="truncate">{gt`Resume ${{ title }}`}</span>
+            <span className="truncate">{title ? gt`Resume · ${{ title }}` : gt`Resume`}</span>
           </Button>
         </div>
       ) : (
         <Menu modal={false}>
-          <MenuTrigger render={<Button size="sm" variant="secondary" />}>
+          <MenuTrigger render={<Button size="sm" variant="outline" />}>
             <ClipboardListIcon />
-            {gt`Resume`} ({items.length})<ChevronDownIcon />
+            {gt`Resume (${{ count: items.length }})`}
+            <ChevronDownIcon className="size-3" />
           </MenuTrigger>
           <MenuPopup side="top" align="start">
             {items.map((item) => (
               <MenuItem key={item.attachmentId} onClick={() => select(item.attachmentId)}>
-                <span className="max-w-72 truncate">{item.title}</span>
+                <span className="max-w-72 truncate">
+                  {ballotDisplayTitle(item.title) || gt`Ballot`}
+                </span>
               </MenuItem>
             ))}
           </MenuPopup>
@@ -66,7 +75,13 @@ export function BallotResume({ thread }: { thread: ScopedThreadRef }) {
           onClose={() => select(null)}
         />
       ) : null}
-      {active && asset._tag === "Failure" ? <span role="alert">{gt`Page unavailable`}</span> : null}
+      {active && asset._tag === "Failure" ? (
+        <div className="flex items-center gap-1 text-xs text-muted-foreground">
+          <span role="alert">{gt`Page unavailable`}</span>
+          <Button size="xs" variant="ghost" onClick={() => retry((n) => n + 1)}>{gt`Retry`}</Button>
+          <Button size="xs" variant="ghost" onClick={() => select(null)}>{gt`Dismiss`}</Button>
+        </div>
+      ) : null}
     </div>
   );
 }

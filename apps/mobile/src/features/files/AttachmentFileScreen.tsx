@@ -140,7 +140,13 @@ export function AttachmentFileScreen(props: AttachmentFileScreenProps) {
       );
     }
     if (environmentId && htmlRenderThreadId) {
-      recordBallotAnswer(environmentId, htmlRenderThreadId, params.attachmentId, text);
+      recordBallotAnswer(
+        environmentId,
+        htmlRenderThreadId,
+        params.attachmentId,
+        text,
+        ballotTitleFromFileName(params.name),
+      );
     }
     // One button may hand over several pieces of text; go back only once.
     if (leftForBallot.current) return;
