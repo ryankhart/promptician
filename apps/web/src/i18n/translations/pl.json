@@ -1,4 +1,7 @@
 {
+  "00c34a2b4f8400ec": ["Wznów · ", ["title"]],
+  "7c194b2723e4d1cf": ["Wznów (", ["count"], ")"],
+  "bc12435e158fa30b": "Głosowanie",
   "35c2e9b876820aa1": "Dźwięk zakończenia w tle",
   "d2bfadd15f945757": "Dźwięk po zakończeniu tury w innym wątku. Otwarty wątek pozostaje wyciszony.",
   "e16cafc62376b4b9": "Powiadomienia systemowe pojawiają się, gdy aplikacja działa w tle.",

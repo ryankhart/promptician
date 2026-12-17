@@ -34,15 +34,19 @@ export function BallotResume({ thread }: { thread: ScopedThreadRef }) {
       : null,
     String(revision),
   );
+  function open(id: string) {
+    if (id === selected && asset._tag === "Failure") retry((n) => n + 1);
+    else select(id);
+  }
   if (!first) return null;
   const title = ballotDisplayTitle(first.title);
   const url = active && asset._tag === "Success" ? new URL(asset.url, window.location.href) : null;
   if (url && url.protocol !== "blob:") url.searchParams.set(HTML_RENDER_FULLSCREEN_PARAM, "");
   return (
-    <div className="mb-2 px-1 flex min-w-0 items-center gap-2">
+    <div className="mb-2 px-1 flex flex-wrap min-w-0 items-center gap-2">
       {items.length === 1 ? (
-        <div className="grid min-w-0">
-          <Button size="sm" variant="outline" onClick={() => select(first.attachmentId)}>
+        <div className="grid min-w-0 max-w-full">
+          <Button size="sm" variant="outline" onClick={() => open(first.attachmentId)}>
             <ClipboardListIcon />
             <span className="truncate">{title ? gt`Resume · ${{ title }}` : gt`Resume`}</span>
           </Button>
@@ -56,7 +60,7 @@ export function BallotResume({ thread }: { thread: ScopedThreadRef }) {
           </MenuTrigger>
           <MenuPopup side="top" align="start">
             {items.map((item) => (
-              <MenuItem key={item.attachmentId} onClick={() => select(item.attachmentId)}>
+              <MenuItem key={item.attachmentId} onClick={() => open(item.attachmentId)}>
                 <span className="max-w-72 truncate">
                   {ballotDisplayTitle(item.title) || gt`Ballot`}
                 </span>

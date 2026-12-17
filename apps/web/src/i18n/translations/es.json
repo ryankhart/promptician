@@ -1,4 +1,7 @@
 {
+  "00c34a2b4f8400ec": ["Continuar · ", ["title"]],
+  "7c194b2723e4d1cf": ["Continuar (", ["count"], ")"],
+  "bc12435e158fa30b": "Votación",
   "35c2e9b876820aa1": "Campana en segundo plano",
   "d2bfadd15f945757": "Suena una campana cuando otro hilo termina un turno. El hilo abierto permanece en silencio.",
   "e16cafc62376b4b9": "Las notificaciones del sistema aparecen cuando la aplicación está en segundo plano.",

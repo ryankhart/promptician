@@ -23,7 +23,7 @@ function ballotResumeRouteParams(
     environmentId: String(environmentId),
     threadId: String(threadId),
     attachmentId: ballot.attachmentId,
-    name: htmlRenderFileName(ballot.title),
+    name: htmlRenderFileName(ballot.title || "HTML"),
     mimeType: "text/html",
     sizeBytes: "0",
     htmlRender: "1",

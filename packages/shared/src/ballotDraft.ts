@@ -170,7 +170,7 @@ export const ballotDraftScript = String.raw`
     const message = event.data;
     if (message?.method !== 't3/ballot-restore') return;
     const state = JSON.parse(message.state || '{"fields":[]}');
-    lastState = message.state;
+    lastState = message.state || '{"fields":[]}';
     restoring = true;
     try {
       values.clear();

@@ -1,4 +1,7 @@
 {
+  "00c34a2b4f8400ec": ["Reprendre · ", ["title"]],
+  "7c194b2723e4d1cf": ["Reprendre (", ["count"], ")"],
+  "bc12435e158fa30b": "Vote",
   "35c2e9b876820aa1": "Carillon en arrière-plan",
   "d2bfadd15f945757": "Un son retentit quand un autre fil termine un tour. Le fil ouvert reste silencieux.",
   "e16cafc62376b4b9": "Les notifications système apparaissent lorsque l’application est en arrière-plan.",

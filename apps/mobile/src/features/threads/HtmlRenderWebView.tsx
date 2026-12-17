@@ -248,8 +248,17 @@ export function HtmlRenderWebView(props: {
     y: event.nativeEvent.pageY,
     at: Date.now(),
   });
+  const pendingPicks = useRef<string[]>([]);
   const handOverPicks = (texts: readonly string[]) => {
-    if (texts.length) props.onBallotPicks?.(texts.join("\n"));
+    if (!texts.length) return;
+    const batch = pendingPicks.current;
+    const first = batch.length === 0;
+    batch.push(...texts);
+    if (first)
+      requestAnimationFrame(() => {
+        pendingPicks.current = [];
+        props.onBallotPicks?.(batch.join("\n"));
+      });
   };
   const [initialTheme] = useState(theme);
   const [generation, setGeneration] = useState(0);

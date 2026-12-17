@@ -1,4 +1,7 @@
 {
+  "00c34a2b4f8400ec": ["Retomar · ", ["title"]],
+  "7c194b2723e4d1cf": ["Retomar (", ["count"], ")"],
+  "bc12435e158fa30b": "Votação",
   "35c2e9b876820aa1": "Som ao concluir em segundo plano",
   "d2bfadd15f945757": "Um som toca quando outra conversa termina um turno. A conversa aberta fica em silêncio.",
   "e16cafc62376b4b9": "As notificações do sistema aparecem quando o aplicativo está em segundo plano.",

@@ -1,4 +1,7 @@
 {
+  "00c34a2b4f8400ec": ["Fortsetzen · ", ["title"]],
+  "7c194b2723e4d1cf": ["Fortsetzen (", ["count"], ")"],
+  "bc12435e158fa30b": "Abstimmung",
   "35c2e9b876820aa1": "Ton für Hintergrund-Threads",
   "d2bfadd15f945757": "Ein Ton erklingt, wenn ein anderer Thread einen Durchgang beendet. Der geöffnete Thread bleibt stumm.",
   "e16cafc62376b4b9": "Systembenachrichtigungen erscheinen, wenn die App im Hintergrund ist.",

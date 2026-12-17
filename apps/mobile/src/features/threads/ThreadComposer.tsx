@@ -1003,15 +1003,15 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
             onPress={openSettings}
           />
         ) : null}
-        <BallotResumeBar
-          environmentId={props.environmentId}
-          threadId={props.selectedThread.id}
-          enabled={!props.isDraft && !props.hidden}
-        />
         <NextPromptSuggestionChips
           chips={offeredNextPrompts}
           draft={draftMessage}
           onPick={pickNextPrompt}
+        />
+        <BallotResumeBar
+          environmentId={props.environmentId}
+          threadId={props.selectedThread.id}
+          enabled={!props.isDraft && !props.hidden}
         />
         <TalkModeBar seatKey={composerOwnerKey} draftKey={composerDraftKey} />
 

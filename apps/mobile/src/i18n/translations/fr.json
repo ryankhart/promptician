@@ -1,4 +1,11 @@
 {
+  "00c34a2b4f8400ec": ["Reprendre · ", ["title"]],
+  "7c194b2723e4d1cf": ["Reprendre (", ["count"], ")"],
+  "bc12435e158fa30b": "Vote",
+  "12dba92e457057bd": ["Reprendre ", ["title"]],
+  "1920dad90b9eb5fc": "Reprendre le vote",
+  "d663cc19b21d9edd": "Reprendre les votes en cours",
+  "b2a6f0f43422bd44": "Votes en cours",
   "20bcb51b72f81d18": "Charger quand même",
   "ff043b6f11a3c75e": "Ce fichier est trop volumineux pour être prévisualisé.",
   "1cddd78588e82fc5": "Discussions",

@@ -1,4 +1,11 @@
 {
+  "00c34a2b4f8400ec": ["Resume · ", ["title"]],
+  "7c194b2723e4d1cf": ["Resume (", ["count"], ")"],
+  "bc12435e158fa30b": "Ballot",
+  "12dba92e457057bd": ["Resume ", ["title"]],
+  "1920dad90b9eb5fc": "Resume ballot",
+  "d663cc19b21d9edd": "Resume unfinished ballots",
+  "b2a6f0f43422bd44": "Unfinished ballots",
   "20bcb51b72f81d18": "Load anyway",
   "ff043b6f11a3c75e": "This file is too large to preview.",
   "1cddd78588e82fc5": "Chats",

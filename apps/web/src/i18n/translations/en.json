@@ -1,4 +1,7 @@
 {
+  "00c34a2b4f8400ec": ["Resume · ", ["title"]],
+  "7c194b2723e4d1cf": ["Resume (", ["count"], ")"],
+  "bc12435e158fa30b": "Ballot",
   "35c2e9b876820aa1": "Background turn chime",
   "d2bfadd15f945757": "Play a chime when a background thread finishes a turn. The thread you are looking at stays quiet.",
   "e16cafc62376b4b9": "System notifications appear when the app is in the background.",

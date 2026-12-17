@@ -1,4 +1,7 @@
 {
+  "00c34a2b4f8400ec": ["Fortsätt · ", ["title"]],
+  "7c194b2723e4d1cf": ["Fortsätt (", ["count"], ")"],
+  "bc12435e158fa30b": "Omröstning",
   "35c2e9b876820aa1": "Ljud för turer i bakgrunden",
   "d2bfadd15f945757": "En signal hörs när en annan tråd avslutar en tur. Den öppna tråden är tyst.",
   "e16cafc62376b4b9": "Systemaviseringar visas när appen är i bakgrunden.",
