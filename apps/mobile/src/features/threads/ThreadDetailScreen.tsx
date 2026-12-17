@@ -266,6 +266,7 @@ export interface ThreadDetailScreenProps {
     ) => React.ReactNode;
     readonly controls: (viewportHeight: number) => React.ReactNode;
     readonly editorRef: React.RefObject<ComposerEditorHandle | null>;
+    readonly sendDetached: () => void;
     readonly sendBlockedReason: string | null;
     readonly interactionLocked: boolean;
   };
@@ -2245,6 +2246,7 @@ function ThreadDetailBody(
                     <>
                       <ThreadComposer
                         isDraft={Boolean(props.draftMode)}
+                        onDetachedDraftSend={props.draftMode?.sendDetached}
                         canOperateThread={props.canOperateThread}
                         reportedModelSelection={reportedModelSelection}
                         editorRef={composerEditorRef}

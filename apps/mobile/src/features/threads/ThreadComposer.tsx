@@ -167,6 +167,7 @@ const NO_NEXT_PROMPT_CHIPS: ReadonlyArray<NextPromptChip> = [];
 
 export interface ThreadComposerProps {
   readonly isDraft?: boolean;
+  readonly onDetachedDraftSend?: (() => void) | undefined;
   readonly canOperateThread: boolean;
   readonly placeholder: string;
   readonly contentMaxWidth?: number;
@@ -747,15 +748,13 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     blocked: isSubmissionLocked || sendBlockedReason !== null,
     finishAndSubmit: voiceInput.finishAndSubmit,
     onSubmit: (followUp) => void handleSend(followUp),
-    // Only the thread's own draft can be sent from elsewhere: a new thread starts from its own
-    // screen, and the thread's send path saves an open queued-message edit instead of sending.
-    ...(props.isDraft === true || composerDraftKey !== composerOwnerKey
-      ? {}
-      : {
-          onDetachedSubmit: (followUp) => {
-            if (getQueuedRunEdit(composerOwnerKey) === null) void onSendMessage(followUp);
-          },
-        }),
+    onDetachedSubmit: (followUp) => {
+      // The host's live send handler can follow a project change within a new task.
+      if (props.isDraft) return props.onDetachedDraftSend?.();
+      if (composerDraftKey === composerOwnerKey && getQueuedRunEdit(composerOwnerKey) === null) {
+        void onSendMessage(followUp);
+      }
+    },
   });
   // Talk mode sends by itself; elsewhere Send queues what was said to go out once it is in the draft.
   const offersDictationSend =
