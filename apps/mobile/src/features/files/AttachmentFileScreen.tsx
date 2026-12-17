@@ -29,6 +29,11 @@ import { useRefreshAssetUrl } from "../../state/assets";
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import { appendBallotPicks, requestBallotPicks } from "../threads/ballot";
+import {
+  ballotTitleFromFileName,
+  recordBallotAnswer,
+  recordBallotDraft,
+} from "../threads/ballotDrafts";
 import { isZipFile, ZipArchiveView } from "./ZipArchiveView";
 import { AttachmentDocumentBody, nativeViewerKind } from "./AttachmentDocumentBody";
 
@@ -41,6 +46,7 @@ export type AttachmentFileRouteParams = {
   readonly sizeBytes: string;
   readonly draftKey?: string;
   readonly htmlRender?: "1";
+  readonly resume?: "1";
 };
 
 type AttachmentFileScreenProps = StaticScreenProps<AttachmentFileRouteParams>;
@@ -115,13 +121,15 @@ export function AttachmentFileScreen(props: AttachmentFileScreenProps) {
   };
   // Custom build: a full-screen ballot's Done button (t3Compose) appends its picks to the draft of
   // the thread it belongs to, then goes back to that thread, as the desktop's expanded view does. The thread screen underneath takes it when it shows that thread.
-  const htmlRenderThreadKey =
+  const htmlRenderThreadId =
     params.htmlRender === "1" && environmentId && params.threadId
-      ? scopedThreadKey(environmentId, ThreadId.make(params.threadId))
+      ? ThreadId.make(params.threadId)
       : null;
+  const htmlRenderThreadKey =
+    environmentId && htmlRenderThreadId ? scopedThreadKey(environmentId, htmlRenderThreadId) : null;
   const htmlRenderBallotDraftKey =
-    params.htmlRender === "1" && environmentId && params.threadId
-      ? ballotDraftKey(environmentId, ThreadId.make(params.threadId), params.attachmentId)
+    environmentId && htmlRenderThreadId
+      ? ballotDraftKey(environmentId, htmlRenderThreadId, params.attachmentId)
       : undefined;
   const leftForBallot = useRef(false);
   const handleBallotPicks = (threadKey: string, text: string) => {
@@ -130,6 +138,9 @@ export function AttachmentFileScreen(props: AttachmentFileScreenProps) {
         threadKey,
         appendBallotPicks(getComposerDraftSnapshot(threadKey).text, text),
       );
+    }
+    if (environmentId && htmlRenderThreadId) {
+      recordBallotAnswer(environmentId, htmlRenderThreadId, params.attachmentId, text);
     }
     // One button may hand over several pieces of text; go back only once.
     if (leftForBallot.current) return;
@@ -296,6 +307,18 @@ export function AttachmentFileScreen(props: AttachmentFileScreenProps) {
         htmlRender={params.htmlRender === "1"}
         {...(htmlRenderBallotDraftKey !== undefined
           ? { ballotDraftKey: htmlRenderBallotDraftKey }
+          : {})}
+        {...(params.resume === "1" && htmlRenderBallotDraftKey !== undefined
+          ? { ballotResume: true }
+          : {})}
+        {...(environmentId && htmlRenderThreadId
+          ? {
+              onBallotDraftSave: () =>
+                recordBallotDraft(environmentId, htmlRenderThreadId, {
+                  attachmentId: params.attachmentId,
+                  title: ballotTitleFromFileName(params.name),
+                }),
+            }
           : {})}
         {...(htmlRenderThreadKey
           ? {

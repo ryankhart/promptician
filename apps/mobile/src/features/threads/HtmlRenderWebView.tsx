@@ -53,7 +53,13 @@ import {
   readHtmlRenderClipboardMessage,
 } from "./htmlRenderClipboard";
 
-import { readDraft, writeDraft, subscribeDraft } from "./ballotDrafts";
+import {
+  readDraft,
+  recordBallotAnswer,
+  recordBallotDraft,
+  subscribeDraft,
+  writeDraft,
+} from "./ballotDrafts";
 
 const ROW_BOTTOM_MARGIN = 8;
 const ACTION_ROW_HEIGHT = 32;
@@ -217,6 +223,9 @@ export function HtmlRenderWebView(props: {
   readonly title: string;
   readonly nested: boolean;
   readonly ballotDraftKey?: string;
+  /** Custom build: true only when opened from the Resume shortcut. */
+  readonly ballotResume?: boolean;
+  readonly onBallotDraftSave?: () => void;
   readonly onPageDrag?: () => void;
   readonly onLoadError?: () => void;
   /** `afterTap` is true when the reader touched the page just before it resized. */
@@ -249,14 +258,17 @@ export function HtmlRenderWebView(props: {
   const [preview, setPreview] = useState<FilePreviewSource | null>(null);
   const webView = useRef<WebView<object>>(null);
   const draftKey = props.ballotDraftKey;
-  const restore = useCallback((value: string | null) => {
+  const pendingResume = useRef(props.ballotResume === true);
+  const restore = useCallback((value: string | null, resume = false) => {
     webView.current?.injectJavaScript(
-      `window.postMessage(${JSON.stringify(ballotRestoreMessage(value))}, "*"); true;`,
+      `window.postMessage(${JSON.stringify(
+        resume ? ballotRestoreMessage(value, true) : ballotRestoreMessage(value),
+      )}, "*"); true;`,
     );
   }, []);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- forward edits between inline and full-screen WebViews
   useEffect(() => {
-    if (draftKey) return subscribeDraft(draftKey, webView, restore);
+    if (draftKey) return subscribeDraft(draftKey, webView, (value) => restore(value));
   }, [draftKey, restore]);
   const frame = useRef<ViewInstance>(null);
   const touchStart = useRef<BallotTouchPoint | null>(null);
@@ -405,13 +417,17 @@ export function HtmlRenderWebView(props: {
             if (message.method === "t3/ballot-ready") {
               const view = webView.current;
               void readDraft(draftKey).then((value) => {
-                if (view === webView.current) restore(value);
+                if (view !== webView.current) return;
+                const resume = pendingResume.current;
+                pendingResume.current = false;
+                restore(value, resume);
               });
               return;
             }
             const saved = readBallotDraftMessage(message);
             if (saved !== undefined) {
               writeDraft(draftKey, saved, webView);
+              if ("ballot" in message && message.ballot === true) props.onBallotDraftSave?.();
               return;
             }
           }
@@ -577,16 +593,23 @@ export function ThreadHtmlRender(props: {
             title={title}
             nested
             ballotDraftKey={ballotDraftKey(props.environmentId, props.threadId, attachmentId)}
+            onBallotDraftSave={() =>
+              recordBallotDraft(props.environmentId, props.threadId, { attachmentId, title })
+            }
             onLoadError={handleLoadError}
             onContentHeight={handleContentHeight}
             {...(props.onPageDrag ? { onPageDrag: props.onPageDrag } : {})}
             {...(props.onFieldFocus ? { onFieldFocus: props.onFieldFocus } : {})}
-            onBallotPicks={(text) =>
-              requestBallotPicks({
-                threadKey: scopedThreadKey(props.environmentId, props.threadId),
-                text,
-              })
-            }
+            onBallotPicks={(text) => {
+              if (
+                requestBallotPicks({
+                  threadKey: scopedThreadKey(props.environmentId, props.threadId),
+                  text,
+                })
+              ) {
+                recordBallotAnswer(props.environmentId, props.threadId, attachmentId, text);
+              }
+            }}
           />
         ) : failed || asset._tag === "Failure" ? (
           <Pressable

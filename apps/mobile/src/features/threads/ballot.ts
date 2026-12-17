@@ -26,6 +26,7 @@ export function createBallotToken(): string {
  * so the host's tap gate and per-tap budget are the real boundary, not the token.
  */
 export function ballotScript(token: string): string {
+  // oxlint-disable-next-line t3code/no-untranslated-copy -- Injected JavaScript, no display text.
   return `(function(){var R=typeof Reflect==="object"&&Reflect,a=R&&R.apply,J=JSON,s=J&&J.stringify,S=String,r=window.ReactNativeWebView,p=r&&r.postMessage;if(typeof a!=="function"||typeof s!=="function"||typeof p!=="function")return;var u=navigator.userActivation,g=null;try{var d=u&&Object.getOwnPropertyDescriptor(Object.getPrototypeOf(u),"isActive");if(d&&typeof d.get==="function")g=d.get;}catch(e){}var k=${JSON.stringify(JSON.stringify(token))};function c(t){if(g&&a(g,u,[])!==true)return;var x=a(s,J,[S(t)]);a(p,r,['{"jsonrpc":"2.0","method":"t3/compose","params":{"text":'+x+'},"${TOKEN_KEY}":'+k+'}']);}try{Object.defineProperty(window,"t3Compose",{value:c,writable:false,configurable:false});}catch(e){window.t3Compose=c;}})();true;`;
 }
 
@@ -127,9 +128,9 @@ export function createBallotTapGate(): BallotTapGate {
   };
 }
 
-/** Appends to the draft with a space between, as the desktop composer does. */
+/** Appends to the draft on a separate line, as the desktop composer does. */
 export function appendBallotPicks(draft: string, text: string): string {
-  return draft.length > 0 && !/\s$/.test(draft) ? `${draft} ${text}` : `${draft}${text}`;
+  return draft.length > 0 && !draft.endsWith("\n") ? `${draft}\n${text}` : `${draft}${text}`;
 }
 
 export interface BallotPicksRequest {

@@ -16,6 +16,7 @@ import { Dialog, DialogPopup, DialogTitle } from "../ui/dialog";
 
 export function HtmlRenderDialog(props: {
   readonly src: string;
+  readonly resume?: boolean;
   readonly htmlRender: HtmlRenderReference;
   readonly threadRef?: ScopedThreadRef | undefined;
   readonly onClose: () => void;
@@ -60,7 +61,9 @@ export function HtmlRenderDialog(props: {
           </Button>
           <div className="max-h-[min(86vh,calc(100vh-160px))] overflow-y-auto overscroll-contain rounded-lg bg-background p-4 shadow-2xl ring-1 ring-border/70">
             <div ref={measureBox}>
-              <div style={{ zoom, height }}>
+              <div
+                style={{ zoom, height: props.resume ? "min(78vh,calc(100vh - 200px))" : height }}
+              >
                 <HtmlRenderDocument
                   attachmentId={props.htmlRender.attachmentId}
                   frameRef={previewRef}
@@ -68,7 +71,8 @@ export function HtmlRenderDialog(props: {
                   title={title}
                   threadRef={props.threadRef}
                   className="block size-full outline-none"
-                  onContentHeight={setContentHeight}
+                  resume={props.resume}
+                  {...(props.resume ? {} : { onContentHeight: setContentHeight })}
                   onUnhandledEscape={props.onClose}
                 />
               </div>

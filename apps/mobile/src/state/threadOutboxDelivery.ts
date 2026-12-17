@@ -107,6 +107,7 @@ import {
   threadOutboxShellStatusesAtom,
 } from "./use-thread-outbox";
 import { clearThreadComposerError, setThreadComposerError } from "./thread-composer-error";
+import { clearSentBallotDrafts } from "../features/threads/ballotDrafts";
 import { workspaceConnections } from "./workspace";
 
 const threadOutboxDebug = createDebugLogger("thread-outbox");
@@ -338,6 +339,11 @@ export const completeQueuedMessageDelivery = Effect.fn("ThreadOutbox.completeDel
   clearThreadComposerError(
     scopedThreadKey(queuedMessage.environmentId, queuedMessage.threadId),
     queuedMessage.messageId,
+  );
+  clearSentBallotDrafts(
+    queuedMessage.environmentId,
+    queuedMessage.threadId,
+    stripTalkModeInstruction(queuedMessage.text),
   );
   yield* forgetCloudQueuedMessage(queuedMessage);
   // Editors can acquire entries during startTurn without bumping revisions; CAS alone would lose unsaved edits.

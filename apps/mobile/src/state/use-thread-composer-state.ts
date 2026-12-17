@@ -138,6 +138,7 @@ import { msg, useLocale, useMessages, plural, part } from "gt-react-native";
 import { m } from "../i18n/messages";
 import { setPendingConnectionError } from "./use-remote-environment-registry";
 import { clearThreadComposerError, setThreadComposerError } from "./thread-composer-error";
+import { clearSentBallotDrafts } from "../features/threads/ballotDrafts";
 import {
   useSelectedThreadProjection,
   useSelectedThreadVisibleTurnItems,
@@ -619,6 +620,7 @@ export function useThreadComposerState(input: {
     }
     // False when the edit was cancelled or begun again meanwhile; its draft is the newer edit's.
     if (finishSave(true)) {
+      clearSentBallotDrafts(thread.environmentId, thread.id, text);
       clearComposerDraft(draftKey, {
         deferAttachmentCleanup: true,
       });
@@ -872,6 +874,7 @@ export function useThreadComposerState(input: {
       )
         return null;
       if (response === "responded") {
+        clearSentBallotDrafts(thread.environmentId, thread.id, text);
         clearComposerDraftContent(threadKey);
         return null;
       }

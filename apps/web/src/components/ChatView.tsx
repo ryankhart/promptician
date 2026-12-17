@@ -263,6 +263,7 @@ import { effectiveShortcutsForCommand, shortcutLabelForCommand } from "../keybin
 import { cn } from "~/lib/utils";
 import { COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS } from "~/workspaceTitlebar";
 import { toastManager } from "./ui/toast";
+import { BallotResume } from "./chat/BallotResume";
 import { onBallotPicks } from "../ballot";
 import { projectScriptIdFromCommand } from "~/projectScripts";
 import { newMessageId, randomUUID } from "~/lib/utils";
@@ -2324,18 +2325,20 @@ export default function ChatView(props: ChatViewProps) {
         }
         const composer = composerRef.current;
         if (!composer) return false;
-        if (!composer.insertTextAtEnd(request.text, { ensureLeadingBoundary: true })) {
+        const draft = composer.readSnapshot().value;
+        const prefix = draft && !draft.endsWith("\n") ? "\n" : "";
+        if (!composer.insertTextAtEnd(prefix + request.text)) {
           toastManager.add({
             type: "error",
-            title: "Unable to add to chat",
-            description: "The composer is busy; try again once it is ready.",
+            title: gt`Unable to add to chat`,
+            description: gt`The composer is busy; try again once it is ready.`,
           });
-          return true;
+          return false;
         }
         scheduleComposerFocusStable();
         return true;
       }),
-    [activeThreadKey, composerRef, scheduleComposerFocusStable],
+    [activeThreadKey, composerRef, scheduleComposerFocusStable, gt],
   );
   const sendAppMessage = async (text: string) => {
     if (!isServerThread || activeThreadId === null) {
@@ -4551,6 +4554,9 @@ export default function ChatView(props: ChatViewProps) {
                     <ChildThreadApprovals threadRef={activeThreadRef} />
                     {/* Custom build: next-prompt buttons, drawn by ChatComposer above its card. */}
                     <div ref={setNextPromptChipsSlot} />
+                    {activeThreadRef && (
+                      <BallotResume key={activeThreadKey} thread={activeThreadRef} />
+                    )}
                     <div className="relative">
                       <ComposerSurface.Shell contextRow={showComposerContextStrip}>
                         <ComposerSurface.Host

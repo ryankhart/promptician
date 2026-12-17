@@ -21,19 +21,31 @@ import {
   requestBallotPicks,
 } from "./ballot";
 
-import { readDraft, writeDraft, subscribeDraft } from "./ballotDrafts";
+import {
+  ballotTitleFromFileName,
+  clearSentBallotDrafts,
+  flushBallotDrafts,
+  readDraft,
+  readUnfinishedBallots,
+  recordBallotAnswer,
+  recordBallotDraft,
+  resetBallotDraftsMemoryForTest,
+  subscribeDraft,
+  writeDraft,
+} from "./ballotDrafts";
 
-vi.mock("expo-sqlite/kv-store", () => {
-  const rows = new Map<string, string>();
-  return {
-    Storage: {
-      getItemAsync: async (key: string) => rows.get(key) ?? null,
-      setItemAsync: async (key: string, value: string) => {
-        rows.set(key, value);
-      },
+const kvRows = new Map<string, string>();
+vi.mock("expo-sqlite/kv-store", () => ({
+  Storage: {
+    getItemAsync: async (key: string) => kvRows.get(key) ?? null,
+    setItemAsync: async (key: string, value: string) => {
+      kvRows.set(key, value);
     },
-  };
-});
+    removeItemAsync: async (key: string) => {
+      kvRows.delete(key);
+    },
+  },
+}));
 
 it("reads the last edit on immediate remount and keeps other ballot views isolated", async () => {
   const source = {};
@@ -53,6 +65,91 @@ it("reads the last edit on immediate remount and keeps other ballot views isolat
     stopInline();
     stopExpanded();
   }
+});
+
+describe("unfinished ballot resume list", () => {
+  it("persists per-thread entries in SQLite, tracks Done, clears only matching sends, and preserves autosave", async () => {
+    kvRows.clear();
+    resetBallotDraftsMemoryForTest();
+    const source = {};
+    writeDraft("ballot-v1:a", '{"fields":[["q1","yes"]]}', source);
+    writeDraft("ballot-v1:b", '{"fields":[["q2","no"]]}', source);
+
+    recordBallotDraft("env-1", "thread-1", { attachmentId: "att-a", title: "Alpha" });
+    recordBallotDraft("env-1", "thread-1", { attachmentId: "att-b", title: "Beta" });
+    recordBallotDraft("env-1", "thread-2", { attachmentId: "att-c", title: "Other thread" });
+    await flushBallotDrafts();
+
+    // Survives cold reload from SQLite and keeps threads isolated.
+    resetBallotDraftsMemoryForTest();
+    expect(await readUnfinishedBallots("env-1", "thread-1")).toEqual([
+      { attachmentId: "att-b", title: "Beta" },
+      { attachmentId: "att-a", title: "Alpha" },
+    ]);
+    expect(await readUnfinishedBallots("env-1", "thread-2")).toEqual([
+      { attachmentId: "att-c", title: "Other thread" },
+    ]);
+
+    // Accepted Done tracks answer without removing entry or autosave.
+    recordBallotAnswer("env-1", "thread-1", "att-a", "Q1: yes");
+    recordBallotAnswer("env-1", "thread-1", "att-b", "Q2: no");
+    await flushBallotDrafts();
+    expect(await readUnfinishedBallots("env-1", "thread-1")).toEqual([
+      { attachmentId: "att-b", title: "Beta", answer: "Q2: no" },
+      { attachmentId: "att-a", title: "Alpha", answer: "Q1: yes" },
+    ]);
+
+    // Unrelated sends leave all entries intact.
+    clearSentBallotDrafts("env-1", "thread-1", "Unrelated message");
+    await flushBallotDrafts();
+    expect(await readUnfinishedBallots("env-1", "thread-1")).toHaveLength(2);
+
+    // Sending Ballot A's answers clears only Ballot A and preserves autosave.
+    clearSentBallotDrafts("env-1", "thread-1", "Notes:\n\nQ1: yes");
+    await flushBallotDrafts();
+    resetBallotDraftsMemoryForTest();
+    expect(await readUnfinishedBallots("env-1", "thread-1")).toEqual([
+      { attachmentId: "att-b", title: "Beta", answer: "Q2: no" },
+    ]);
+    expect(await readDraft("ballot-v1:a")).toBe('{"fields":[["q1","yes"]]}');
+    expect(await readDraft("ballot-v1:b")).toBe('{"fields":[["q2","no"]]}');
+  });
+
+  it("invalidates a tracked Done answer on subsequent edit and keeps the existing title", async () => {
+    kvRows.clear();
+    resetBallotDraftsMemoryForTest();
+
+    recordBallotDraft("env-1", "thread-1", {
+      attachmentId: "att-a",
+      title: "Auth: OAuth / Passkeys?",
+    });
+    recordBallotAnswer("env-1", "thread-1", "att-a", "Q1: OAuth");
+    await flushBallotDrafts();
+
+    // Subsequent edit from fullscreen (.html sanitized title) invalidates answer and keeps original title.
+    recordBallotDraft("env-1", "thread-1", {
+      attachmentId: "att-a",
+      title: ballotTitleFromFileName("Auth OAuth Passkeys.html"),
+    });
+    await flushBallotDrafts();
+    expect(await readUnfinishedBallots("env-1", "thread-1")).toEqual([
+      { attachmentId: "att-a", title: "Auth: OAuth / Passkeys?" },
+    ]);
+
+    // Sending the stale answer text must not clear the re-edited ballot.
+    clearSentBallotDrafts("env-1", "thread-1", "Q1: OAuth");
+    await flushBallotDrafts();
+    expect(await readUnfinishedBallots("env-1", "thread-1")).toEqual([
+      { attachmentId: "att-a", title: "Auth: OAuth / Passkeys?" },
+    ]);
+
+    // Re-accepting Done and sending the updated answer clears the entry.
+    recordBallotAnswer("env-1", "thread-1", "att-a", "Q1: Passkeys");
+    clearSentBallotDrafts("env-1", "thread-1", "Q1: Passkeys");
+    await flushBallotDrafts();
+    resetBallotDraftsMemoryForTest();
+    expect(await readUnfinishedBallots("env-1", "thread-1")).toEqual([]);
+  });
 });
 
 const token = "abc123";
@@ -257,9 +354,9 @@ describe("createBallotTapGate", () => {
 });
 
 describe("appendBallotPicks", () => {
-  it("adds a space only between words", () => {
+  it("puts the answer on a separate line", () => {
     expect(appendBallotPicks("", "Apply R1")).toBe("Apply R1");
-    expect(appendBallotPicks("Notes:", "Apply R1")).toBe("Notes: Apply R1");
+    expect(appendBallotPicks("Notes:", "Apply R1")).toBe("Notes:\nApply R1");
     expect(appendBallotPicks("Notes:\n", "Apply R1")).toBe("Notes:\nApply R1");
   });
 });

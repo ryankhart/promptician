@@ -2,9 +2,9 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   BALLOT_PICKS_MAX_LENGTH,
-  htmlRenderFileName,
   htmlRenderFrameHeight,
   injectHtmlRenderBootstrap,
+  remainingBallots,
   readBallotPicksRequest,
   readHtmlRenderImageRequest,
   readHtmlRenderLinkRequest,
@@ -12,6 +12,13 @@ import {
 import { htmlRenderFromToolItem } from "./toolOutput.ts";
 
 const reference = { attachmentId: "thread-abc-123.html", title: "Chart", height: 420 };
+
+it("consumes each sent answer once and keeps unfinished and overlapping ballots", () => {
+  const items = [{ answer: "Yes" }, { answer: "Yes" }, { answer: "Yes\nNo" }, {}];
+  expect(remainingBallots(items, "Notes\nYes\r\nNo")).toEqual([items[0], items[1], items[3]]);
+  expect(remainingBallots(items, "Yes")).toEqual(items.slice(1));
+  expect(remainingBallots(items, "Yes please")).toBe(items);
+});
 
 describe("htmlRenderFrameHeight", () => {
   const responsive = {

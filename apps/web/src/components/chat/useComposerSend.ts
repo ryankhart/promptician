@@ -112,6 +112,7 @@ import { threadEnvironment } from "../../state/threads";
 import { vcsEnvironment } from "../../state/vcs";
 import { runMobileComposerTransition } from "./draftHeroTransition";
 import { useClientSettingsHydrated } from "../../hooks/useSettings";
+import { ballotMessageSent } from "../../unfinishedBallots";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { environmentPresentations } from "../../state/presentation";
 import {
@@ -1713,6 +1714,10 @@ export function useComposerSend(input: ComposerSendInput) {
         failure = startResult;
       } else {
         turnStartSucceeded = true;
+        ballotMessageSent(
+          scopedThreadKey(scopeThreadRef(environmentId, threadIdForSend)),
+          messageTextForSend,
+        );
         if (isSkillReloadCommand(trimmed)) {
           void refreshProviders({
             environmentId,

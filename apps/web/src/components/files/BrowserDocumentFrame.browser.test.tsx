@@ -7,13 +7,16 @@ import {
   readFilePreviewScroll,
 } from "@t3tools/shared/htmlRender";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts";
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
 import { render } from "../../../test/render";
 
+import { onBallotPicks } from "../../ballot";
+import { BallotResume } from "../chat/BallotResume";
+import { rememberBallot, ballotMessageSent } from "../../unfinishedBallots";
 import { HtmlRenderDialog } from "../chat/HtmlRenderDialog";
 import { BrowserDocumentFrame, HtmlRenderDocument } from "./BrowserDocumentFrame";
 
@@ -27,6 +30,9 @@ vi.mock("~/lib/openPullRequestLink", () => ({
   useOpenChangeRequestLink: () => links.openChangeRequestLink,
 }));
 vi.mock("~/lib/openIssueLink", () => ({ useOpenIssueLink: () => links.openIssueLink }));
+
+const asset = vi.hoisted(() => vi.fn());
+vi.mock("~/assets/assetUrls", () => ({ useAssetUrlState: asset }));
 
 const sizeChanged = (height: number) => ({
   jsonrpc: "2.0",
@@ -92,6 +98,87 @@ describe("HtmlRenderDocument", () => {
     await vi.waitFor(() => expect(restored).toHaveBeenCalledWith([true, "updated", 42]));
   });
 
+  it("resumes at a skipped question and keeps other ballots until their answers are sent", async () => {
+    const thread = scopeThreadRef(EnvironmentId.make("local"), ThreadId.make("resume-test"));
+    const key = scopedThreadKey(thread);
+    const first = { attachmentId: "travel", title: "Travel plans" };
+    const second = { attachmentId: "menu", title: "Dinner menu" };
+    const markup =
+      injectHtmlRenderBootstrap(`<fieldset><input type=radio checked name=first><textarea placeholder="Optional note"></textarea></fieldset>
+    <div style="height:1400px"></div><fieldset id=skip><input type=radio name=second>Skipped</fieldset>
+    <div style="height:1400px"></div><button onclick="t3Compose('Travel answers')">Done</button>
+    <script>addEventListener('scroll',()=>parent.postMessage({landed:document.querySelector('#skip').getBoundingClientRect().top < innerHeight && document.querySelector('#skip').getBoundingClientRect().bottom > 0 ? 'skip':'done'},'*'))</script>`) +
+      `<script>${ballotDraftScript}</script>` +
+      HTML_RENDER_ESCAPE_SCRIPT;
+    const url = URL.createObjectURL(new Blob([markup], { type: "text/html" }));
+    asset.mockReturnValue({ _tag: "Success", url });
+    const listener = new AbortController();
+    const landed = vi.fn();
+    window.addEventListener(
+      "message",
+      (e) => {
+        if (e.data?.landed) landed(e.data.landed);
+      },
+      { signal: listener.signal },
+    );
+    using _cleanup = {
+      [Symbol.dispose]: () => {
+        listener.abort();
+        URL.revokeObjectURL(url);
+        asset.mockReset();
+        localStorage.removeItem("t3-ballot-resume" + key);
+        localStorage.removeItem(ballotDraftKey("local", "resume-test", "travel"));
+      },
+    };
+    using _picks = { [Symbol.dispose]: onBallotPicks(() => true) };
+    {
+      await using inline = await render(
+        <HtmlRenderDocument threadRef={thread} {...first} src={url} />,
+      );
+      await page
+        .frameLocator(inline.getByTitle("Travel plans"))
+        .getByRole("textbox")
+        .fill("A note");
+      await vi.waitFor(() =>
+        expect(localStorage.getItem("t3-ballot-resume" + key)).toContain("travel"),
+      );
+    }
+    rememberBallot(key, { ...second, answer: "Dinner answers" });
+    await using screen = await render(
+      <div style={{ paddingTop: 200, width: 350 }}>
+        <BallotResume thread={thread} />
+        <textarea aria-label="Message" />
+      </div>,
+    );
+    const trigger = screen.getByRole("button", { name: /Resume/ });
+    await trigger.click();
+    await expect.element(page.getByRole("menu")).toBeVisible();
+    await userEvent.keyboard("{Escape}");
+    await expect.element(page.getByRole("menu")).not.toBeInTheDocument();
+    await trigger.click();
+    await expect.element(page.getByRole("menu")).toBeVisible();
+    await screen.getByRole("textbox").click();
+    await expect.element(page.getByRole("menu")).not.toBeInTheDocument();
+    await trigger.click();
+    await page.getByRole("menuitem", { name: "Travel plans" }).click();
+    await vi.waitFor(() => expect(landed).toHaveBeenCalledWith("skip"));
+    await page.frameLocator(page.getByTitle("Travel plans")).getByRole("radio").nth(1).click();
+    await page.getByRole("button", { name: "Close", exact: true }).click();
+    ballotMessageSent(key, "unrelated");
+    await expect.element(trigger).toHaveTextContent("Resume (2)");
+    ballotMessageSent(key, "notes\nDinner answers");
+    await expect.element(trigger).toHaveTextContent("Resume Travel plans");
+    await trigger.click();
+    await vi.waitFor(() => expect(landed).toHaveBeenCalledWith("done"));
+    await page
+      .frameLocator(page.getByTitle("Travel plans"))
+      .getByRole("button", { name: "Done" })
+      .click();
+    await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
+    await expect.element(trigger).toHaveTextContent("Resume Travel plans");
+    ballotMessageSent(key, "Travel answers");
+    await expect.element(trigger).not.toBeInTheDocument();
+  });
   it("focuses the fullscreen document and closes on an unhandled Escape", async () => {
     const reported = vi.fn();
     const listener = new AbortController();

@@ -289,6 +289,7 @@ export const BALLOT_PICKS_MAX_LENGTH = 20_000;
 
 export {
   BALLOT_DRAFT_PARAM,
+  remainingBallots,
   ballotDraftKey,
   ballotDraftScript,
   ballotRestoreMessage,

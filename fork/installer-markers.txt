@@ -46,3 +46,4 @@ catch-me-up-beta
 Astra automatic routing is enabled
 workspace-tabs-limit
 t3/ballot-ready
+t3-ballot-resume
