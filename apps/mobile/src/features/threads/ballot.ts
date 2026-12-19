@@ -1,3 +1,4 @@
+import { paragraphSeparator } from "@t3tools/shared/composerParagraph";
 // Custom build: a ballot (an html_render page where the reader marks choices) hands its picks to
 // the message box of the thread it belongs to when its Done button calls `t3Compose(text)`, as on
 // desktop (apps/web/src/ballot.ts). Nothing is sent.
@@ -128,9 +129,9 @@ export function createBallotTapGate(): BallotTapGate {
   };
 }
 
-/** Appends to the draft on a separate line, as the desktop composer does. */
+/** Appends to the draft in a separate paragraph, as the desktop composer does. */
 export function appendBallotPicks(draft: string, text: string): string {
-  return draft.length > 0 && !draft.endsWith("\n") ? `${draft}\n${text}` : `${draft}${text}`;
+  return `${draft}${paragraphSeparator(draft)}${text}`;
 }
 
 export interface BallotPicksRequest {

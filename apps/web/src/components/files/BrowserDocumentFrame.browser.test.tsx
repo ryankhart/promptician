@@ -106,7 +106,7 @@ describe("HtmlRenderDocument", () => {
     const markup =
       injectHtmlRenderBootstrap(`<fieldset><input type=radio checked name=first><textarea placeholder="Optional note"></textarea></fieldset>
     <div style="height:1400px"></div><fieldset id=skip><input type=radio name=second>Skipped</fieldset>
-    <div style="height:1400px"></div><button onclick="t3Compose('Travel answers')">Done</button>
+    <div style="height:1400px"></div><button onclick="t3Compose('Travel answers');t3Compose('More details')">Done</button>
     <script>addEventListener('scroll',()=>parent.postMessage({landed:document.querySelector('#skip').getBoundingClientRect().top < innerHeight && document.querySelector('#skip').getBoundingClientRect().bottom > 0 ? 'skip':'done'},'*'))</script>`) +
       `<script>${ballotDraftScript}</script>` +
       HTML_RENDER_ESCAPE_SCRIPT;
@@ -176,7 +176,7 @@ describe("HtmlRenderDocument", () => {
       .click();
     await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
     await expect.element(trigger).toHaveTextContent("Resume · Travel plans");
-    ballotMessageSent(key, "Travel answers");
+    ballotMessageSent(key, "notes\n\nTravel answers\n\nMore details");
     await expect.element(trigger).not.toBeInTheDocument();
   });
   it("focuses the fullscreen document and closes on an unhandled Escape", async () => {

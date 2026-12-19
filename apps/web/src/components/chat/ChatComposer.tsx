@@ -1,3 +1,4 @@
+import { citationSpacing } from "@t3tools/shared/composerParagraph";
 import type { useInlineQuestion } from "./useInlineQuestion";
 import { copySnapshot } from "./copySnapshot";
 import { VoiceInputSetup } from "./VoiceInputSetup";
@@ -3172,27 +3173,29 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     }
     const prompt = promptRef.current;
     const cursor = position === "cursor" ? readLiveComposerSelection().start : prompt.length;
+    if (options?.citationCommentAnchor) {
+      const spacing = citationSpacing(prompt, cursor);
+      return applyPromptReplacement(
+        cursor,
+        cursor,
+        spacing.before + text.trimEnd() + spacing.after,
+        {
+          citationComment: {
+            start: cursor + spacing.before.length,
+            sourceAnchor: options.citationCommentAnchor,
+            insertedSpaces: spacing,
+          },
+          focusEditorAfterReplace: false,
+        },
+      );
+    }
     const needsLeadingSpace =
-      (options?.ensureLeadingBoundary ?? false) &&
-      cursor > 0 &&
-      !/\s/.test(prompt[cursor - 1] ?? "");
-    const rangeEnd = extendReplacementRangeForTrailingSpace(prompt, cursor, text);
+      options?.ensureLeadingBoundary && cursor > 0 && !/\s/.test(prompt[cursor - 1] ?? "");
     return applyPromptReplacement(
       cursor,
-      rangeEnd,
+      extendReplacementRangeForTrailingSpace(prompt, cursor, text),
       needsLeadingSpace ? ` ${text}` : text,
-      options?.citationCommentAnchor
-        ? {
-            citationComment: {
-              start: cursor + (needsLeadingSpace ? 1 : 0),
-              sourceAnchor: options.citationCommentAnchor,
-              insertedSpaces: { before: needsLeadingSpace, after: rangeEnd === cursor },
-            },
-            focusEditorAfterReplace: false,
-          }
-        : options?.focus === false
-          ? { focusEditorAfterReplace: false }
-          : undefined,
+      options?.focus === false ? { focusEditorAfterReplace: false } : undefined,
     );
   };
   const insertComposerTextStable = useStableCallback(insertComposerText);
@@ -3917,7 +3920,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         insertComposerTextStable(
           formatAssistantCitationForComposer(citation, citation.comment),
           "cursor",
-          { ensureLeadingBoundary: true, citationCommentAnchor: sourceAnchor },
+          { citationCommentAnchor: sourceAnchor },
         ),
       replyToResponse: (response) => {
         // An open question owns the composer, and its answer would not carry the reply.

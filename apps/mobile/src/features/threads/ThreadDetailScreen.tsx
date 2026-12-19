@@ -1,3 +1,4 @@
+import { citationSpacing } from "@t3tools/shared/composerParagraph";
 import { ChildThreadApprovals } from "./ChildThreadApprovals";
 import { useFeedCatchUp } from "./CatchUp";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
@@ -153,7 +154,8 @@ import {
   captureComposerDraftInsertion,
   getComposerDraftSnapshot,
   setFreshSessionPending,
-  insertComposerDraftText,
+  rememberComposerDraftSelection,
+  setComposerDraftText,
 } from "../../state/use-composer-drafts";
 import { assistantCitationDraftWithinLimit } from "../../lib/composerContext";
 import type { AttachPreviewFile } from "../../lib/mediaActionsSource";
@@ -1585,8 +1587,8 @@ function ThreadDetailBody(
   const handleCiteAssistantText = (citation: AssistantCitation) => {
     if (!canCiteAssistantText || props.composerDraftKey === null) return;
     const target = captureComposerDraftInsertion(props.composerDraftKey);
-    const prefix = target.start > 0 && !/\s/.test(target.text[target.start - 1]!) ? " " : "";
-    const value = `${prefix}${serializeAssistantCitation(citation)} `;
+    const { before, after } = citationSpacing(target.text, target.start, target.end);
+    const value = `${before}${serializeAssistantCitation(citation)}${after}`;
     const text = target.text.slice(0, target.start) + value + target.text.slice(target.end);
     if (!assistantCitationDraftWithinLimit(text)) {
       Dialog.alert(
@@ -1595,7 +1597,9 @@ function ThreadDetailBody(
       );
       return;
     }
-    insertComposerDraftText(props.composerDraftKey, value, target);
+    const caret = target.start + value.length - after.length + 1;
+    setComposerDraftText(props.composerDraftKey, text);
+    rememberComposerDraftSelection(props.composerDraftKey, text, { start: caret, end: caret });
     composerEditorRef.current?.focus();
   };
 

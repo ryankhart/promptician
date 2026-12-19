@@ -354,10 +354,10 @@ describe("createBallotTapGate", () => {
 });
 
 describe("appendBallotPicks", () => {
-  it("puts the answer on a separate line", () => {
+  it("puts the answer in a separate paragraph", () => {
     expect(appendBallotPicks("", "Apply R1")).toBe("Apply R1");
-    expect(appendBallotPicks("Notes:", "Apply R1")).toBe("Notes:\nApply R1");
-    expect(appendBallotPicks("Notes:\n", "Apply R1")).toBe("Notes:\nApply R1");
+    expect(appendBallotPicks("Notes:", "Apply R1")).toBe("Notes:\n\nApply R1");
+    expect(appendBallotPicks("Notes:\n", "Apply R1")).toBe("Notes:\n\nApply R1");
   });
 });
 

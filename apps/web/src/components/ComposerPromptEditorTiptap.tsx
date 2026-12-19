@@ -253,7 +253,7 @@ export type ComposerCitationCommentRequest = {
   insertedSpaces: CitationInsertedSpaces;
 };
 
-type CitationInsertedSpaces = { before: boolean; after: boolean };
+type CitationInsertedSpaces = { before: string; after: string };
 
 type OpenCitationComment = {
   key: string;
@@ -549,8 +549,16 @@ function ComposerCitationNodeView({ node, editor, getPos }: NodeViewProps) {
     const current = doc.nodeAt(pos);
     if (!current) return;
     const end = pos + current.nodeSize;
-    const from = removeOnCancel.before && doc.textBetween(pos - 1, pos) === " " ? pos - 1 : pos;
-    const to = removeOnCancel.after && doc.textBetween(end, end + 1) === " " ? end + 1 : end;
+    const map = serializeEditorDoc(doc);
+    const startOffset = flatToMarkdown(map, pmToFlat(map, pos));
+    const endOffset = flatToMarkdown(map, pmToFlat(map, end));
+    const { before, after } = removeOnCancel;
+    const from = map.value.slice(0, startOffset).endsWith(before)
+      ? flatToPm(map, markdownToFlat(map, startOffset - before.length))
+      : pos;
+    const to = map.value.startsWith(after, endOffset)
+      ? flatToPm(map, markdownToFlat(map, endOffset + after.length))
+      : end;
     // A read-only composer (dictation) can still receive a new citation, so Cancel must undo it.
     const chain = editor.chain();
     (editor.isEditable ? chain.focus() : chain).deleteRange({ from, to }).run();

@@ -539,7 +539,7 @@ export function HtmlRenderDocument(props: {
       if (requestBallotPicks({ threadRef: props.threadRef, text: ballotPicks.text })) {
         const batch = picks.current;
         batch.push(ballotPicks.text);
-        record(batch.join("\n"));
+        record(batch.join("\n\n"));
         if (batch.length === 1) {
           const close = props.onBallotDone;
           requestAnimationFrame(() => {

@@ -1,3 +1,4 @@
+import { citationSpacing } from "@t3tools/shared/composerParagraph";
 import { useAtomValue } from "@effect/atom-react";
 import { formatComposerModelMention } from "@t3tools/client-runtime/composer-model-mentions";
 import {
@@ -411,8 +412,8 @@ export function insertComposerCitation(ref: ScopedThreadRef, citation: Assistant
   }
   const key = draftKeyOf(ref);
   const current = readComposerDraft(key).text;
-  const prefix = current.length > 0 && !/\s$/.test(current) ? " " : "";
-  const next = `${current}${prefix}${serializeAssistantCitation(citation)} `;
+  const { before, after } = citationSpacing(current, current.length);
+  const next = `${current}${before}${serializeAssistantCitation(citation)}${after}`;
   if (assistantCitationDraftWithinLimit(next)) setComposerDraftText(key, next);
 }
 
@@ -955,8 +956,8 @@ export function Composer(props: {
   const insertCitation = (citation: AssistantCitation) => {
     const current = draftRef.current;
     const range = selection.current ?? { start: current.length, end: current.length };
-    const prefix = range.start > 0 && !/\s/.test(current[range.start - 1]!) ? " " : "";
-    const inserted = `${prefix}${serializeAssistantCitation(citation)} `;
+    const { before, after } = citationSpacing(current, range.start, range.end);
+    const inserted = `${before}${serializeAssistantCitation(citation)}${after}`;
     const next = current.slice(0, range.start) + inserted + current.slice(range.end);
     if (!assistantCitationDraftWithinLimit(next)) {
       void showAlert(
@@ -969,7 +970,7 @@ export function Composer(props: {
       );
       return;
     }
-    replaceDraft(next, range.start + inserted.length);
+    replaceDraft(next, range.start + inserted.length - after.length + 1);
     editor.current?.focus();
   };
   const latestInsertCitation = useRef(insertCitation);

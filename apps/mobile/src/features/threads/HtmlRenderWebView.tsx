@@ -257,7 +257,7 @@ export function HtmlRenderWebView(props: {
     if (first)
       requestAnimationFrame(() => {
         pendingPicks.current = [];
-        props.onBallotPicks?.(batch.join("\n"));
+        props.onBallotPicks?.(batch.join("\n\n"));
       });
   };
   const [initialTheme] = useState(theme);

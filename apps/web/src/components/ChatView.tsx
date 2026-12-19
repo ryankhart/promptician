@@ -1,3 +1,4 @@
+import { paragraphSeparator } from "@t3tools/shared/composerParagraph";
 import { useInlineQuestion } from "./chat/useInlineQuestion";
 import { m } from "../i18n/messages";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
@@ -2302,7 +2303,7 @@ export default function ChatView(props: ChatViewProps) {
 
     const currentDraft = composer.getSendContext().prompt;
     const prompt = codexArtifactTemplatePromptToAppend(currentDraft, template);
-    if (prompt !== null && !composer.insertTextAtEnd(prompt, { ensureLeadingBoundary: true })) {
+    if (prompt !== null && !composer.insertTextAtEnd(paragraphSeparator(currentDraft) + prompt)) {
       toastManager.add({
         type: "error",
         title: gt`Unable to add to chat`,
@@ -2327,7 +2328,7 @@ export default function ChatView(props: ChatViewProps) {
         const composer = composerRef.current;
         if (!composer) return false;
         const draft = composer.readSnapshot().value;
-        const prefix = draft && !draft.endsWith("\n") ? "\n" : "";
+        const prefix = paragraphSeparator(draft);
         if (!composer.insertTextAtEnd(prefix + request.text)) {
           toastManager.add({
             type: "error",

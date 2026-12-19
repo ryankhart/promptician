@@ -50,7 +50,7 @@ describe("appendCodexArtifactTemplateUsePrompt", () => {
 
   it("preserves existing draft text", () => {
     expect(appendCodexArtifactTemplateUsePrompt("Write about otters", HELLO_WORLD_TEMPLATE)).toBe(
-      `Write about otters ${prompt}`,
+      `Write about otters\n\n${prompt}`,
     );
   });
 });

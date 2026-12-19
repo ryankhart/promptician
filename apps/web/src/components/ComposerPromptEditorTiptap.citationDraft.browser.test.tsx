@@ -1,3 +1,4 @@
+import { citationSpacing } from "@t3tools/shared/composerParagraph";
 import { EnvironmentId, MessageId, ThreadId } from "@t3tools/contracts";
 import {
   serializeAssistantCitation,
@@ -90,7 +91,7 @@ it("clears the sent prompt when an empty citation comment sends it", async () =>
       value: promptBefore,
       citationStart: "See ".length,
       sourceAnchor,
-      insertedSpaces: { before: false, after: true },
+      insertedSpaces: { before: "", after: " " },
     }),
   );
   const comment = page.getByLabelText("Comment on selected text");
@@ -104,7 +105,8 @@ it("clears the sent prompt when an empty citation comment sends it", async () =>
 
 it("keeps the following word whole when typing after a citation saved mid-text", async () => {
   const editorRef = createRef<ComposerPromptEditorHandle>();
-  const promptMidText = `See ${serializeAssistantCitation(citation)} world`;
+  const insertedSpaces = citationSpacing("See\n\nworld", 3);
+  const promptMidText = `See${insertedSpaces.before}${serializeAssistantCitation(citation)}${insertedSpaces.after}\n\nworld`;
   await using screen = await render(
     <Composer question={false} editorRef={editorRef} initialPrompt={promptMidText} />,
   );
@@ -113,11 +115,11 @@ it("keeps the following word whole when typing after a citation saved mid-text",
   if (!sourceAnchor) throw new Error("Citation source did not resolve");
   await act(async () =>
     editorRef.current?.requestCitationComment({
-      previousValue: "See world",
+      previousValue: "See\n\nworld",
       value: promptMidText,
-      citationStart: "See ".length,
+      citationStart: 3 + insertedSpaces.before.length,
       sourceAnchor,
-      insertedSpaces: { before: false, after: true },
+      insertedSpaces,
     }),
   );
   const comment = page.getByLabelText("Comment on selected text");
@@ -131,6 +133,41 @@ it("keeps the following word whole when typing after a citation saved mid-text",
     .element(screen.getByRole("status"))
     .toHaveAttribute(
       "data-prompt",
-      `See ${serializeAssistantCitation(withAssistantCitationComment(citation, "note"))}x world`,
+      `See\n\n${serializeAssistantCitation(withAssistantCitationComment(citation, "note"))} x\n\nworld`,
     );
+});
+
+it.each([
+  ["See", "world"],
+  ["See\n", "world"],
+  ["See", "\nworld"],
+  ["See\n", ""],
+  ["", "\nworld"],
+  ["See\n", "\n\nworld"],
+  ["See", " "],
+])("restores %j and %j on citation cancel", async (left, right) => {
+  const previousValue = left + right;
+  const insertedSpaces = citationSpacing(previousValue, left.length);
+  const prefix = left + insertedSpaces.before;
+  const inserted = prefix + serializeAssistantCitation(citation) + insertedSpaces.after + right;
+  const editorRef = createRef<ComposerPromptEditorHandle>();
+  await using screen = await render(
+    <Composer initialPrompt={inserted} question={false} editorRef={editorRef} />,
+  );
+
+  const sourceAnchor = findAssistantCitationSourceAnchor(document, citation);
+  if (!sourceAnchor) throw new Error("Citation source did not resolve");
+  await act(async () =>
+    editorRef.current?.requestCitationComment({
+      previousValue,
+      value: inserted,
+      citationStart: prefix.length,
+      sourceAnchor,
+      insertedSpaces,
+    }),
+  );
+  const comment = page.getByLabelText("Comment on selected text");
+  await expect.element(comment).toHaveFocus();
+  await userEvent.keyboard("{Escape}");
+  await expect.element(screen.getByRole("status")).toHaveAttribute("data-prompt", previousValue);
 });

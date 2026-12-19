@@ -1,3 +1,5 @@
+import { paragraphSeparator } from "./composerParagraph.ts";
+
 const CODEX_ARTIFACT_TEMPLATE_KINDS = [
   "document",
   "presentation",
@@ -130,8 +132,7 @@ export function appendCodexArtifactTemplateUsePrompt(
     return draft;
   }
 
-  const needsLeadingSpace = draft.length > 0 && !/\s$/.test(draft);
-  return `${draft}${needsLeadingSpace ? " " : ""}${prompt}`;
+  return `${draft}${paragraphSeparator(draft)}${prompt}`;
 }
 
 export const CODEX_ARTIFACT_TEMPLATE_HAST_PROPERTIES = [
