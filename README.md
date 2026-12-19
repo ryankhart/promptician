@@ -224,7 +224,7 @@ Talk mode and voice briefings speak through a small speech service on the paired
 
 Set `astraRouting` to `true` in the server's settings to opt in. This allows GPT-6.3 Astra to share task context and repository access with your signed-in Claude and Google accounts. The same server handles desktop and phone requests. Keep paid overages disabled with each provider if you need a hard spending cap.
 
-Astra decides when a helper would be useful. For automatic requests (`delegate_task` with only `model: "auto"` in the target), the server prefers Opus 5.5 for implementation and review, and Gemini 4 Neon for design, research and tests. The child title shows the reason. Automatic helpers get separate Git worktrees based on the parent commit. Commit any changes they need first. Explicit model selections keep their usual behavior.
+Astra decides when a helper would be useful. For automatic requests (`delegate_task` with only `model: "auto"` in the target), the server prefers Opus 5.5 for implementation and review, and Gemini 4 Neon for design, research and tests. The child title shows the reason. Automatic research helpers share the parent folder, including uncommitted files, and are instructed to leave it unchanged. They can work outside Git repositories. Other automatic helpers get separate Git worktrees based on the parent commit. Commit any changes they need first. Explicit model selections keep their usual behavior.
 
 Automatic routing skips a helper at 20% remaining or below, after a reset until refreshed, or if usage is missing or over 15 minutes old. If neither qualifies, Astra is instructed to work locally. The router only considers the built-in subscription accounts.
 

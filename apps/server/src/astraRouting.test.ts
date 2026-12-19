@@ -6,7 +6,41 @@ import type {
 import { describe, expect, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
 
-import { backlogReady, chooseHelper, remaining, subscriptionReady } from "./astraRouting.ts";
+import {
+  backlogReady,
+  chooseHelper,
+  helperWorkspace,
+  remaining,
+  subscriptionReady,
+} from "./astraRouting.ts";
+
+describe("helperWorkspace", () => {
+  it("runs automatic research in place even for callers that request a worktree", () => {
+    for (const isolation of [undefined, "shared", "worktree"] as const) {
+      const result = helperWorkspace(true, "research", isolation, "Check installer options");
+      expect(result.isolated).toBe(false);
+      expect(result.task).toContain("Do not modify files");
+      expect(result.task).toContain("Check installer options");
+    }
+  });
+
+  it("keeps other automatic roles isolated and honors manual isolation", () => {
+    for (const role of [undefined, "implementation", "review", "design", "test", "general"]) {
+      expect(helperWorkspace(true, role, "shared", "task")).toEqual({
+        isolated: true,
+        task: "task",
+      });
+    }
+    expect(helperWorkspace(false, "research", "worktree", "task")).toEqual({
+      isolated: true,
+      task: "task",
+    });
+    expect(helperWorkspace(false, "research", undefined, "task")).toEqual({
+      isolated: false,
+      task: "task",
+    });
+  });
+});
 
 const NOW = Date.parse("2026-12-13T20:00:00.000Z");
 const MINUTE_MS = 60_000;

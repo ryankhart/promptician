@@ -1,4 +1,4 @@
-import { chooseHelper } from "../astraRouting.ts";
+import { chooseHelper, helperWorkspace } from "../astraRouting.ts";
 import {
   CommandId,
   ProviderDriverKind,
@@ -3176,7 +3176,12 @@ const make = Effect.gen(function* () {
           routedTitle = [route.reason, title].filter(Boolean).join(" - ");
         }
       }
-      const isolated = automatic || input.isolation === "worktree";
+      const { isolated, task } = helperWorkspace(
+        automatic,
+        input.role,
+        input.isolation,
+        taskPrompt(input),
+      );
       const target = yield* resolveTargetRechecking({
         parent,
         target: selection,
@@ -3281,7 +3286,7 @@ const make = Effect.gen(function* () {
               parentThreadId: scope.thread.threadId,
               parentRunId: parentRun.id,
               parentNodeId,
-              task: taskPrompt(input),
+              task,
               ...(routedTitle === undefined ? {} : { title: routedTitle }),
               modelSelection: target.modelSelection,
               runtimeMode,
