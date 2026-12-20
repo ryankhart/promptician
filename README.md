@@ -149,7 +149,7 @@ Lots of pinned threads can push the rest of the list off screen. **Settings → 
 
 ### Edge voices for read aloud, and how much work a run took
 
-Read aloud (**Settings → Voice → Read aloud**) gets one more choice, **Edge voices**: Microsoft Edge's free natural voices, made on your PC, with each word highlighted as it is read. Pick a language and voice there. It needs [`edge-tts`](https://github.com/rany2/edge-tts) on the PC (`uv tool install edge-tts`). A collapsed run shows how many steps it took.
+Read aloud (**Settings → Voice → Read aloud**) gets one more choice, **Edge voices**: Microsoft Edge's free natural voices, made on your PC, with each word highlighted as it is read. Pick a language and voice there. It needs [`edge-tts`](https://github.com/rany2/edge-tts) on the PC (`uv tool install edge-tts`). A collapsed run shows how many steps it took. Turn on **Show skills when steps are collapsed** in Chat settings to see the skills the agent opened. Select a skill to read its current instructions without expanding the steps. This is off by default.
 
 ### Markdown frontmatter as a table
 

@@ -1,3 +1,4 @@
+import { skillReads } from "@t3tools/shared/inlineSkills";
 import type { ThreadPendingApproval, ThreadPendingUserInput } from "../state/threadRequests.ts";
 import { linkRequestTargetName } from "../linkRequest.ts";
 import {
@@ -269,6 +270,7 @@ type ThreadFeedEntryContent =
       readonly runId: RunId;
       readonly label: string;
       /** Tool calls and commands the fold hides, shown as "· 23 steps". */
+      readonly skillFiles?: readonly string[];
       readonly stepCount?: number;
       readonly expanded: boolean;
     }
@@ -1320,6 +1322,7 @@ interface ThreadFeedRunFold {
   readonly hiddenEntryIds: ReadonlySet<string>;
   readonly historyEndOrdinal: number | undefined;
   readonly label: string;
+  readonly skillFiles?: readonly string[];
   readonly stepCount?: number;
 }
 
@@ -1730,9 +1733,15 @@ function deriveThreadFeedRunFolds(
             )
           : [],
       );
+      const skillFiles = segment.entries.flatMap((entry) =>
+        entry.type === "activity-group"
+          ? entry.activities.flatMap((activity) => skillReads(activity.projectedItem.item))
+          : [],
+      );
       const stepCount = runFoldStepCount(segment.entries, hiddenEntryIds);
       foldsByAnchorId.set(firstHiddenEntry.id, {
         ...(deferredWorkItemIds.length > 0 ? { deferredWorkItemIds } : {}),
+        ...(skillFiles.length ? { skillFiles } : {}),
         ...(stepCount > 0 ? { stepCount } : {}),
         runId: segment.runId,
         createdAt: firstHiddenEntry.createdAt,
@@ -2318,6 +2327,7 @@ export function deriveThreadFeedPresentation(
         row.createdAt !== fold.createdAt ||
         row.historyEndOrdinal !== historyEndOrdinal ||
         row.label !== fold.label ||
+        row.skillFiles?.join("\n") !== fold.skillFiles?.join("\n") ||
         row.stepCount !== fold.stepCount ||
         row.expanded !== expanded ||
         row.deferredWorkItemIds?.join("|") !== fold.deferredWorkItemIds?.join("|")
@@ -2330,6 +2340,7 @@ export function deriveThreadFeedPresentation(
           historyEndOrdinal,
           runId: fold.runId,
           label: fold.label,
+          ...(fold.skillFiles ? { skillFiles: fold.skillFiles } : {}),
           ...(fold.stepCount ? { stepCount: fold.stepCount } : {}),
           expanded,
         };

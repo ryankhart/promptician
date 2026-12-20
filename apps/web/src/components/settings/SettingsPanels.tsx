@@ -598,6 +598,7 @@ export function useSettingsRestore(onRestored?: () => void) {
     ...(settings.newThreadButtonTarget !== DEFAULT_UNIFIED_SETTINGS.newThreadButtonTarget
       ? ["New thread button"]
       : []),
+    ...(settings.showFoldedSkills ? [gt`Show skills when steps are collapsed`] : []),
     ...(settings.readFromLastPrompt !== DEFAULT_UNIFIED_SETTINGS.readFromLastPrompt
       ? ["Start at my last prompt"]
       : []),
@@ -825,6 +826,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       sidebarProjectGroupingMode: DEFAULT_UNIFIED_SETTINGS.sidebarProjectGroupingMode,
       sidebarProjectSortOrder: DEFAULT_UNIFIED_SETTINGS.sidebarProjectSortOrder,
       newThreadButtonTarget: DEFAULT_UNIFIED_SETTINGS.newThreadButtonTarget,
+      showFoldedSkills: DEFAULT_UNIFIED_SETTINGS.showFoldedSkills,
       readFromLastPrompt: DEFAULT_UNIFIED_SETTINGS.readFromLastPrompt,
       sidebarWorkingShelfEnabled: DEFAULT_UNIFIED_SETTINGS.sidebarWorkingShelfEnabled,
       sidebarNeedsYouEnabled: DEFAULT_UNIFIED_SETTINGS.sidebarNeedsYouEnabled,
@@ -1793,6 +1795,17 @@ export function ChatSettingsPanel() {
 
       <SettingsSection id="activity" title={gt`Activity`}>
         <ToolCallVisibilityRow />
+        <SettingsRow
+          {...setting("folded-skills")}
+          description={gt`Select a skill to open its instructions without expanding the steps.`}
+          control={
+            <Switch
+              checked={settings.showFoldedSkills}
+              onCheckedChange={(checked) => updateSettings({ showFoldedSkills: Boolean(checked) })}
+              aria-label={gt`Show skills when steps are collapsed`}
+            />
+          }
+        />
         <SettingsRow
           {...setting("read-from-last-prompt")}
           description="Keeps the prompt you sent at the top while the reply is written below it, and opens a chat at its last prompt. Off: chats open at the bottom and follow the reply down."

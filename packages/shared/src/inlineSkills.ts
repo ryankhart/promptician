@@ -1,4 +1,4 @@
-import type { ServerProviderSkill } from "@t3tools/contracts";
+import type { OrchestrationV2TurnItem, ServerProviderSkill } from "@t3tools/contracts";
 
 export type InlineSkill = Pick<ServerProviderSkill, "name" | "displayName">;
 
@@ -29,4 +29,76 @@ export function* matchInlineSkills<Skill extends InlineSkill>(
     const start = match.index + (match[1]?.length ?? 0);
     yield { start, end: match.index + match[0].length, skill, rawText: `$${name}` };
   }
+}
+
+// Only inspect inputs to read operations. Tool output and prompts often list unrelated skills.
+export function skillReads(item: OrchestrationV2TurnItem | undefined): string[] {
+  if (!item || item.status !== "completed") return [];
+  let command = "";
+  if (item.type === "command_execution") {
+    if (item.exitCode || item.outputIndicatesFailure) return [];
+    command = item.input;
+  } else if (item.type === "dynamic_tool") {
+    const args = item.input;
+    if (!args || typeof args !== "object") return [];
+    const tool = item.toolName?.toLowerCase();
+    if (tool === "skill" || tool === "use_skill") {
+      const name = "skill" in args ? args.skill : "name" in args ? args.name : null;
+      return typeof name === "string" && name ? [name] : [];
+    }
+    if (tool === "read" || tool === "read_file" || tool === "readfile") {
+      const file =
+        "file_path" in args
+          ? args.file_path
+          : "filePath" in args
+            ? args.filePath
+            : "path" in args
+              ? args.path
+              : null;
+      return typeof file === "string" && /[\\/]SKILL\.md$/i.test(file) ? [file] : [];
+    }
+    if (tool !== "bash" && tool !== "shell" && tool !== "exec_command" && tool !== "powershell")
+      return [];
+    const input = "command" in args ? args.command : "cmd" in args ? args.cmd : null;
+    if (typeof input !== "string") return [];
+    command = input;
+  }
+  if (!/skill\.md/i.test(command)) return [];
+  const files: string[] = [];
+  for (const part of command.split(/[;&|\n]/)) {
+    const reader = /(?:^|[\s"'])(?:get-content|gc|cat|type|head|tail|sed|bat|more)\s+/i.exec(part);
+    if (!reader) continue;
+    const args = part.slice(reader.index + reader[0].length);
+    for (const match of args.matchAll(
+      /"([^"]+[\\/]SKILL\.md)"|'([^']+[\\/]SKILL\.md)'|([^\s,'"<>]+[\\/]SKILL\.md)(?=$|[\s,')"])/gi,
+    )) {
+      const file = match[1] ?? match[2] ?? match[3];
+      if (file) files.push(file);
+    }
+  }
+  return files;
+}
+
+export function resolveSkillReads(
+  reads: readonly string[] | undefined,
+  skills: readonly { name: string; path?: string | undefined }[] = [],
+) {
+  const found = new Map<string, { name: string; path: string }>();
+  for (const read of reads ?? []) {
+    const normalized = read.replaceAll("\\", "/");
+    const name = normalized.split("/").at(-2) ?? read;
+    const absolute = /^(?:[a-z]:)?\//i.test(normalized);
+    const known = skills.find(
+      (skill) =>
+        skill.path &&
+        (normalized === skill.path.replaceAll("\\", "/") ||
+          (!absolute &&
+            (skill.name === read ||
+              skill.path.replaceAll("\\", "/").endsWith(normalized.replace(/^~\//, "/"))))),
+    );
+    const path =
+      known?.path ?? (normalized.includes("/") && !normalized.startsWith("~") ? read : undefined);
+    if (path) found.set(path.replaceAll("\\", "/"), { name: known?.name ?? name, path });
+  }
+  return [...found.values()];
 }

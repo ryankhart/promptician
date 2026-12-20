@@ -1,4 +1,7 @@
 {
+  "c3a2c96e420f9a7b": "Show skills when steps are collapsed",
+  "0548ca5744c34d9c": "Select a skill to open its instructions without expanding the steps.",
+  "4ebad3a0708124a9": "Skills",
   "00c34a2b4f8400ec": ["Resume · ", ["title"]],
   "7c194b2723e4d1cf": ["Resume (", ["count"], ")"],
   "bc12435e158fa30b": "Ballot",

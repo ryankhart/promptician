@@ -1,3 +1,5 @@
+import { resolveSkillReads } from "@t3tools/shared/inlineSkills";
+import { SkillChipIcon, skillInstructionsOpener } from "./SkillInlineText";
 import { readAloudController } from "../../speech/readAloud";
 import { setReadAloudRevealer } from "../../speech/readAloudHighlight";
 import { readAloudSourceAt } from "../../speech/readAloudHighlight";
@@ -2317,6 +2319,9 @@ function WorkHistorySkeleton() {
 
 function TurnFoldTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "turn-fold" }> }) {
   const ctx = use(TimelineRowCtx);
+  const enabled = useClientSettings((settings) => settings.showFoldedSkills);
+  const chips =
+    enabled && !row.expanded && ctx.threadRef ? resolveSkillReads(row.skillFiles, ctx.skills) : [];
   const { loading, error, toggle } = useDeferredWorkLoading(row, () =>
     ctx.onToggleTurnFold(row.runId),
   );
@@ -2349,6 +2354,22 @@ function TurnFoldTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "turn-
           className="ms-auto"
         />
       </div>
+      {chips.length > 0 ? (
+        <div className="mt-1 flex flex-wrap items-center gap-1.5 px-1 text-xs text-muted-foreground">
+          <T>Skills</T>
+          {chips.map(({ name, path }) => (
+            <button
+              type="button"
+              key={path}
+              onClick={skillInstructionsOpener(ctx.threadRef, { path })}
+              className="inline-flex min-w-0 cursor-pointer items-center gap-1 rounded-md bg-secondary px-2 py-1 font-mono text-secondary-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+            >
+              <SkillChipIcon />
+              <span className="truncate">{name}</span>
+            </button>
+          ))}
+        </div>
+      ) : null}
       {loading ? <WorkHistorySkeleton /> : null}
     </div>
   );

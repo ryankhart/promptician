@@ -223,6 +223,7 @@ export interface Preferences {
   readonly voiceBriefingsListen?: boolean;
   readonly voiceBriefingsSend?: boolean;
   // Start at my last prompt: unset means on (see ThreadFeed's holdAtPrompt).
+  readonly showFoldedSkills?: boolean;
   readonly readFromLastPrompt?: boolean;
   // Read aloud: the Edge natural voice the PC's read-aloud server speaks with.
   readonly readAloudVoice?: string;
@@ -360,6 +361,7 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     voiceBriefingsEnabled?: boolean;
     voiceBriefingsListen?: boolean;
     voiceBriefingsSend?: boolean;
+    showFoldedSkills?: boolean;
     readFromLastPrompt?: boolean;
     readAloudVoice?: string;
     dictationStyle?: Partial<DictationStyle>;
@@ -646,6 +648,8 @@ function sanitizePreferences(parsed: Preferences): Preferences {
   if (typeof parsed.voiceBriefingsSend === "boolean") {
     preferences.voiceBriefingsSend = parsed.voiceBriefingsSend;
   }
+  if (typeof parsed.showFoldedSkills === "boolean")
+    preferences.showFoldedSkills = parsed.showFoldedSkills;
   if (typeof parsed.readFromLastPrompt === "boolean") {
     preferences.readFromLastPrompt = parsed.readFromLastPrompt;
   }

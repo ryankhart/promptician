@@ -1,3 +1,4 @@
+import { skillReads } from "@t3tools/shared/inlineSkills";
 import * as DateTime from "effect/DateTime";
 import { msg, plural, part } from "gt-react";
 import {
@@ -645,6 +646,7 @@ type MessagesTimelineRowContent =
     }
   | {
       kind: "turn-fold";
+      skillFiles?: readonly string[];
       deferredWorkItemIds?: ReadonlyArray<string>;
       id: string;
       createdAt: string;
@@ -2173,8 +2175,10 @@ export function deriveMessagesTimelineRows(
     const turnFold = foldsByAnchorEntryId.get(timelineEntry.id);
     if (turnFold) {
       const expanded = input.expandedRunIds?.has(turnFold.runId) ?? false;
+      const skillFiles: string[] = [];
       const deferredWorkItemIds = [...turnFold.entryIds].flatMap((entryId) => {
         const entry = timelineEntryById.get(entryId);
+        if (entry?.kind === "work") skillFiles.push(...skillReads(entry.entry.projectedItem?.item));
         return entry?.kind === "work" &&
           entry.entry.projectedItem?.item.deferredWork &&
           !supersededWorkItemIds.has(String(entry.entry.projectedItem.sourceItemId))
@@ -2183,6 +2187,7 @@ export function deriveMessagesTimelineRows(
       });
       nextRows.push({
         kind: "turn-fold",
+        ...(skillFiles.length ? { skillFiles } : {}),
         id: `turn-fold:${turnFold.runId}`,
         ...(deferredWorkItemIds.length > 0 ? { deferredWorkItemIds } : {}),
         createdAt: turnFold.createdAt,
@@ -3153,6 +3158,10 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
         a.createdAt === bf.createdAt &&
         a.label === bf.label &&
         a.expanded === bf.expanded &&
+        (a.kind !== "turn-fold" ||
+          bf.kind !== "turn-fold" ||
+          (a.stepCount === bf.stepCount &&
+            a.skillFiles?.join("\n") === bf.skillFiles?.join("\n"))) &&
         anchors.length === nextAnchors.length &&
         anchors.every((id, index) => id === nextAnchors[index])
       );
