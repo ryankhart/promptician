@@ -415,7 +415,9 @@ export function useThreadListActions(): {
       undo: async () => {
         try {
           await runUndoPlan(thread, action, plan);
-          options?.onUndone?.();
+          if (options) {
+            if (options.onUndone) options.onUndone();
+          }
         } catch (error) {
           Dialog.alert(
             m(msg("Could not undo thread action")),

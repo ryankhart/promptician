@@ -286,14 +286,14 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
         threadId: thread.id,
       });
     } catch (error) {
+      setAddingToThreadKey(null);
       Dialog.alert(
         gt`Could not add to the thread`,
         errorDisplayMessage(error, m) ?? gt`The shared content could not be saved.`,
       );
       return;
-    } finally {
-      setAddingToThreadKey(null);
     }
+    setAddingToThreadKey(null);
     selectDetail({
       name: "Thread",
       params: { environmentId: String(thread.environmentId), threadId: String(thread.id) },

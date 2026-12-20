@@ -732,7 +732,7 @@ function ThreadRouteContent(
   const handleSettleFromHeader = async () => {
     if (selectedThread === null || settleBusy) return;
     setSettleBusy(true);
-    try {
+    const toggleSettlement = async () => {
       if (selectedThread.settledOverride === "settled") {
         await threadListActions.unsettleThread(selectedThread);
         return;
@@ -742,9 +742,8 @@ function ThreadRouteContent(
         revealOnUndo: true,
       });
       if (settled) leaveThreadIfStillOpen(selectedThread);
-    } finally {
-      setSettleBusy(false);
-    }
+    };
+    await toggleSettlement().finally(() => setSettleBusy(false));
   };
   const canReadTerminal = useEnvironmentScope(
     selectedThread?.environmentId ?? null,
