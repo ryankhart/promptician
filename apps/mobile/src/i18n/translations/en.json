@@ -13987,5 +13987,12 @@
   "0a30fc319706eac6": [["label"], ". Show workspace choice details."],
   "29e26b574158da19": "Workspace choice",
   "f7660a2d3c0b87e2": "Auto used the default workspace.",
-  "45502bb021f7116c": "Choosing where to work…"
+  "45502bb021f7116c": "Choosing where to work…",
+  "c9fc2edafc91e558": "Back to the thread list",
+  "2d26f6b35b01e472": "Scroll to the last thread",
+  "62d61d97da310f5f": "Blink duration",
+  "3d20a6f3cfa7e062": "1.5 seconds",
+  "1824ff4e70cd91fc": "4.5 seconds",
+  "4edb3d02fc70ed6d": "7.5 seconds",
+  "bd81ae45865bc897": "15 seconds"
 }

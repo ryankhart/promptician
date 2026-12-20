@@ -15,14 +15,21 @@ describe("return pulse", () => {
   it("reveals the last viewed thread once, after the back transition", () => {
     recordThreadViewed("env:a");
     recordThreadViewed("env:b");
-    revealReturnTarget(1_000);
+    revealReturnTarget({}, 1_000);
     const reveal = readPending();
+    expect(reveal).toMatchObject({ scroll: false, count: 5 });
     expect(reveal?.threadKey).toBe("env:b");
     expect(reveal?.notBefore).toBe(1_000 + RETURN_PULSE_TRANSITION_MS);
     expect(reveal?.settledShelfFallback).toBe(true);
     clearPendingReveal(reveal!);
-    revealReturnTarget(2_000);
+    revealReturnTarget({}, 2_000);
     expect(readPending()).toBeNull();
+  });
+
+  it("can scroll on return even with blinking disabled", () => {
+    recordThreadViewed("env:a");
+    revealReturnTarget({ scrollToThreadOnBack: true, returnBlinkCount: 0 });
+    expect(readPending()).toMatchObject({ scroll: true, count: 0 });
   });
 
   it("reveals a thread restored by Undo without the shelf fallback", () => {
@@ -31,6 +38,8 @@ describe("return pulse", () => {
       threadKey: "env:c",
       notBefore: 5_000,
       settledShelfFallback: false,
+      scroll: true,
+      count: 1,
     });
   });
 

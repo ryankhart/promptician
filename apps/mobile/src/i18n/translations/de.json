@@ -14244,5 +14244,12 @@
   "0a30fc319706eac6": [["label"], ". Details zur Arbeitsbereichsauswahl anzeigen."],
   "29e26b574158da19": "Arbeitsbereichsauswahl",
   "f7660a2d3c0b87e2": "Auto hat den Standardarbeitsbereich verwendet.",
-  "45502bb021f7116c": "Arbeitsort wird ausgewählt…"
+  "45502bb021f7116c": "Arbeitsort wird ausgewählt…",
+  "c9fc2edafc91e558": "Zurück zur Threadliste",
+  "2d26f6b35b01e472": "Zum letzten Thread scrollen",
+  "62d61d97da310f5f": "Blinkdauer",
+  "3d20a6f3cfa7e062": "1,5 Sekunden",
+  "1824ff4e70cd91fc": "4,5 Sekunden",
+  "4edb3d02fc70ed6d": "7,5 Sekunden",
+  "bd81ae45865bc897": "15 Sekunden"
 }

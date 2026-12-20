@@ -185,6 +185,8 @@ export interface Preferences {
   readonly toolCallVisibility?: ToolCallVisibility;
   /** Thread list card layout, stored like the web client's `sidebarRowLayout`. */
   readonly threadRowLayout?: Readonly<Record<string, ReadonlyArray<string>>>;
+  readonly scrollToThreadOnBack?: boolean;
+  readonly returnBlinkCount?: number;
   readonly workingShelfEnabled?: boolean;
   readonly boringSidebarEnabled?: boolean;
   /** The kind of question the Workflows tab's Needs you list was last narrowed to. */
@@ -332,6 +334,8 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     projectGroupingMode?: SidebarProjectGroupingMode;
     toolCallVisibility?: ToolCallVisibility;
     threadRowLayout?: Readonly<Record<string, ReadonlyArray<string>>>;
+    scrollToThreadOnBack?: boolean;
+    returnBlinkCount?: number;
     workingShelfEnabled?: boolean;
     boringSidebarEnabled?: boolean;
     workflowQuestionKind?: string;
@@ -528,6 +532,15 @@ function sanitizePreferences(parsed: Preferences): Preferences {
         Array.isArray(ids) ? [[line, ids.filter((id) => typeof id === "string")]] : [],
       ),
     );
+  }
+  if (typeof parsed.scrollToThreadOnBack === "boolean") {
+    preferences.scrollToThreadOnBack = parsed.scrollToThreadOnBack;
+  }
+  if (
+    typeof parsed.returnBlinkCount === "number" &&
+    [0, 1, 3, 5, 10].includes(parsed.returnBlinkCount)
+  ) {
+    preferences.returnBlinkCount = parsed.returnBlinkCount;
   }
   if (typeof parsed.workingShelfEnabled === "boolean") {
     preferences.workingShelfEnabled = parsed.workingShelfEnabled;

@@ -1,3 +1,5 @@
+import { DEFAULT_RETURN_BLINK_COUNT } from "../home/return-pulse";
+import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
 import { msg, useGT, useMessages } from "gt-react-native";
 import { useAtomValue } from "@effect/atom-react";
 import type { SidebarProjectGroupingMode } from "@t3tools/contracts";
@@ -52,6 +54,16 @@ export function SettingsWorkspaceRouteScreen() {
   const preferencesResult = useAtomValue(mobilePreferencesAtom);
   const savePreferences = useAtomCommand(saveMobilePreferences);
   const preferencesReady = AsyncResult.isSuccess(preferencesResult) && !preferencesResult.waiting;
+  const count = preferencesReady
+    ? (preferencesResult.value.returnBlinkCount ?? DEFAULT_RETURN_BLINK_COUNT)
+    : null;
+  const options = [
+    [0, gt`Off`],
+    [1, gt`1.5 seconds`],
+    [3, gt`4.5 seconds`],
+    [5, gt`7.5 seconds`],
+    [10, gt`15 seconds`],
+  ] as const;
   const selectedMode = AsyncResult.isSuccess(preferencesResult)
     ? resolveMobileProjectGroupingSettings(preferencesResult.value).sidebarProjectGroupingMode
     : null;
@@ -91,6 +103,26 @@ export function SettingsWorkspaceRouteScreen() {
         {showsThreadListLayouts ? <ThreadListLayoutSettingsSection /> : null}
         <SettingsSection title={gt`Thread list`}>
           <SettingsRow icon="text.alignleft" label={gt`Thread rows`} target="SettingsThreadRows" />
+        </SettingsSection>
+        <SettingsSection title={gt`Back to the thread list`}>
+          <SettingsSwitchRow
+            icon="arrow.up"
+            label={gt`Scroll to the last thread`}
+            value={preferencesReady && preferencesResult.value.scrollToThreadOnBack === true}
+            onValueChange={(value) => void savePreferences({ scrollToThreadOnBack: value })}
+          />
+        </SettingsSection>
+        <SettingsSection title={gt`Blink duration`}>
+          {options.map(([value, label], index) => (
+            <SettingsChoiceRow
+              key={value}
+              label={label}
+              selected={count === value}
+              separated={index > 0}
+              disabled={!preferencesReady}
+              onPress={() => void savePreferences({ returnBlinkCount: value })}
+            />
+          ))}
         </SettingsSection>
       </ScrollView>
     </SettingsScreen>

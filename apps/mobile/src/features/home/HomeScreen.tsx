@@ -461,6 +461,8 @@ export function HomeScreen(props: HomeScreenProps) {
     snoozedShelfExpanded,
     workingShelfEnabled,
     workingShelfExpanded,
+    scrollToThreadOnBack,
+    returnBlinkCount,
     boringSidebarEnabled,
     collapsedProjectFolderKeys,
     toggleSettledShelf,
@@ -657,8 +659,9 @@ export function HomeScreen(props: HomeScreenProps) {
   useEffect(() => {
     const wasVisible = wasVisibleRef.current;
     wasVisibleRef.current = props.visible;
-    if (props.visible === true && wasVisible === false) revealReturnTarget();
-  }, [props.visible]);
+    if (props.visible === true && wasVisible === false)
+      revealReturnTarget({ scrollToThreadOnBack, returnBlinkCount });
+  }, [props.visible, scrollToThreadOnBack, returnBlinkCount]);
   const pendingReveal = usePendingReveal();
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- scrolls a queued thread row into view once it is listed, then pulses it
   useEffect(() => {
@@ -678,8 +681,13 @@ export function HomeScreen(props: HomeScreenProps) {
       const timer = setTimeout(
         () => {
           clearPendingReveal(pendingReveal);
-          pinScroll.current?.scrollTo({ y: pinOffsets.current.get(pin.key) ?? 0, animated: false });
-          startReturnPulse(pendingReveal.threadKey);
+          if (pendingReveal.scroll) {
+            pinScroll.current?.scrollTo({
+              y: pinOffsets.current.get(pin.key) ?? 0,
+              animated: false,
+            });
+          }
+          startReturnPulse(pendingReveal.threadKey, pendingReveal.count);
         },
         Math.max(0, pendingReveal.notBefore - now),
       );
@@ -705,11 +713,15 @@ export function HomeScreen(props: HomeScreenProps) {
           pendingReveal.threadKey,
     );
     const shelfIndex =
-      index < 0 && pendingReveal.settledShelfFallback
+      index < 0 &&
+      pendingReveal.settledShelfFallback &&
+      threadListV2Layout.listedSettledThreads.some(
+        (thread) => scopedThreadKey(thread.environmentId, thread.id) === pendingReveal.threadKey,
+      )
         ? homeListItems.findIndex((item) => item.type === "v2-settled-shelf")
         : -1;
-    // Not listed yet (Undo still in flight): wait for the list to change.
-    if (index < 0 && !pendingReveal.settledShelfFallback) return;
+    // Another list pane may own the target, or Undo may still be in flight.
+    if (index < 0 && shelfIndex < 0) return;
     // Just settled into an open Settled section: point at it only where it already is on screen.
     const settledRow =
       index >= 0 &&
@@ -725,20 +737,20 @@ export function HomeScreen(props: HomeScreenProps) {
           // and never expand it, which would move every row below.
           const state = list?.getState();
           if (shelfIndex >= 0 && state && shelfIndex >= state.start && shelfIndex <= state.end) {
-            startReturnPulse(SETTLED_SHELF_PULSE_KEY);
+            startReturnPulse(SETTLED_SHELF_PULSE_KEY, pendingReveal.count);
           }
           return;
         }
-        if (settledRow) {
+        if (settledRow || !pendingReveal.scroll) {
           const state = list?.getState();
           if (state && index >= state.start && index <= state.end) {
-            startReturnPulse(pendingReveal.threadKey);
+            startReturnPulse(pendingReveal.threadKey, pendingReveal.count);
           }
           return;
         }
         void (list ? scrollRowFullyIntoView(list, index) : Promise.resolve())
           .catch(() => undefined)
-          .then(() => startReturnPulse(pendingReveal.threadKey));
+          .then(() => startReturnPulse(pendingReveal.threadKey, pendingReveal.count));
       },
       Math.max(0, pendingReveal.notBefore - now),
     );
@@ -752,6 +764,7 @@ export function HomeScreen(props: HomeScreenProps) {
     pinnedStart,
     props.pinnedBand?.expanded,
     threadListV2Layout.items,
+    threadListV2Layout.listedSettledThreads,
   ]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads the list's visible range after commit to enable swipe gestures on those rows
   useEffect(() => {

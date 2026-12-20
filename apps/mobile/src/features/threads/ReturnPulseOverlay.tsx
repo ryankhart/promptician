@@ -7,6 +7,7 @@ import Animated, {
   useReducedMotion,
   useSharedValue,
   withDelay,
+  withRepeat,
   withSequence,
   withTiming,
 } from "react-native-reanimated";
@@ -16,10 +17,11 @@ import { RETURN_PULSE_FALL_MS, RETURN_PULSE_RISE_MS } from "../home/return-pulse
 const PEAK_OPACITY = 0.85;
 
 /**
- * Washes the row's background brighter/darker once. Mount it with a new `key`
+ * Washes the row's background brighter/darker. Mount it with a new `key`
  * to pulse again. With Reduce Motion on it holds the highlight still instead.
  */
 export function ReturnPulseOverlay(props: {
+  readonly count: number;
   readonly color: string;
   readonly borderRadius?: number;
 }) {
@@ -34,22 +36,26 @@ export function ReturnPulseOverlay(props: {
         ? withSequence(
             withTiming(PEAK_OPACITY, { duration: 0, reduceMotion: never }),
             withDelay(
-              RETURN_PULSE_RISE_MS + RETURN_PULSE_FALL_MS,
+              props.count * (RETURN_PULSE_RISE_MS + RETURN_PULSE_FALL_MS),
               withTiming(0, { duration: 150, reduceMotion: never }),
               never,
             ),
           )
-        : withSequence(
-            withTiming(PEAK_OPACITY, {
-              duration: RETURN_PULSE_RISE_MS,
-              easing: Easing.inOut(Easing.sin),
-              reduceMotion: never,
-            }),
-            withTiming(0, {
-              duration: RETURN_PULSE_FALL_MS,
-              easing: Easing.inOut(Easing.sin),
-              reduceMotion: never,
-            }),
+        : withRepeat(
+            withSequence(
+              withTiming(PEAK_OPACITY, {
+                duration: RETURN_PULSE_RISE_MS,
+                easing: Easing.inOut(Easing.sin),
+                reduceMotion: never,
+              }),
+              withTiming(0, {
+                duration: RETURN_PULSE_FALL_MS,
+                easing: Easing.inOut(Easing.sin),
+                reduceMotion: never,
+              }),
+            ),
+            props.count,
+            false,
           ),
     );
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- one pulse per mount; a new pulse remounts with a new key

@@ -85,7 +85,7 @@ import {
 import { useThreadPr } from "../../state/use-thread-pr";
 import { useSwipeRowDormant } from "../home/swipe-row-activation";
 import { ThreadSwipeable } from "../home/thread-swipe-actions";
-import { SETTLED_SHELF_PULSE_KEY, useReturnPulseToken } from "../home/return-pulse";
+import { SETTLED_SHELF_PULSE_KEY, useReturnPulse } from "../home/return-pulse";
 import { ReturnPulseOverlay } from "./ReturnPulseOverlay";
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import { menuActionsFromThreadMenu } from "./thread-action-menu";
@@ -551,12 +551,13 @@ export const ThreadListV2SettledShelfHeader = memo(function ThreadListV2SettledS
   props: ThreadListV2ShelfHeaderProps,
 ) {
   const theme = useUniwindTheme();
-  const returnPulseToken = useReturnPulseToken(SETTLED_SHELF_PULSE_KEY);
+  const pulseState = useReturnPulse(SETTLED_SHELF_PULSE_KEY);
   return (
     <View>
-      {returnPulseToken === null ? null : (
+      {pulseState === null ? null : (
         <ReturnPulseOverlay
-          key={returnPulseToken}
+          key={pulseState.token}
+          count={pulseState.count}
           color={theme["--color-thread-selected"]}
           borderRadius={8}
         />
@@ -1446,11 +1447,12 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
   const [customSnoozeOpen, setCustomSnoozeOpen] = useState(false);
   // Recycling changes identity without remounting; clear local UI directly because equality may skip the render closure.
   const rowIdentity = `${thread.environmentId}:${thread.id}`;
-  const returnPulseToken = useReturnPulseToken(scopedThreadKey(thread.environmentId, thread.id));
+  const pulseState = useReturnPulse(scopedThreadKey(thread.environmentId, thread.id));
   const returnPulse =
-    returnPulseToken === null ? null : (
+    pulseState === null ? null : (
       <ReturnPulseOverlay
-        key={returnPulseToken}
+        key={pulseState.token}
+        count={pulseState.count}
         color={theme["--color-thread-selected"]}
         borderRadius={
           typeof rowAppearance.style?.borderRadius === "number"

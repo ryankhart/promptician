@@ -65,6 +65,8 @@ export function useThreadListV2ShelfPreferences() {
     loaded,
     settledShelfExpanded,
     snoozedShelfExpanded,
+    scrollToThreadOnBack: loaded && preferencesResult.value.scrollToThreadOnBack === true,
+    returnBlinkCount: loaded ? preferencesResult.value.returnBlinkCount : undefined,
     workingShelfEnabled,
     workingShelfExpanded,
     boringSidebarEnabled,

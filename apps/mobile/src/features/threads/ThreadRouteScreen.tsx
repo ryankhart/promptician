@@ -482,7 +482,7 @@ function LiveThreadRouteController(props: ThreadRouteScreenProps) {
     selectedThread === null
       ? null
       : scopedThreadKey(selectedThread.environmentId, selectedThread.id);
-  // Going back to the list scrolls to and pulses the thread focused here last.
+  // The list uses the last focused thread for its return highlight.
   useFocusEffect(() => {
     if (routeThreadKey !== null && !props.inspectorPresentation) recordThreadViewed(routeThreadKey);
   });

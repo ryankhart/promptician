@@ -42,6 +42,8 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`math`,
   ],
   SettingsWorkspace: [
+    "scroll to the last thread",
+    "blink duration",
     msg({ context: "settings search keyword" })`navigation tabs`,
     msg({ context: "settings search keyword" })`tabs`,
     msg({ context: "settings search keyword" })`tab order`,

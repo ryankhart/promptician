@@ -1,10 +1,6 @@
 import { useSyncExternalStore } from "react";
 
-/**
- * Coming back from a thread to the list scrolls that thread's row into view and
- * pulses its background once, so it is easy to spot where you were. Undoing a
- * settle made from the thread screen reveals the restored row the same way.
- */
+export const DEFAULT_RETURN_BLINK_COUNT = 5;
 
 /** One brighter/darker cycle: rise, then fall back to the row's own colour. */
 export const RETURN_PULSE_RISE_MS = 600;
@@ -17,6 +13,8 @@ const REVEAL_EXPIRY_MS = 4_000;
 export const SETTLED_SHELF_PULSE_KEY = "shelf:settled";
 
 export type PendingReveal = {
+  readonly scroll: boolean;
+  readonly count: number;
   readonly threadKey: string;
   /** Don't move the list before this time (the back transition is still running). */
   readonly notBefore: number;
@@ -27,7 +25,7 @@ export type PendingReveal = {
 
 let lastViewedThreadKey: string | null = null;
 let pendingReveal: PendingReveal | null = null;
-let pulse: { readonly key: string; readonly token: number } | null = null;
+let pulse: { readonly key: string; readonly token: number; readonly count: number } | null = null;
 let nextToken = 1;
 let clearTimer: ReturnType<typeof setTimeout> | undefined;
 const pulseListeners = new Set<() => void>();
@@ -40,10 +38,21 @@ function notify(listeners: Set<() => void>) {
 /** The thread screen in front of the list records which thread it shows. */
 export function recordThreadViewed(threadKey: string): void {
   lastViewedThreadKey = threadKey;
+  if (pulse !== null) {
+    clearTimeout(clearTimer);
+    pulse = null;
+    notify(pulseListeners);
+  }
 }
 
 /** The list just came back into view: reveal the thread it is returning from, once. */
-export function revealReturnTarget(now = Date.now()): void {
+export function revealReturnTarget(
+  {
+    scrollToThreadOnBack = false,
+    returnBlinkCount = DEFAULT_RETURN_BLINK_COUNT,
+  }: { scrollToThreadOnBack?: boolean; returnBlinkCount?: number | undefined } = {},
+  now = Date.now(),
+): void {
   const threadKey = lastViewedThreadKey;
   lastViewedThreadKey = null;
   if (threadKey === null) return;
@@ -52,6 +61,8 @@ export function revealReturnTarget(now = Date.now()): void {
     notBefore: now + RETURN_PULSE_TRANSITION_MS,
     expiresAt: now + RETURN_PULSE_TRANSITION_MS + REVEAL_EXPIRY_MS,
     settledShelfFallback: true,
+    scroll: scrollToThreadOnBack,
+    count: returnBlinkCount,
   };
   notify(revealListeners);
 }
@@ -63,6 +74,8 @@ export function requestThreadReveal(threadKey: string, now = Date.now()): void {
     notBefore: now,
     expiresAt: now + REVEAL_EXPIRY_MS,
     settledShelfFallback: false,
+    scroll: true,
+    count: 1,
   };
   notify(revealListeners);
 }
@@ -85,8 +98,9 @@ export function usePendingReveal(): PendingReveal | null {
   );
 }
 
-export function startReturnPulse(key: string): void {
-  pulse = { key, token: nextToken++ };
+export function startReturnPulse(key: string, count: number): void {
+  if (count === 0) return;
+  pulse = { key, count, token: nextToken++ };
   clearTimeout(clearTimer);
   // Unmount the overlay after the cycle (plus slack for a slow frame).
   clearTimer = setTimeout(
@@ -94,13 +108,13 @@ export function startReturnPulse(key: string): void {
       pulse = null;
       notify(pulseListeners);
     },
-    RETURN_PULSE_RISE_MS + RETURN_PULSE_FALL_MS + 500,
+    count * (RETURN_PULSE_RISE_MS + RETURN_PULSE_FALL_MS) + 500,
   );
   notify(pulseListeners);
 }
 
-/** A token that changes each time this row should pulse, or null. */
-export function useReturnPulseToken(key: string): number | null {
+/** Only the affected rows receive a changed snapshot. */
+export function useReturnPulse(key: string) {
   return useSyncExternalStore(
     (listener) => {
       pulseListeners.add(listener);
@@ -108,7 +122,7 @@ export function useReturnPulseToken(key: string): number | null {
         pulseListeners.delete(listener);
       };
     },
-    () => (pulse !== null && pulse.key === key ? pulse.token : null),
+    () => (pulse !== null && pulse.key === key ? pulse : null),
   );
 }
 
