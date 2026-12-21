@@ -49,6 +49,10 @@ You get everything T3 Code and MT Code do, plus the extras here. The app goes by
 
 ## What's new in this fork
 
+### Take turns with local Android emulators
+
+On Windows, the Device panel can use Emulator Turns to queue a local Android emulator before starting or attaching to it. Install the queue at `~/Projects/emulator-turns`, create the empty file `~/.emulator-turns/promptician.enabled`, and restart the server. Shutting down the device returns the turn. Closing the panel alone leaves it running.
+
 ### Answer questions while reading earlier messages
 
 On desktop and Android, the agent's question scrolls with the chat. Once it's out of view, tap **Answer** to open it where you're reading. Scroll the conversation again to minimize it. Your choices and draft answer stay with the question.

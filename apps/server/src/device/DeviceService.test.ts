@@ -145,6 +145,7 @@ const fixture = Effect.fn("fixture")(function* (
   inspectError = false,
   installTool?: Parameters<typeof DeviceService.makeWithHosts>[3],
   options: {
+    readonly queueCalls?: string[];
     readonly endsDevices?: boolean;
     readonly routesStreams?: boolean;
     readonly onClose?: Effect.Effect<"ok" | "missing" | "reject" | "http_error" | "malformed">;
@@ -379,6 +380,15 @@ const fixture = Effect.fn("fixture")(function* (
     undefined,
     () => Effect.succeed("/host.json"),
     installTool,
+    undefined,
+    options.queueCalls
+      ? (action, target, owner) =>
+          Effect.sync(() => {
+            options.queueCalls?.push([action, target, owner].join(" "));
+            booted = action === "wait";
+            return "emulator-5554";
+          })
+      : undefined,
   ).pipe(
     Effect.provide(NodeCrypto.layer),
     Effect.provideService(DeviceHost.DeviceHost, host),
@@ -462,6 +472,38 @@ describe("device setup consent", () => {
         expect(yield* service.readinessIfSupported()).toBeNull();
         expect(starts).toEqual(["start", "stop"]);
       }),
+  );
+
+  it.effect("queues both boot and attach, then returns the turn on shutdown", () =>
+    Effect.gen(function* () {
+      const queueCalls: string[] = [];
+      const { service, requests } = yield* fixture(
+        undefined,
+        undefined,
+        false,
+        undefined,
+        false,
+        undefined,
+        { queueCalls },
+      );
+      yield* service.configure({ enabled: true });
+      const threadId = ThreadId.make("thread-1");
+      const session = yield* service.open({
+        threadId,
+        deviceId: "Pixel_API_35",
+        platform: "android",
+      });
+      yield* service.open({ threadId, deviceId: session.deviceId, platform: "android" });
+      yield* service.close({ threadId, shutdown: true });
+      expect(queueCalls).toEqual([
+        "wait Pixel_API_35 thread-1",
+        "wait Pixel_API_35 thread-1",
+        "release-device emulator-5554 thread-1",
+      ]);
+      expect(requests.filter((url) => url.endsWith("/boot") || url.endsWith("/shutdown"))).toEqual(
+        [],
+      );
+    }),
   );
 
   it.effect("boots a stopped Android AVD and uses its emulator serial without duplicating it", () =>

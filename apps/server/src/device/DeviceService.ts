@@ -315,6 +315,12 @@ export interface AgentDeviceLaunchers {
   readonly release?: (launcher: string) => Effect.Effect<void>;
 }
 
+type EmulatorQueue = (
+  action: "wait" | "release-device",
+  target: string,
+  owner?: ThreadId,
+) => Effect.Effect<string, DeviceError>;
+
 export const makeWithHosts = Effect.fn("DeviceService.makeWithHosts")(function* (
   hosts: ReadonlyMap<DeviceHostId, DeviceHost.DeviceHost["Service"]>,
   testHost: DeviceService["Service"]["testHost"] = (host) =>
@@ -338,6 +344,7 @@ export const makeWithHosts = Effect.fn("DeviceService.makeWithHosts")(function* 
     ),
   installTool?: (tool: "hub" | "agent") => Effect.Effect<unknown, DeviceError>,
   launchers?: AgentDeviceLaunchers,
+  emulatorQueue?: EmulatorQueue,
 ) {
   const settings = yield* ServerSettings.ServerSettingsService;
   const digest = yield* Digest.Digest;
@@ -979,7 +986,27 @@ export const makeWithHosts = Effect.fn("DeviceService.makeWithHosts")(function* 
           });
         }
       }
-      if (!device.booted && input.boot !== false) {
+      // A running AVD can belong to another thread. Claim before attaching too.
+      if (
+        emulatorQueue &&
+        host.id === LOCAL_DEVICE_HOST_ID &&
+        device.platform === "android" &&
+        !device.physical
+      ) {
+        if (!device.booted && input.boot === false) {
+          return yield* new DeviceHostUnavailableError({
+            hostId: host.id,
+            reason: "Open the emulator with boot enabled to request a turn.",
+          });
+        }
+        const serial = DeviceId.make(yield* emulatorQueue("wait", device.name, input.threadId));
+        state = yield* refresh(ready);
+        device = findDevice(state, host.id, serial);
+        if (!device?.booted || device.physical || device.platform !== "android") {
+          return yield* missingAfterRefresh(state, host.id, serial, "android");
+        }
+        yield* ready.devices.attach(device);
+      } else if (!device.booted && input.boot !== false) {
         const booting = { ...device, threadId: input.threadId };
         yield* publish((current) => ({
           ...current,
@@ -1068,7 +1095,17 @@ export const makeWithHosts = Effect.fn("DeviceService.makeWithHosts")(function* 
     ready: DeviceReadiness,
     deviceId: DeviceId,
     platform: DevicePlatform,
+    owner?: ThreadId,
   ) {
+    if (
+      emulatorQueue &&
+      ready.hostId === LOCAL_DEVICE_HOST_ID &&
+      platform === "android" &&
+      /^emulator-\d+$/.test(deviceId)
+    ) {
+      yield* emulatorQueue("release-device", deviceId, owner);
+      return;
+    }
     yield* ready.devices.shutdown({ id: deviceId, platform });
     yield* publish((state) => ({
       ...state,
@@ -1128,7 +1165,7 @@ export const makeWithHosts = Effect.fn("DeviceService.makeWithHosts")(function* 
                   hostId: session.hostId,
                   reason: "Device host is not running. Reconnect before retrying close.",
                 });
-              yield* shutdownDevice(ready, session.deviceId, session.platform);
+              yield* shutdownDevice(ready, session.deviceId, session.platform, session.threadId);
             }
           }
           yield* publish((current) => ({
@@ -1660,6 +1697,56 @@ export const make = Effect.gen(function* () {
     yield* Effect.context<Effect.Services<ReturnType<typeof SshDeviceHost.probe>>>();
   const localTargetContext =
     yield* Effect.context<Effect.Services<ReturnType<typeof isLocalSshDeviceHost>>>();
+  // This is an opt-in integration on the local Windows host only.
+  const profile = yield* HostProcess.HomeDirectory;
+  const queueScript =
+    (yield* HostProcess.Platform) === "win32" &&
+    profile &&
+    (yield* fs
+      .exists(path.join(profile, ".emulator-turns", "promptician.enabled"))
+      .pipe(Effect.orDie))
+      ? path.join(profile, "Projects", "emulator-turns", "emu-turn.ps1")
+      : undefined;
+  const queue: EmulatorQueue | undefined = queueScript
+    ? (action, target, owner) =>
+        Effect.gen(function* () {
+          const failure = new DeviceHostUnavailableError({
+            hostId: LOCAL_DEVICE_HOST_ID,
+            reason: "Emulator Turns could not confirm this turn. Check the queue and retry.",
+          });
+          if (
+            !/^[a-zA-Z0-9_][a-zA-Z0-9_.-]*$/.test(target) ||
+            (owner !== undefined && !/^[a-zA-Z0-9_][a-zA-Z0-9_:%.@-]*$/.test(owner))
+          )
+            return yield* failure;
+          const result = yield* runner
+            .run({
+              command: "powershell.exe",
+              args: [
+                "-NoProfile",
+                "-NonInteractive",
+                "-ExecutionPolicy",
+                "Bypass",
+                "-File",
+                queueScript,
+                action,
+                target,
+                ...(owner ? ["-Owner", owner] : []),
+              ],
+              timeout: "250 minutes",
+            })
+            .pipe(
+              Effect.provideService(FileSystem.FileSystem, fs),
+              Effect.provideService(Path.Path, path),
+              Effect.mapError(() => failure),
+            );
+          if (result.code !== 0) return yield* failure;
+          if (action === "release-device") return target;
+          const serial = /^GRANTED \S+ (emulator-\d+) /m.exec(result.stdout)?.[1];
+          if (!serial) return yield* failure;
+          return serial;
+        })
+    : undefined;
   const service = yield* makeWithHosts(
     hosts,
     (host) =>
@@ -1706,6 +1793,7 @@ export const make = Effect.gen(function* () {
         ),
       ),
     launchers,
+    queue,
   );
   const hostContext =
     yield* Effect.context<Effect.Services<ReturnType<typeof SshDeviceHost.make>>>();

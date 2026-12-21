@@ -53,3 +53,4 @@ voice.codexSession
 Codex weekly limit reset
 showFoldedSkills
 Promptician session: current frontend
+Emulator Turns could not confirm this turn.
