@@ -343,14 +343,14 @@ export function applyOrchestrationV2ProjectionEvent(
     case "thread.pinned":
     case "thread.unpinned":
     case "thread.pin-reordered":
-    case "thread.metadata-updated":
     case "thread.runtime-mode-updated":
     case "thread.interaction-mode-updated":
     case "thread.model-selection-updated":
     case "thread.provider-switched":
     case "thread.guest-share-updated":
       return { ...base, thread: event.payload };
-    // Reordering and PR refreshes keep the orchestrator's activity time, as the server does.
+    // Title edits, reordering and PR refreshes keep the orchestrator's activity time.
+    case "thread.metadata-updated":
     case "thread.active-reordered":
     case "thread.pull-request-synced":
     case "thread.issue-synced":

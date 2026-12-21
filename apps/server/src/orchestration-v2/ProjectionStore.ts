@@ -1218,7 +1218,6 @@ export function applyToProjection(
     case "thread.pinned":
     case "thread.unpinned":
     case "thread.pin-reordered":
-    case "thread.metadata-updated":
     case "thread.runtime-mode-updated":
     case "thread.interaction-mode-updated":
     case "thread.model-selection-updated":
@@ -1228,7 +1227,8 @@ export function applyToProjection(
         ...base,
         thread: event.payload,
       };
-    // Reordering and PR refreshes preserve the orchestrator's activity timestamp.
+    // Title edits, reordering and PR refreshes preserve the orchestrator's activity timestamp.
+    case "thread.metadata-updated":
     case "thread.active-reordered":
     case "thread.tags-updated":
     case "thread.tool-overrides-updated":

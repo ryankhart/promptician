@@ -5623,6 +5623,13 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             ...(workspaceChanged ? { branch: null, branchPullRequest: null, updatedAt: now } : {}),
           };
         case "thread.metadata.update": {
+          const titleOnly =
+            (command.title !== undefined || command.regenerateTitle !== undefined) &&
+            command.branch === undefined &&
+            command.worktreePath === undefined &&
+            command.limitRecovery === undefined &&
+            command.linkedPullRequest === undefined &&
+            command.continuation === undefined;
           const previousRecovery =
             thread.limitRecovery?.runId === command.limitRecovery?.runId &&
             thread.limitRecovery?.resetAt === command.limitRecovery?.resetAt
@@ -5693,7 +5700,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
               : command.regenerateTitle === false || command.title !== undefined
                 ? { titleRegeneration: null }
                 : {}),
-            updatedAt: now,
+            updatedAt: titleOnly ? thread.updatedAt : now,
           };
         }
         case "thread.pull-request.link":
@@ -6047,7 +6054,6 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
                       },
                     }),
                 titleRegeneration: null,
-                updatedAt: now,
               }
             : thread;
         case "thread.runtime-mode.set":

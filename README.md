@@ -121,7 +121,7 @@ Settle, Snooze and Pin buttons sit at the top of the open thread and show when t
 
 ### Titles shimmer while they regenerate
 
-Ask for a new title and the old one shimmers until the new one lands, so you can tell it's about to change.
+Ask for a new title and the old one shimmers until the new one lands. Renaming a thread or regenerating its title keeps its place in the sidebar, even when pinned.
 
 <p align="center">
   <img alt="Right-clicking a thread, choosing Regenerate title, the title shimmering, then changing to a new one" src="./.github/readme/fork/title-regenerate.gif" width="414">

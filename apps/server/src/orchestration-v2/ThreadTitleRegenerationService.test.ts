@@ -459,8 +459,11 @@ describe("ThreadTitleRegenerationService", () => {
           thread: "thread:title:arm",
         });
 
+        const before = yield* threads.getThreadProjection(threadId);
+        yield* TestClock.adjust("9 days");
         const firstRequest = yield* armRegeneration({ command: "command:title:arm:1", threadId });
         const armed = yield* threads.getThreadProjection(threadId);
+        assert.deepEqual(armed.thread.updatedAt, before.thread.updatedAt);
         assert.equal(armed.thread.titleRegeneration?.requestId, firstRequest);
         assert.deepEqual(
           (yield* outbox.listByCommandId(firstRequest)).map((effect) => effect.request),
@@ -485,6 +488,7 @@ describe("ThreadTitleRegenerationService", () => {
         });
         const renamed = yield* threads.getThreadProjection(threadId);
         assert.equal(renamed.thread.title, "Manual title");
+        assert.deepEqual(renamed.thread.updatedAt, before.thread.updatedAt);
         assert.isNotOk(renamed.thread.titleRegeneration);
       }).pipe(Effect.provide(harness.layer));
     }),
@@ -520,6 +524,8 @@ describe("ThreadTitleRegenerationService", () => {
             threadId,
           });
 
+          const armed = yield* threads.getThreadProjection(threadId);
+          yield* TestClock.adjust("1 second");
           yield* titleRegeneration.execute({ threadId, requestId, kind: { type: "regenerate" } });
 
           const call = harness.generateThreadTitle.mock.calls[index]?.[0];
@@ -528,6 +534,7 @@ describe("ThreadTitleRegenerationService", () => {
           assert.include(call?.message, "USER:\nInvestigate the flaky login test");
           const projection = yield* threads.getThreadProjection(threadId);
           assert.equal(projection.thread.title, "Fresh title");
+          assert.deepEqual(projection.thread.updatedAt, armed.thread.updatedAt);
           assert.isNotOk(projection.thread.titleRegeneration);
           assert.deepInclude(projection.thread.lastTitleRegeneration, {
             requestId,
