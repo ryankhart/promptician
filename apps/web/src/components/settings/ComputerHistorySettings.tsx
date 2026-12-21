@@ -324,15 +324,14 @@ export function ComputerHistorySettings() {
 
   return (
     <SettingsPageContainer>
-      <SettingsSection id="computer-history" title="Computer History">
-        <p className="text-muted-foreground mb-3 px-3 text-sm sm:px-4">
-          Opt-in activity timeline from accessibility events (not screenshots). Summaries become
-          local memories agents can reference. Requires Accessibility (macOS), UI Automation
-          (Windows), or AT-SPI (Linux).
-        </p>
+      <SettingsSection
+        id="computer-history"
+        title="Computer History"
+        description="Opt-in activity timeline from accessibility events (not screenshots). Summaries become local memories agents can reference. Requires Accessibility (macOS), UI Automation (Windows), or AT-SPI (Linux)."
+      >
         {!onDesktop ? (
-          <p className="text-muted-foreground mb-3 px-3 text-sm sm:px-4">
-            Computer History recording runs in the ${APP_DISPLAY_NAME} desktop app.
+          <p className="text-muted-foreground px-3 py-3 text-sm sm:px-4">
+            Computer History recording runs in the {APP_DISPLAY_NAME} desktop app.
           </p>
         ) : null}
 
@@ -397,11 +396,11 @@ export function ComputerHistorySettings() {
         ) : null}
       </SettingsSection>
 
-      <SettingsSection id={searchableSetting("computer-history-privacy").id} title="Privacy">
-        <p className="text-muted-foreground mb-3 px-3 text-sm sm:px-4">
-          Exclude sensitive apps and websites from Computer History. Private browsing is never
-          recorded.
-        </p>
+      <SettingsSection
+        id={searchableSetting("computer-history-privacy").id}
+        title="Privacy"
+        description="Exclude sensitive apps and websites from Computer History. Private browsing is never recorded."
+      >
         <SettingsRow
           title={<SettingRowTitle>Excluded apps &amp; websites</SettingRowTitle>}
           description={exclusionSummary}
@@ -433,11 +432,12 @@ export function ComputerHistorySettings() {
         />
       </SettingsSection>
 
-      <SettingsSection id={searchableSetting("computer-history-timeline").id} title="History">
-        <p className="text-muted-foreground mb-3 px-3 text-sm sm:px-4">
-          Summaries from the local event stream. Clearing deletes events and derived memories.
-        </p>
-        <div className="flex flex-wrap gap-2 px-3 pb-3 sm:px-4">
+      <SettingsSection
+        id={searchableSetting("computer-history-timeline").id}
+        title="History"
+        description="Summaries from the local event stream. Clearing deletes events and derived memories."
+      >
+        <div className="flex flex-wrap gap-2 px-3 py-3 sm:px-4">
           {(
             [
               ["last_ten_minutes", "Clear 10 min"],
@@ -547,9 +547,10 @@ export function ComputerHistorySettings() {
                     const timeline = await window.desktopBridge?.clearComputerHistory?.(scope);
                     if (timeline) setItems([...timeline.items]);
                     await refresh();
-                  } finally {
-                    setBusy(false);
+                  } catch {
+                    // Best-effort clear; refresh below restores state if still connected.
                   }
+                  setBusy(false);
                 })();
               }}
             >

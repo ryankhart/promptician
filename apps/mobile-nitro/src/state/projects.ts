@@ -14,7 +14,7 @@ export const projectEnvironment = createProjectEnvironmentAtoms(connectionAtomRu
   projectAtom: environmentProjects.projectAtom,
 });
 
-/** Projects across environments, grouped the way Settings → General says. */
+/** Projects across environments, grouped the way Settings → Workspace says. */
 export const projectGroupsAtom = Atom.make((get) =>
   buildProjectGroups(
     {

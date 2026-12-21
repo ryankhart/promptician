@@ -20,6 +20,8 @@ import type { ResolvedSettingsScope } from "./settingsScope";
 export type SettingsPath =
   | "/settings/projects"
   | "/settings/general"
+  | "/settings/workspace"
+  | "/settings/notifications"
   | "/settings/diagnostics"
   | "/settings/voice"
   | "/settings/appearance"
@@ -110,6 +112,8 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
   "/settings/diagnostics": msg("Diagnostics"),
   "/settings/projects": msg("Projects"),
   "/settings/general": msg("General"),
+  "/settings/workspace": msg("Workspace"),
+  "/settings/notifications": msg("Notifications"),
   "/settings/appearance": msg("Appearance"),
   "/settings/chat": msg("Chat"),
   "/settings/diffs": msg("Diffs & pull requests"),
@@ -122,7 +126,7 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
   "/settings/browser": msg("Browser"),
   "/settings/devices": msg("Devices"),
   "/settings/scheduled-tasks": msg("Scheduled tasks"),
-  "/settings/tools": msg("Tools"),
+  "/settings/tools": msg("MCP servers"),
   "/settings/source-control": msg("Source control & issues"),
   "/settings/worktrees": msg("Worktrees"),
   "/settings/connections": msg("Environments"),
@@ -140,9 +144,87 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
 /** Sidebar labels; an entry of its own lets a translator shorten one below its page title. */
 export const SETTINGS_NAV_LABELS: Readonly<Record<SettingsPath, string | Msg>> = {
   ...SETTINGS_SECTION_LABELS,
+  "/settings/plugins": msg({ context: "settings navigation item" })`Extensions`,
+  "/settings/browser": msg({ context: "settings navigation item" })`Browser & devices`,
+  "/settings/computer-use": msg({ context: "settings navigation item" })`Computer & capture`,
   "/settings/source-control": msg({ context: "settings navigation item" })`Source control & issues`,
   "/settings/access": msg({ context: "settings navigation item" })`Sharing & access`,
 };
+
+export interface SettingsTabEntry {
+  readonly to: SettingsPath;
+  readonly label: string | Msg;
+  readonly mcpGatewayOnly?: true;
+}
+
+export interface SettingsTabGroup {
+  readonly id: string;
+  readonly parentPath: SettingsPath;
+  readonly label: string | Msg;
+  readonly tabs: ReadonlyArray<SettingsTabEntry>;
+}
+
+/** Related settings pages presented as tabs under a single sidebar destination. */
+const SETTINGS_TAB_GROUPS: ReadonlyArray<SettingsTabGroup> = [
+  {
+    id: "extensions",
+    parentPath: "/settings/plugins",
+    label: SETTINGS_NAV_LABELS["/settings/plugins"],
+    tabs: [
+      { to: "/settings/plugins", label: SETTINGS_SECTION_LABELS["/settings/plugins"] },
+      { to: "/settings/skills", label: SETTINGS_SECTION_LABELS["/settings/skills"] },
+      {
+        to: "/settings/tools",
+        label: SETTINGS_SECTION_LABELS["/settings/tools"],
+        mcpGatewayOnly: true,
+      },
+    ],
+  },
+  {
+    id: "browser-devices",
+    parentPath: "/settings/browser",
+    label: SETTINGS_NAV_LABELS["/settings/browser"],
+    tabs: [
+      { to: "/settings/browser", label: SETTINGS_SECTION_LABELS["/settings/browser"] },
+      { to: "/settings/devices", label: SETTINGS_SECTION_LABELS["/settings/devices"] },
+    ],
+  },
+  {
+    id: "computer-capture",
+    parentPath: "/settings/computer-use",
+    label: SETTINGS_NAV_LABELS["/settings/computer-use"],
+    tabs: [
+      { to: "/settings/computer-use", label: SETTINGS_SECTION_LABELS["/settings/computer-use"] },
+      {
+        to: "/settings/computer-history",
+        label: SETTINGS_SECTION_LABELS["/settings/computer-history"],
+      },
+      { to: "/settings/snap-shot", label: SETTINGS_SECTION_LABELS["/settings/snap-shot"] },
+    ],
+  },
+];
+
+export function getSettingsTabGroup(pathname: string): SettingsTabGroup | null {
+  const normalized = pathname.replace(/\/+$/, "") || "/";
+  return (
+    SETTINGS_TAB_GROUPS.find((group) =>
+      group.tabs.some((tab) => normalized === tab.to || normalized.startsWith(`${tab.to}/`)),
+    ) ?? null
+  );
+}
+
+export function visibleSettingsTabs(
+  group: SettingsTabGroup,
+  hasMcpGatewayEnvironment: boolean,
+  currentPathname?: string,
+): ReadonlyArray<SettingsTabEntry> {
+  return group.tabs.filter(
+    (tab) =>
+      !tab.mcpGatewayOnly ||
+      hasMcpGatewayEnvironment ||
+      (currentPathname !== undefined && currentPathname === tab.to),
+  );
+}
 
 type SettingsNavGroup = {
   readonly heading: string;
@@ -150,62 +232,80 @@ type SettingsNavGroup = {
   readonly paths: ReadonlyArray<SettingsPath>;
 };
 
-/** Sidebar order. A group with a hidden heading is set apart on screen by space alone. */
+/** Sidebar order, mirrored across desktop, mobile, and mobile-nitro. */
 const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
   {
     heading: msg("Preferences"),
-    headingHidden: true,
     paths: [
       "/settings/general",
       "/settings/appearance",
+      "/settings/workspace",
       "/settings/chat",
-      "/settings/diffs",
+      "/settings/notifications",
       "/settings/keybindings",
       "/settings/voice",
-      "/settings/snap-shot",
     ],
   },
   {
     heading: msg("Agents"),
     paths: [
       "/settings/providers",
-      "/settings/tools",
       "/settings/threads",
-      "/settings/skills",
+      "/settings/scheduled-tasks",
       "/settings/plugins",
       "/settings/browser",
       "/settings/computer-use",
-      "/settings/computer-history",
-      "/settings/devices",
-      "/settings/scheduled-tasks",
     ],
   },
   {
     heading: msg("Code"),
-    paths: ["/settings/projects", "/settings/source-control", "/settings/worktrees"],
+    paths: [
+      "/settings/projects",
+      "/settings/source-control",
+      "/settings/worktrees",
+      "/settings/diffs",
+    ],
   },
   {
     heading: msg("Connections"),
     paths: ["/settings/connections", "/settings/access", "/settings/secrets"],
   },
   {
-    heading: msg("More"),
-    headingHidden: true,
-    paths: ["/settings/maintenance", "/settings/labs", "/settings/about", "/settings/archived"],
+    heading: msg("System"),
+    paths: ["/settings/maintenance", "/settings/archived", "/settings/labs", "/settings/about"],
   },
 ];
 
+const GROUP_HEADING_BY_PATH: ReadonlyMap<string, string> = new Map(
+  ALL_SETTINGS_NAV_GROUPS.flatMap((group) =>
+    group.paths.flatMap((path) => {
+      const tabGroup = SETTINGS_TAB_GROUPS.find((candidate) => candidate.parentPath === path);
+      const memberPaths = tabGroup ? tabGroup.tabs.map((tab) => tab.to) : [path];
+      return memberPaths.map((memberPath) => [memberPath, group.heading] as const);
+    }),
+  ),
+);
+
+export function settingsGroupHeadingForPath(pathname: string): string | null {
+  const normalized = pathname.replace(/\/+$/, "") || "/";
+  if (normalized === "/settings/diagnostics")
+    return GROUP_HEADING_BY_PATH.get("/settings/maintenance") ?? null;
+  if (normalized === "/settings/open-source-licenses")
+    return GROUP_HEADING_BY_PATH.get("/settings/about") ?? null;
+  if (normalized.startsWith("/settings/plugins/"))
+    return GROUP_HEADING_BY_PATH.get("/settings/plugins") ?? null;
+  return GROUP_HEADING_BY_PATH.get(normalized) ?? null;
+}
+
 /**
- * Sidebar groups. Secrets shows only when some environment's server enables secret providers, and
- * Tools only when some environment has the Labs MCP gateway on.
+ * Sidebar groups. Secrets shows only when some environment's server enables secret providers;
+ * MCP servers appears as a tab under Extensions when the Labs MCP gateway is on.
  */
 export function settingsNavGroups(
   hasSecretProvidersEnvironment: boolean,
-  hasMcpGatewayEnvironment: boolean,
+  _hasMcpGatewayEnvironment?: boolean,
 ) {
-  return NAV_GROUPS_BY_AVAILABILITY[
-    `${hasSecretProvidersEnvironment ? 1 : 0}${hasMcpGatewayEnvironment ? 1 : 0}`
-  ]!;
+  return NAV_GROUPS_BY_AVAILABILITY[hasSecretProvidersEnvironment ? "1" : "0"]!;
 }
 
 const navGroupsWithout = (hidden: ReadonlySet<string>) =>
@@ -216,10 +316,8 @@ const navGroupsWithout = (hidden: ReadonlySet<string>) =>
 
 /** Built once per combination, so the sidebar gets a stable list. */
 const NAV_GROUPS_BY_AVAILABILITY: Readonly<Record<string, ReturnType<typeof navGroupsWithout>>> = {
-  "11": navGroupsWithout(new Set()),
-  "10": navGroupsWithout(new Set(["/settings/tools"])),
-  "01": navGroupsWithout(new Set(["/settings/secrets"])),
-  "00": navGroupsWithout(new Set(["/settings/secrets", "/settings/tools"])),
+  "1": navGroupsWithout(new Set()),
+  "0": navGroupsWithout(new Set(["/settings/secrets"])),
 };
 
 export function keybindingSearchAnchorId<Command extends KeybindingCommand>(command: Command) {
@@ -415,19 +513,19 @@ const SETTINGS_SEARCH_ITEMS = [
   {
     id: "chat-width",
     title: msg("Chat width"),
-    to: "/settings/appearance",
+    to: "/settings/workspace",
     searchTerms: [msg("wide full width column layout messages composer monitor")],
   },
   {
     id: "chat-alignment",
     title: msg("Chat alignment"),
-    to: "/settings/appearance",
+    to: "/settings/workspace",
     searchTerms: [msg("left center centered align column layout side panel browser shift")],
   },
   {
     id: "right-panel-narrow-layout",
     title: msg("Side panel in tall windows"),
-    to: "/settings/appearance",
+    to: "/settings/workspace",
     searchTerms: [
       msg(
         "vertical portrait monitor top bottom stack right panel browser files narrow tall window shape aspect ratio",
@@ -437,13 +535,13 @@ const SETTINGS_SEARCH_ITEMS = [
   {
     id: "html-preview-width",
     title: msg("HTML preview width"),
-    to: "/settings/appearance",
+    to: "/settings/workspace",
     searchTerms: [msg("wide full width inline page render chart dashboard artifact centered")],
   },
   {
     id: "thread-details-items",
     title: msg("Thread details"),
-    to: "/settings/appearance",
+    to: "/settings/workspace",
     searchTerms: [
       msg(
         "customize show hide panel card environment editor scripts branch pull request git changes servers automations lineage usage limits 5 hour weekly quota tokens context window",
@@ -453,7 +551,7 @@ const SETTINGS_SEARCH_ITEMS = [
   {
     id: "sidebar-thread-list-layout",
     title: msg("Thread list layout"),
-    to: "/settings/appearance",
+    to: "/settings/workspace",
     searchTerms: [
       msg(
         "pinned pins pin drawer tabs boxes chips sidebar thread list layout shelves working snoozed settled scroll",
@@ -463,7 +561,7 @@ const SETTINGS_SEARCH_ITEMS = [
   {
     id: "sidebar-row-layout",
     title: msg("Sidebar thread rows"),
-    to: "/settings/appearance",
+    to: "/settings/workspace",
     searchTerms: [
       msg(
         "customize layout sidebar thread row card line branch worktree environment machine project pull request issues terminals agents hide move",
@@ -473,7 +571,7 @@ const SETTINGS_SEARCH_ITEMS = [
   {
     id: "effort-display",
     title: msg("Effort display"),
-    to: "/settings/appearance",
+    to: "/settings/chat",
     searchTerms: [msg("reasoning effort thinking bars graph word label level composer")],
   },
   {
@@ -492,7 +590,7 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Environment identification"),
     to: "/settings/appearance",
     searchTerms: [msg("dev nightly latest channel artwork pill label hide none")],
-    targetId: "appearance-interface",
+    targetId: "appearance-branding",
   },
   {
     id: "interface-font",
@@ -540,24 +638,24 @@ const SETTINGS_SEARCH_ITEMS = [
   {
     id: "composer-context",
     title: msg("Composer context"),
-    to: "/settings/appearance",
+    to: "/settings/chat",
   },
   {
     id: "project-grouping",
     title: msg("Project grouping"),
-    to: "/settings/general",
+    to: "/settings/workspace",
     searchTerms: [msg("combine matching repositories environments sidebar")],
   },
   {
     id: "navigation-entries",
     title: msg("Navigation entries"),
-    to: "/settings/general",
+    to: "/settings/workspace",
     searchTerms: [msg("hide show sidebar tabs pull requests issues usage")],
   },
   {
     id: "project-order",
     title: msg("Project order"),
-    to: "/settings/general",
+    to: "/settings/workspace",
     searchTerms: [msg("sort projects sidebar manual created recent")],
   },
   {
@@ -590,20 +688,20 @@ const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "new-thread-button",
-    title: "New thread button",
+    title: msg("New thread button"),
     to: "/settings/general",
-    searchTerms: ["no project scratch default picker choose project sidebar shortcut"],
+    searchTerms: [msg("no project scratch default picker choose project sidebar shortcut")],
   },
   {
     id: "working-shelf",
     title: msg("Working section"),
-    to: "/settings/general",
+    to: "/settings/workspace",
     searchTerms: [msg("hide fold running monitoring threads inbox sidebar shelf")],
   },
   {
     id: "needs-you-button",
     title: msg("Needs you button"),
-    to: "/settings/general",
+    to: "/settings/workspace",
     searchTerms: [
       msg("inbox waiting attention approvals questions failed unread done sidebar count"),
     ],
@@ -909,7 +1007,7 @@ const SETTINGS_SEARCH_ITEMS = [
   {
     id: "thread-notifications",
     title: msg("Thread notifications"),
-    to: "/settings/general",
+    to: "/settings/notifications",
     searchTerms: [
       msg("Background turn chime"),
       msg("notification sound alert completion input approval desktop"),
@@ -918,7 +1016,7 @@ const SETTINGS_SEARCH_ITEMS = [
   {
     id: "in-app-notifications",
     title: msg("In-app notifications"),
-    to: "/settings/general",
+    to: "/settings/notifications",
     searchTerms: [msg("notification toast popup completion input approval failure")],
   },
   {
@@ -998,13 +1096,13 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "folded-skills",
     title: msg("Show skills when steps are collapsed"),
     to: "/settings/chat",
-    searchTerms: ["skill files chips folded steps instructions"],
+    searchTerms: [msg("skill files chips folded steps instructions")],
   },
   {
     id: "read-from-last-prompt",
-    title: "Start at my last prompt",
+    title: msg("Start at my last prompt"),
     to: "/settings/chat",
-    searchTerms: ["scroll position top bottom follow reply open chat return anchor read"],
+    searchTerms: [msg("scroll position top bottom follow reply open chat return anchor read")],
   },
   {
     id: "follow-up-behavior",
@@ -1236,21 +1334,21 @@ const SETTINGS_SEARCH_ITEMS = [
   {
     id: "workspace-tabs",
     title: msg("Tab bar"),
-    to: "/settings/general",
+    to: "/settings/workspace",
     searchTerms: [msg("tabs tab strip top bar workspace tabs hide header")],
   },
   {
     id: "workspace-tabs-new-thread",
     title: msg("New thread tab"),
     searchTerms: [msg("plus new tab button")],
-    to: "/settings/general",
+    to: "/settings/workspace",
     // Shown only while the tab bar is on, so search lands on the bar's switch.
     targetId: "workspace-tabs",
   },
   {
     id: "workspace-tabs-limit",
     title: msg("Tab limit"),
-    to: "/settings/general",
+    to: "/settings/workspace",
     searchTerms: [msg("maximum tabs close least recently used")],
     targetId: "workspace-tabs",
   },
@@ -1867,6 +1965,8 @@ const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScop
   "/settings/diagnostics": "environment",
   "/settings/projects": "project",
   "/settings/general": null,
+  "/settings/workspace": null,
+  "/settings/notifications": null,
   "/settings/voice": null,
   "/settings/appearance": null,
   "/settings/chat": null,
@@ -1912,6 +2012,8 @@ const MOVED_SECTION_ANCHORS: ReadonlyMap<string, SettingsPath> = new Map([
   ["authorized-clients", "/settings/access"],
   ["text-generation", "/settings/threads"],
   ["about", "/settings/about"],
+  ["notifications", "/settings/notifications"],
+  ["sidebar", "/settings/workspace"],
 ]);
 
 /** Where an old settings link now lives. Its anchor finds the page its row moved to. */
@@ -2073,12 +2175,24 @@ export function searchSettings(
       const displayedTitle = normalizeSearchText(translate(item.title));
       const navLabel = SETTINGS_NAV_LABELS[item.to];
       const displayedNavLabel = translate(navLabel);
+      const tabGroup = getSettingsTabGroup(item.to);
+      const groupHeading = settingsGroupHeadingForPath(item.to);
       const fields = [
         title,
         normalizeSearchText(SETTINGS_SECTION_LABELS[item.to]),
         displayedTitle,
         normalizeSearchText(translate(SETTINGS_SECTION_LABELS[item.to])),
+        normalizeSearchText(mFallback(navLabel)),
         normalizeSearchText(displayedNavLabel),
+        ...(tabGroup
+          ? [
+              normalizeSearchText(mFallback(tabGroup.label)),
+              normalizeSearchText(translate(tabGroup.label)),
+            ]
+          : []),
+        ...(groupHeading
+          ? [normalizeSearchText(groupHeading), normalizeSearchText(translate(groupHeading))]
+          : []),
         ...(item.searchTerms ?? []).map(normalizeSearchText),
         ...(item.searchTerms ?? []).map((term) => normalizeSearchText(translate(term))),
       ];

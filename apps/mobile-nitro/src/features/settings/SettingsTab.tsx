@@ -32,7 +32,13 @@ import { EnvironmentsScreen } from "./EnvironmentsScreen.tsx";
 import { LabsScreen } from "./LabsScreen.tsx";
 import { NavigationTabsScreen } from "./NavigationTabsScreen.tsx";
 import { NotificationsScreen } from "./NotificationsScreen.tsx";
-import { ChatScreen, GeneralScreen, KeyboardScreen, LanguageScreen } from "./PreferencePages.tsx";
+import {
+  ChatScreen,
+  GeneralScreen,
+  KeyboardScreen,
+  LanguageScreen,
+  WorkspaceScreen,
+} from "./PreferencePages.tsx";
 import { ProjectScreen, ProjectsScreen } from "./ProjectsScreen.tsx";
 import { ProvidersScreen } from "./ProvidersScreen.tsx";
 import { ScheduledTaskBranchScreen, ScheduledTaskThreadScreen } from "./ScheduledTaskPickers.tsx";
@@ -64,6 +70,7 @@ const StandardNotificationsScreen = standardSettings(NotificationsScreen);
 const StandardGeneralScreen = standardSettings(GeneralScreen);
 const StandardLanguageScreen = standardSettings(LanguageScreen);
 const StandardAppearanceScreen = standardSettings(AppearanceScreen);
+const StandardWorkspaceScreen = standardSettings(WorkspaceScreen);
 const StandardThreadRowsScreen = standardSettings(ThreadRowsScreen);
 const StandardNavigationTabsScreen = standardSettings(NavigationTabsScreen);
 const StandardChatScreen = standardSettings(ChatScreen);
@@ -138,6 +145,12 @@ export function SettingsTab() {
         component={StandardAppearanceScreen}
         getId={() => "Appearance"}
         options={{ title: m(msg("Appearance")) }}
+      />
+      <SettingsStack.Screen
+        name="Workspace"
+        component={StandardWorkspaceScreen}
+        getId={() => "Workspace"}
+        options={{ title: m(msg("Workspace")) }}
       />
       <SettingsStack.Screen
         name="ThreadRows"

@@ -1,4 +1,5 @@
-import { CheckIcon, ChevronRightIcon, CopyIcon, RefreshCwIcon, SparklesIcon } from "lucide-react";
+import { BookOpenIcon, CheckIcon, ChevronRightIcon, CopyIcon, RefreshCwIcon } from "lucide-react";
+import { useGT } from "gt-react";
 import type { SkillInventory, SkillInventoryInstallation } from "@t3tools/contracts";
 import * as Option from "effect/Option";
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
@@ -73,6 +74,7 @@ function StatusLine({ children, tone }: { children: string; tone?: "error" }) {
 }
 
 export function SkillsSettings() {
+  const gt = useGT();
   const searchableSetting = useSearchableSetting();
   const { environments } = useEnvironments();
   const [query, setQuery] = useState("");
@@ -82,32 +84,29 @@ export function SkillsSettings() {
     <SettingsPageContainer>
       <SettingsSection
         id={searchableSetting("skills").id}
-        title="Skills"
-        icon={<SparklesIcon className="size-4 text-muted-foreground" />}
+        title={gt`Skills`}
+        description={gt`Global skills discovered by Codex and Claude on each connected computer. Paths refer to the computer where the skill is installed.`}
+        icon={<BookOpenIcon className="size-4 text-muted-foreground" />}
         headerAction={
           <Button size="xs" variant="ghost" onClick={() => setRefreshKey((value) => value + 1)}>
             <RefreshCwIcon className="size-3.5" />
-            Refresh all
+            {gt`Refresh all`}
           </Button>
         }
       >
-        <div className="space-y-2.5 px-3 pb-3 sm:px-4">
-          <p className="max-w-xl text-[13px] leading-[1.45] text-muted-foreground/80">
-            Global skills discovered by Codex and Claude on each connected computer. Paths refer to
-            the computer where the skill is installed.
-          </p>
+        <div className="px-3 py-3 sm:px-4">
           <Input
             type="search"
             nativeInput
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search skills, harnesses, or paths"
-            aria-label="Search skills"
+            placeholder={gt`Search skills, harnesses, or paths`}
+            aria-label={gt`Search skills`}
             className="max-w-sm"
           />
         </div>
 
-        <div className="divide-y divide-border/50 border-t border-border/50">
+        <div className="divide-y divide-border/50">
           {environments.map((environment) => (
             <EnvironmentSkillInventory
               key={environment.environmentId}

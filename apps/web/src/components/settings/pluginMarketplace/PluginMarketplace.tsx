@@ -773,11 +773,9 @@ export function PluginMarketplace({
 
   return (
     <SettingsPageContainer className="max-w-5xl gap-8">
-      <header className="space-y-5 px-1 sm:px-0">
+      <header className="space-y-4 px-1 sm:px-0">
         <div className="space-y-1">
-          <h1 className="text-balance font-semibold text-3xl tracking-tight text-foreground">
-            Plugins
-          </h1>
+          <h2 className="text-base font-semibold text-foreground">Marketplace</h2>
           <p className="max-w-[68ch] text-pretty text-base/7 text-muted-foreground sm:text-sm/6">
             Browse and manage Codex, Claude Code, and Cursor plugins, and the apps, MCP servers, and
             skills they bring.

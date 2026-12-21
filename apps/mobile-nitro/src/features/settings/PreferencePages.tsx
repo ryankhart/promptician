@@ -1,6 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { nativeLanguageName, SYSTEM_LANGUAGE } from "@t3tools/client-runtime/locales";
 import type { SidebarProjectGroupingMode } from "@t3tools/contracts";
+import type { ToolCallVisibility } from "@t3tools/contracts/settings";
 import { msg, type Msg } from "gt-i18n";
 import { Platform } from "nitro-ui-core";
 import { type StackNavigationProp, useNavigation } from "nitro-ui-navigation";
@@ -119,6 +120,34 @@ export function GeneralScreen() {
           onPress={() => navigation.navigate("Language")}
         />
       </GroupedSection>
+      <GroupedSection title={m(msg("New threads"))}>
+        <ToggleRow
+          title={m(msg("Use last project"))}
+          description={m(msg("Start new threads in the last project you used on this device."))}
+          value={preferences.useLastProjectForNewThreads}
+          onChange={(useLastProjectForNewThreads) =>
+            void savePreferences({ useLastProjectForNewThreads })
+          }
+        />
+      </GroupedSection>
+    </SettingsPage>
+  );
+}
+
+export function WorkspaceScreen() {
+  const m = useMessages();
+  const navigation = useNavigation<StackNavigationProp<SettingsRoutes>>();
+  const preferences = useAtomValue(preferencesAtom);
+  return (
+    <SettingsPage>
+      <GroupedSection title={m(msg("Navigation"))}>
+        <GroupedRow
+          icon="line.3.horizontal"
+          title={m(msg("Navigation tabs"))}
+          chevron
+          onPress={() => navigation.navigate("NavigationTabs")}
+        />
+      </GroupedSection>
       <GroupedSection
         title={m(msg("Project grouping"))}
         footer={m(msg("Used by Settings → Projects."))}
@@ -147,14 +176,12 @@ export function GeneralScreen() {
           onChange={(workingShelfEnabled) => void savePreferences({ workingShelfEnabled })}
         />
       </GroupedSection>
-      <GroupedSection title={m(msg("New threads"))}>
-        <ToggleRow
-          title={m(msg("Use last project"))}
-          description={m(msg("Start new threads in the last project you used on this device."))}
-          value={preferences.useLastProjectForNewThreads}
-          onChange={(useLastProjectForNewThreads) =>
-            void savePreferences({ useLastProjectForNewThreads })
-          }
+      <GroupedSection title={m(msg("Thread list"))}>
+        <GroupedRow
+          icon="text.alignleft"
+          title={m(msg("Thread rows"))}
+          chevron
+          onPress={() => navigation.navigate("ThreadRows")}
         />
       </GroupedSection>
     </SettingsPage>
@@ -202,6 +229,16 @@ const FOLLOW_UP_OPTIONS: ReadonlyArray<{
   },
 ];
 
+const TOOL_CALL_VISIBILITY_OPTIONS: ReadonlyArray<{
+  readonly value: ToolCallVisibility;
+  readonly label: string | Msg;
+}> = [
+  { value: "showAll", label: msg("Show all") },
+  { value: "hideSuccessful", label: msg("Hide successful") },
+  { value: "hideAll", label: msg("Hide all") },
+  { value: "zen", label: msg({ context: "tool call visibility: only final answers" })`Zen` },
+];
+
 export function ChatScreen() {
   const m = useMessages();
   const preferences = useAtomValue(preferencesAtom);
@@ -222,6 +259,31 @@ export function ChatScreen() {
       <Note>
         {m(msg("Long-press on send, which uses the other option once, is not available yet."))}
       </Note>
+      <GroupedSection title={m(msg("Tool calls in chat"))}>
+        {TOOL_CALL_VISIBILITY_OPTIONS.map((option) => (
+          <ChoiceRow
+            key={option.value}
+            title={m(option.label)}
+            selected={preferences.toolCallVisibility === option.value}
+            onPress={() => void savePreferences({ toolCallVisibility: option.value })}
+          />
+        ))}
+      </GroupedSection>
+      <Note>
+        {m(
+          msg(
+            "Hide the commands, edits, and searches agents run. Hide successful keeps failures. Zen shows only final answers. Approvals, questions, and errors always show.",
+          ),
+        )}
+      </Note>
+      <GroupedSection title={m(msg("Reading replies"))}>
+        <ToggleRow
+          title={m(msg("Show skills when steps are collapsed"))}
+          description={m(msg("Tap a skill to open its instructions without expanding the steps."))}
+          value={preferences.showFoldedSkills}
+          onChange={(enabled) => void savePreferences({ showFoldedSkills: enabled })}
+        />
+      </GroupedSection>
       <GroupedSection title={m(msg({ context: "settings section for haptic feedback" })`Feedback`)}>
         <ToggleRow
           title={m(msg("Streaming haptics"))}

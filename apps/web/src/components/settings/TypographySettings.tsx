@@ -285,6 +285,38 @@ function WordWrapRow() {
   );
 }
 
+function MathRenderingRow() {
+  const gt = useGT();
+  const searchableSetting = useSearchableSetting();
+  const settings = useScopedSettings();
+  const updateSettings = useUpdateScopedSettings();
+  return (
+    <SettingsRow
+      {...searchableSetting("math-rendering")}
+      description={gt`Typeset LaTeX math, such as $x^2$ or \\[x^2\\], in messages and Markdown previews. The composer keeps TeX source editable.`}
+      resetAction={
+        settings.mathRenderingEnabled !== DEFAULT_UNIFIED_SETTINGS.mathRenderingEnabled ? (
+          <SettingResetButton
+            ariaLabel={gt`Reset math rendering to default`}
+            onClick={() =>
+              updateSettings({
+                mathRenderingEnabled: DEFAULT_UNIFIED_SETTINGS.mathRenderingEnabled,
+              })
+            }
+          />
+        ) : null
+      }
+      control={
+        <Switch
+          checked={settings.mathRenderingEnabled}
+          onCheckedChange={(checked) => updateSettings({ mathRenderingEnabled: Boolean(checked) })}
+          aria-label={gt`Render math`}
+        />
+      }
+    />
+  );
+}
+
 function FontSettingsGroup() {
   return (
     <>
@@ -374,6 +406,7 @@ export function TypographySection() {
     <SettingsSection id="typography" title={gt`Typography`}>
       {showAdvanced ? <FontSettingsGroup /> : <SimpleFontRows />}
       <WordWrapRow />
+      <MathRenderingRow />
       <AdvancedSettings
         targetIds={[searchableSetting("separate-fonts").id, searchableSetting("font-smoothing").id]}
       >

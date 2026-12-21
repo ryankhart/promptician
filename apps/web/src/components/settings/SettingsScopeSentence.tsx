@@ -59,17 +59,42 @@ import {
 } from "./settingsScopeAxis";
 import { useRenderedSettingsPathname } from "./useRenderedSettingsPathname";
 
-export const SETTINGS_DEVICE_ONLY_PATHS: ReadonlySet<string> = new Set([
+const SETTINGS_DEVICE_ONLY_PATHS: ReadonlySet<string> = new Set([
   "/settings/general",
   "/settings/appearance",
+  "/settings/workspace",
   "/settings/chat",
+  "/settings/notifications",
   "/settings/diffs",
+  "/settings/plugins",
+  "/settings/skills",
+  "/settings/computer-use",
+  "/settings/computer-history",
   "/settings/snap-shot",
   "/settings/connections",
   // Access picks its environment on the page itself.
   "/settings/access",
   "/settings/about",
+  "/settings/open-source-licenses",
 ]);
+
+export function isSettingsDeviceOnlyPath(pathname: string): boolean {
+  const normalized = pathname.replace(/\/+$/, "") || "/";
+  return SETTINGS_DEVICE_ONLY_PATHS.has(normalized) || normalized.startsWith("/settings/plugins/");
+}
+
+const SETTINGS_ENVIRONMENT_ONLY_PATHS: ReadonlySet<string> = new Set([
+  "/settings/keybindings",
+  "/settings/tools",
+  "/settings/secrets",
+  "/settings/diagnostics",
+  "/settings/labs",
+]);
+
+export function isSettingsEnvironmentOnlyPath(pathname: string): boolean {
+  const normalized = pathname.replace(/\/+$/, "") || "/";
+  return SETTINGS_ENVIRONMENT_ONLY_PATHS.has(normalized);
+}
 
 interface SettingsScopeMenuProps {
   readonly value: SettingsScopeSearch;
@@ -83,7 +108,7 @@ export function SettingsScopeSentence() {
   const scope = useOptionalSettingsScope();
   const pathname = useRenderedSettingsPathname();
   const { environments } = useEnvironments();
-  if (scope === null || SETTINGS_DEVICE_ONLY_PATHS.has(pathname)) return null;
+  if (scope === null || isSettingsDeviceOnlyPath(pathname)) return null;
   const props: SettingsScopeMenuProps = {
     value: scope.search,
     singleEnvironment: scope.singleEnvironment,
@@ -97,62 +122,87 @@ export function SettingsScopeSentence() {
   const environment = <EnvironmentScopeMenu {...props} />;
   const checkout = <CheckoutScopeMenu {...props} />;
   const onEnvironment = scope.search.machine || scope.scope.kind === "checkout";
+  if (scope.environmentOnly) {
+    return (
+      <div className="rounded-xl border border-border/55 bg-muted/25 px-3.5 py-2.5 sm:px-4">
+        <p className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-sm text-muted-foreground">
+          {onEnvironment ? (
+            <T context="settings scope sentence; variable is an environment menu">
+              <span className="flex min-w-0 flex-wrap items-center gap-1.5">
+                <span className="shrink-0">Applying settings on</span>
+                <Var>{environment}</Var>
+              </span>
+            </T>
+          ) : (
+            <T context="settings scope sentence; variable is an environment menu">
+              <span className="flex min-w-0 flex-wrap items-center gap-1.5">
+                <span className="shrink-0">Applying settings across</span>
+                <Var>{environment}</Var>
+              </span>
+            </T>
+          )}
+        </p>
+      </div>
+    );
+  }
   return (
-    <p className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 px-3 text-sm text-muted-foreground sm:px-4">
-      {onEnvironment && hasCheckouts ? (
-        <T context="settings scope sentence; each variable is a menu">
-          <span className="flex min-w-0 flex-wrap items-center gap-1.5">
-            <span className="shrink-0">Applying settings for</span>
-            <Var>{project}</Var>
-          </span>
-          <span className="flex min-w-0 flex-wrap items-center gap-1.5">
-            <span className="shrink-0">on</span>
-            <Var>{environment}</Var>
-          </span>
-          <span className="flex min-w-0 flex-wrap items-center gap-1.5">
-            <span className="shrink-0">in</span>
-            <Var>{checkout}</Var>
-          </span>
-        </T>
-      ) : onEnvironment ? (
-        <T context="settings scope sentence; each variable is a menu">
-          <span className="flex min-w-0 flex-wrap items-center gap-1.5">
-            <span className="shrink-0">Applying settings for</span>
-            <Var>{project}</Var>
-          </span>
-          <span className="flex min-w-0 flex-wrap items-center gap-1.5">
-            <span className="shrink-0">on</span>
-            <Var>{environment}</Var>
-          </span>
-        </T>
-      ) : hasCheckouts ? (
-        <T context="settings scope sentence; each variable is a menu">
-          <span className="flex min-w-0 flex-wrap items-center gap-1.5">
-            <span className="shrink-0">Applying settings for</span>
-            <Var>{project}</Var>
-          </span>
-          <span className="flex min-w-0 flex-wrap items-center gap-1.5">
-            <span className="shrink-0">across</span>
-            <Var>{environment}</Var>
-          </span>
-          <span className="flex min-w-0 flex-wrap items-center gap-1.5">
-            <span className="shrink-0">in</span>
-            <Var>{checkout}</Var>
-          </span>
-        </T>
-      ) : (
-        <T context="settings scope sentence; each variable is a menu">
-          <span className="flex min-w-0 flex-wrap items-center gap-1.5">
-            <span className="shrink-0">Applying settings for</span>
-            <Var>{project}</Var>
-          </span>
-          <span className="flex min-w-0 flex-wrap items-center gap-1.5">
-            <span className="shrink-0">across</span>
-            <Var>{environment}</Var>
-          </span>
-        </T>
-      )}
-    </p>
+    <div className="rounded-xl border border-border/55 bg-muted/25 px-3.5 py-2.5 sm:px-4">
+      <p className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-sm text-muted-foreground">
+        {onEnvironment && hasCheckouts ? (
+          <T context="settings scope sentence; each variable is a menu">
+            <span className="flex min-w-0 flex-wrap items-center gap-1.5">
+              <span className="shrink-0">Applying settings for</span>
+              <Var>{project}</Var>
+            </span>
+            <span className="flex min-w-0 flex-wrap items-center gap-1.5">
+              <span className="shrink-0">on</span>
+              <Var>{environment}</Var>
+            </span>
+            <span className="flex min-w-0 flex-wrap items-center gap-1.5">
+              <span className="shrink-0">in</span>
+              <Var>{checkout}</Var>
+            </span>
+          </T>
+        ) : onEnvironment ? (
+          <T context="settings scope sentence; each variable is a menu">
+            <span className="flex min-w-0 flex-wrap items-center gap-1.5">
+              <span className="shrink-0">Applying settings for</span>
+              <Var>{project}</Var>
+            </span>
+            <span className="flex min-w-0 flex-wrap items-center gap-1.5">
+              <span className="shrink-0">on</span>
+              <Var>{environment}</Var>
+            </span>
+          </T>
+        ) : hasCheckouts ? (
+          <T context="settings scope sentence; each variable is a menu">
+            <span className="flex min-w-0 flex-wrap items-center gap-1.5">
+              <span className="shrink-0">Applying settings for</span>
+              <Var>{project}</Var>
+            </span>
+            <span className="flex min-w-0 flex-wrap items-center gap-1.5">
+              <span className="shrink-0">across</span>
+              <Var>{environment}</Var>
+            </span>
+            <span className="flex min-w-0 flex-wrap items-center gap-1.5">
+              <span className="shrink-0">in</span>
+              <Var>{checkout}</Var>
+            </span>
+          </T>
+        ) : (
+          <T context="settings scope sentence; each variable is a menu">
+            <span className="flex min-w-0 flex-wrap items-center gap-1.5">
+              <span className="shrink-0">Applying settings for</span>
+              <Var>{project}</Var>
+            </span>
+            <span className="flex min-w-0 flex-wrap items-center gap-1.5">
+              <span className="shrink-0">across</span>
+              <Var>{environment}</Var>
+            </span>
+          </T>
+        )}
+      </p>
+    </div>
   );
 }
 

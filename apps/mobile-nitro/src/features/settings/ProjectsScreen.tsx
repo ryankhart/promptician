@@ -73,7 +73,7 @@ export function ProjectsScreen() {
         <Note>{m(msg("Connect an environment with projects to manage them."))}</Note>
       ) : null}
       {open.length > 0 ? (
-        <GroupedSection footer={m(msg("Grouped as Settings → General says."))}>
+        <GroupedSection footer={m(msg("Grouped as Settings → Workspace says."))}>
           {open.map(row)}
         </GroupedSection>
       ) : null}

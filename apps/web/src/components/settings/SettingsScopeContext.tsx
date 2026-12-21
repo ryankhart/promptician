@@ -66,7 +66,11 @@ function useMemberProjectFiles(scope: ReturnType<typeof resolveSettingsScope>) {
   );
 }
 
-function useResolvedSettingsScope(rawSearch: SettingsScopeSearch, singleEnvironment: boolean) {
+function useResolvedSettingsScope(
+  rawSearch: SettingsScopeSearch,
+  singleEnvironment: boolean,
+  environmentOnly: boolean,
+) {
   const groups = useSettingsProjectGroups();
   const catalogEntries = useAtomValue(environmentCatalog.catalogValueAtom).entries;
   const { environments: orderedEnvironments } = useEnvironments();
@@ -83,14 +87,19 @@ function useResolvedSettingsScope(rawSearch: SettingsScopeSearch, singleEnvironm
       : orderedEnvironments;
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const m = useMessages();
+  const baseSearch: SettingsScopeSearch = environmentOnly
+    ? rawSearch.machine
+      ? { machine: rawSearch.machine }
+      : {}
+    : rawSearch;
   const search = singleEnvironment
     ? selectSingleEnvironmentScope(
-        rawSearch,
-        resolveSettingsScope(rawSearch, groups, availableEnvironments, m),
+        baseSearch,
+        resolveSettingsScope(baseSearch, groups, availableEnvironments, m),
         availableEnvironments,
         primaryEnvironmentId,
       )
-    : rawSearch;
+    : baseSearch;
   const scope = resolveSettingsScope(search, groups, availableEnvironments, m);
   const projectFiles = useMemberProjectFiles(scope);
   const pendingWrites = useAtomValue(pendingScopedWritesAtom);
@@ -114,6 +123,7 @@ function useResolvedSettingsScope(rawSearch: SettingsScopeSearch, singleEnvironm
 const SettingsScopeContext = createContext<
   | (ReturnType<typeof useResolvedSettingsScope> & {
       singleEnvironment: boolean;
+      environmentOnly: boolean;
       deviceOnly: boolean;
       search: SettingsScopeSearch;
       selectScope: (next: SettingsScopeSearch) => void;
@@ -126,17 +136,26 @@ export function SettingsScopeProvider({
   onChange,
   children,
   singleEnvironment = false,
+  environmentOnly = false,
   deviceOnly = false,
 }: {
   singleEnvironment?: boolean;
+  /** The page has no project-scoped settings, so project/checkout scope controls are hidden. */
+  environmentOnly?: boolean;
   /** The page hides the scope picker, so its client settings save for this device. */
   deviceOnly?: boolean;
   search: SettingsScopeSearch;
   onChange: (next: SettingsScopeSearch) => void;
   children: ReactNode;
 }) {
-  const resolved = useResolvedSettingsScope(search, singleEnvironment);
-  const value = { ...resolved, singleEnvironment, deviceOnly, selectScope: onChange };
+  const resolved = useResolvedSettingsScope(search, singleEnvironment, environmentOnly);
+  const value = {
+    ...resolved,
+    singleEnvironment,
+    environmentOnly,
+    deviceOnly,
+    selectScope: onChange,
+  };
   return <SettingsScopeContext value={value}>{children}</SettingsScopeContext>;
 }
 

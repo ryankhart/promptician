@@ -1,5 +1,4 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { ToolCallVisibility } from "@t3tools/contracts/settings";
 import {
   getMobileThemePreviewColors,
   MOBILE_THEME_OPTIONS,
@@ -42,7 +41,7 @@ import { MenuOverlay } from "../../ui/MenuButton.tsx";
 import { Pressable } from "../../ui/Pressable.tsx";
 import { ScrollPage } from "../../ui/ScrollPage.tsx";
 import { type Theme, themeFor, useTheme } from "../../ui/theme.ts";
-import { ChoiceRow, Note, ToggleRow } from "./controls.tsx";
+import { ChoiceRow, ToggleRow } from "./controls.tsx";
 
 const MODES: ReadonlyArray<{ readonly id: ThemePreference; readonly label: string | Msg }> = [
   { id: "auto", label: msg({ context: "appearance follows the system" })`System` },
@@ -56,16 +55,6 @@ const THEME_NAMES: Readonly<Record<string, string | Msg>> = {
   ember: msg({ context: "color theme name" })`Ember`,
   iris: msg({ context: "color theme name" })`Iris`,
 };
-
-const TOOL_CALL_VISIBILITY_OPTIONS: ReadonlyArray<{
-  readonly value: ToolCallVisibility;
-  readonly label: string | Msg;
-}> = [
-  { value: "showAll", label: msg("Show all") },
-  { value: "hideSuccessful", label: msg("Hide successful") },
-  { value: "hideAll", label: msg("Hide all") },
-  { value: "zen", label: msg({ context: "tool call visibility: only final answers" })`Zen` },
-];
 
 interface FontChoice<Id extends string> {
   readonly id: Id;
@@ -628,31 +617,6 @@ export function AppearanceScreen() {
           />
         </GroupedSection>
       ) : null}
-
-      <View key="tool-calls" layout={{ gap: 8 }}>
-        <GroupedSection title={m(msg("Tool calls in chat"))}>
-          <ToggleRow
-            title={m(msg("Show skills when steps are collapsed"))}
-            value={preferences.showFoldedSkills}
-            onChange={(enabled) => void savePreferences({ showFoldedSkills: enabled })}
-          />
-          {TOOL_CALL_VISIBILITY_OPTIONS.map((option) => (
-            <ChoiceRow
-              key={option.value}
-              title={m(option.label)}
-              selected={preferences.toolCallVisibility === option.value}
-              onPress={() => void savePreferences({ toolCallVisibility: option.value })}
-            />
-          ))}
-        </GroupedSection>
-        <Note>
-          {m(
-            msg(
-              "Hide the commands, edits, and searches agents run. Hide successful keeps failures. Zen shows only final answers. Approvals, questions, and errors always show.",
-            ),
-          )}
-        </Note>
-      </View>
 
       <GroupedSection
         key="text"

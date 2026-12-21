@@ -55,6 +55,19 @@ export function WorkspaceSettingsList() {
   );
 }
 
+function settingsSidebarParentTarget(routeName: string | null): string | null {
+  switch (routeName) {
+    case "SettingsLanguage":
+      return "SettingsOrganization";
+    case "SettingsNavigation":
+    case "SettingsThreadRows":
+    case "SettingsProjectGrouping":
+      return "SettingsWorkspace";
+    default:
+      return routeName;
+  }
+}
+
 function useSettingsListPlacement() {
   const sidebar = usePaneRole() === "sidebar";
   // The page open beside the list: the route right above the Settings tab's route. While
@@ -62,9 +75,11 @@ function useSettingsListPlacement() {
   // reopens on; otherwise returning shows it unselected for a frame before the page arrives.
   const selected = useNavigationState((state) => {
     const list = state.routes.findIndex((route) => route.name === "Settings");
-    return list < 0
-      ? rememberedSettingsPage(currentWorkspaceSelections())
-      : (state.routes[list + 1]?.name ?? null);
+    const routeName =
+      list < 0
+        ? rememberedSettingsPage(currentWorkspaceSelections())
+        : (state.routes[list + 1]?.name ?? null);
+    return settingsSidebarParentTarget(routeName);
   });
   return { sidebar, selected };
 }
@@ -138,6 +153,7 @@ function ConfiguredSettingsRouteScreen() {
 
   return (
     <SettingsList
+      showNotifications
       connections={[
         {
           id: "account",
@@ -148,12 +164,6 @@ function ConfiguredSettingsRouteScreen() {
           onPress: () => navigation.navigate("SettingsAuth"),
         },
         environmentsRow(gt`Environments`, Object.keys(savedConnectionsById).length),
-        {
-          id: "SettingsNotifications",
-          icon: "bell.badge",
-          label: gt`Notifications`,
-          target: "SettingsNotifications",
-        },
       ]}
     />
   );
@@ -165,19 +175,8 @@ function LocalSettingsRouteScreen() {
 
   return (
     <SettingsList
-      connections={[
-        environmentsRow(gt`Environments`, Object.keys(savedConnectionsById).length),
-        ...(Platform.OS === "android"
-          ? [
-              {
-                id: "SettingsNotifications",
-                icon: "bell.badge",
-                label: gt`Notifications`,
-                target: "SettingsNotifications",
-              } satisfies SettingsPageRow,
-            ]
-          : []),
-      ]}
+      showNotifications={Platform.OS === "android"}
+      connections={[environmentsRow(gt`Environments`, Object.keys(savedConnectionsById).length)]}
     />
   );
 }
@@ -193,7 +192,10 @@ function environmentsRow(label: string, count: number): SettingsPageRow {
   };
 }
 
-function SettingsList(props: { readonly connections: readonly SettingsListRow[] }) {
+function SettingsList(props: {
+  readonly connections: readonly SettingsListRow[];
+  readonly showNotifications: boolean;
+}) {
   const gt = useGT();
   const m = useMessages();
   // UIKit's scroll-edge material takes the scroll view's own color; like the chat list, match
@@ -206,12 +208,11 @@ function SettingsList(props: { readonly connections: readonly SettingsListRow[] 
   const workspace = useWorkspaceTabControls();
   const query = useWorkspaceTabsSelector((state) => state.tabs.settings.query) ?? "";
   const overflowRows = useOverflowRows();
-  const indexSections = useSettingsIndexSections();
-  const sections = filterSettingsSections(
-    [{ rows: overflowRows }, { title: gt`Connections`, rows: props.connections }, ...indexSections],
-    query,
-    m,
-  );
+  const indexSections = useSettingsIndexSections({
+    connections: props.connections,
+    showNotifications: props.showNotifications,
+  });
+  const sections = filterSettingsSections([{ rows: overflowRows }, ...indexSections], query, m);
 
   return (
     <View collapsable={false} className="flex-1">
@@ -252,7 +253,10 @@ function SettingsList(props: { readonly connections: readonly SettingsListRow[] 
   );
 }
 
-function useSettingsIndexSections(): SettingsListSection[] {
+function useSettingsIndexSections(input: {
+  readonly connections: readonly SettingsListRow[];
+  readonly showNotifications: boolean;
+}): SettingsListSection[] {
   const gt = useGT();
   const { selectedTargets, projectGroups, selectedProjectKey } = useSettingsEnvironmentFilter();
   const apkUpdateRow = useApkUpdateRow();
@@ -280,15 +284,18 @@ function useSettingsIndexSections(): SettingsListSection[] {
   ): SettingsPageRow => ({ id: target, icon, label, target, ...extra });
   const serverPage = (target: SettingsPageTarget, icon: SettingsPageRow["icon"], label: string) =>
     page(target, icon, label, { disabled: noServerTargets });
-  // The same pages and groups as Settings on web, minus what mobile has no setting for.
+  // Unified 5-group structure mirrored across desktop, mobile, and mobile-nitro.
   return [
     {
+      title: gt`Preferences`,
       rows: [
         page("SettingsOrganization", "gearshape", gt`General`),
         page("SettingsAppearance", "paintbrush", gt`Appearance`),
-        page("SettingsThreadRows", "text.alignleft", gt`Thread rows`),
+        page("SettingsWorkspace", "sidebar.left", gt`Workspace`),
         page("SettingsFollowUp", "bubble.left.and.bubble.right", gt`Chat`),
-        page("SettingsNavigation", "line.3.horizontal", gt`Navigation tabs`),
+        ...(input.showNotifications
+          ? [page("SettingsNotifications", "bell.badge", gt`Notifications`)]
+          : []),
         page("SettingsKeyboard", "keyboard", gt`Keyboard`),
         page("SettingsVoice", "mic", gt`Voice`),
       ],
@@ -319,12 +326,17 @@ function useSettingsIndexSections(): SettingsListSection[] {
       ],
     },
     {
+      title: gt`Connections`,
+      rows: input.connections,
+    },
+    {
+      title: gt`System`,
       rows: [
         serverPage("SettingsEnvironmentMaintenance", "arrow.clockwise", gt`Maintenance`),
+        page("SettingsArchive", "archivebox", gt`Archive`),
         page("SettingsLabs", "flask", gt`Labs`),
         ...(apkUpdateRow ? [apkUpdateRow] : []),
         page("SettingsAbout", "info.circle", gt`About`),
-        page("SettingsArchive", "archivebox", gt`Archive`),
       ],
     },
   ];

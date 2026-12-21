@@ -406,7 +406,7 @@ export function WorkspaceTabs({
           const toastId = toastManager.add({
             type: "info",
             title: gt`Tab bar hidden`,
-            description: gt`Turn it back on in Settings → General → Sidebar → Tab bar.`,
+            description: gt`Turn it back on in Settings → Workspace → Navigation → Tab bar.`,
             actionProps: {
               children: gt`Undo`,
               onClick: () => {

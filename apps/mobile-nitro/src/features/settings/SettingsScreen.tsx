@@ -33,7 +33,7 @@ import { NavigationBar } from "../../ui/NavigationBar.tsx";
 import { useSafeArea } from "../../ui/safeArea.ts";
 import { useTheme } from "../../ui/theme.ts";
 import { NOT_AVAILABLE_YET } from "./controls.tsx";
-import { useSettingsEnvironmentMenu } from "./EnvironmentPicker.tsx";
+import { useSettingsEnvironmentMenu, useSettingsScopeFilter } from "./EnvironmentPicker.tsx";
 import { NAVIGATION_TAB_ICONS } from "./NavigationTabsScreen.tsx";
 import { filterSettingsSections } from "./settingsSearch.ts";
 import { openAccount } from "./T3ConnectProfilePage.tsx";
@@ -90,10 +90,10 @@ function selectedSettingsRowId(detail: SelectedSplitDetail | null): string | nul
       return "general";
     case "Appearance":
       return "appearance";
+    case "Workspace":
     case "ThreadRows":
-      return "thread-rows";
     case "NavigationTabs":
-      return "navigation-tabs";
+      return "workspace";
     case "Chat":
       return "chat";
     case "Keyboard":
@@ -155,6 +155,7 @@ function settingsSections(input: {
   readonly accountLabel: string;
   readonly accountLoaded: boolean;
   readonly noServerTargets: boolean;
+  readonly selectedProjectLabel?: string;
   readonly m: MessageResolver;
 }): ReadonlyArray<SettingsListSection> {
   const m = input.m;
@@ -175,53 +176,7 @@ function settingsSections(input: {
   return [
     ...overflowSection,
     {
-      title: m(msg("Connections")),
-      rows: [
-        {
-          id: "account",
-          icon: "person.crop.circle",
-          title: m(msg("T3 Account")),
-          detail: input.accountLabel,
-          disabled: !input.accountLoaded,
-          terms: [
-            msg({ context: "settings search keyword" })`sign in`,
-            msg({ context: "settings search keyword" })`sign out`,
-            msg({ context: "settings search keyword" })`login`,
-            "clerk",
-            msg({ context: "settings search keyword" })`connect`,
-          ],
-          open: () => openAccount(),
-        },
-        {
-          id: "environments",
-          icon: "desktopcomputer",
-          title: m(msg("Environments")),
-          detail: String(input.environmentCount),
-          terms: [
-            msg({ context: "settings search keyword" })`servers`,
-            msg({ context: "settings search keyword" })`connections`,
-            msg({ context: "settings search keyword" })`pair`,
-            msg({ context: "settings search keyword" })`add environment`,
-            msg({ context: "settings search keyword" })`remote`,
-            "tailscale",
-          ],
-          open: openPage("Environments"),
-        },
-        {
-          id: "notifications",
-          icon: "bell.badge",
-          title: m(msg("Notifications")),
-          terms: [
-            msg({ context: "settings search keyword" })`push`,
-            msg({ context: "settings search keyword" })`alerts`,
-            msg({ context: "settings search keyword" })`live activity`,
-            msg({ context: "settings search keyword" })`agent activity`,
-          ],
-          open: openPage("Notifications"),
-        },
-      ],
-    },
-    {
+      title: m(msg("Preferences")),
       rows: [
         {
           id: "general",
@@ -230,10 +185,6 @@ function settingsSections(input: {
           terms: [
             msg({ context: "settings search keyword" })`language`,
             msg({ context: "settings search keyword" })`locale`,
-            msg({ context: "settings search keyword" })`project grouping`,
-            msg({ context: "settings search keyword" })`group projects`,
-            msg({ context: "settings search keyword" })`organization`,
-            msg({ context: "settings search keyword" })`working section`,
             msg({ context: "settings search keyword" })`use last project`,
             msg({ context: "settings search keyword" })`new threads`,
           ],
@@ -248,8 +199,6 @@ function settingsSections(input: {
             msg({ context: "settings search keyword" })`dark mode`,
             msg({ context: "settings search keyword" })`light mode`,
             msg({ context: "settings search keyword" })`colors`,
-            msg({ context: "settings search keyword" })`tool calls`,
-            msg({ context: "settings search keyword" })`zen`,
             msg({ context: "settings search keyword" })`font`,
             msg({ context: "settings search keyword" })`text size`,
             msg({ context: "settings search keyword" })`code size`,
@@ -260,11 +209,22 @@ function settingsSections(input: {
           open: openPage("Appearance"),
         },
         {
-          id: "thread-rows",
-          icon: "text.alignleft",
-          title: m(msg("Thread rows")),
+          id: "workspace",
+          icon: "sidebar.left",
+          title: m(msg("Workspace")),
           terms: [
+            msg({ context: "settings search keyword" })`navigation tabs`,
+            msg({ context: "settings search keyword" })`tab bar`,
+            msg({ context: "settings search keyword" })`tab order`,
+            msg({ context: "settings search keyword" })`bottom tabs`,
+            msg({ context: "settings search keyword" })`hide tab`,
+            msg({ context: "settings search keyword" })`issues tab`,
+            msg({ context: "settings search keyword" })`project grouping`,
+            msg({ context: "settings search keyword" })`group projects`,
+            msg({ context: "settings search keyword" })`organization`,
+            msg({ context: "settings search keyword" })`working section`,
             msg({ context: "settings search keyword" })`thread list`,
+            msg({ context: "settings search keyword" })`thread rows`,
             msg({ context: "settings search keyword" })`customize`,
             msg({ context: "settings search keyword" })`layout`,
             msg({ context: "settings search keyword" })`row layout`,
@@ -285,20 +245,7 @@ function settingsSections(input: {
             msg({ context: "settings search keyword" })`row height`,
             msg({ context: "settings search keyword" })`density`,
           ],
-          open: openPage("ThreadRows"),
-        },
-        {
-          id: "navigation-tabs",
-          icon: "line.3.horizontal",
-          title: m(msg("Navigation tabs")),
-          terms: [
-            msg({ context: "settings search keyword" })`tab bar`,
-            msg({ context: "settings search keyword" })`tab order`,
-            msg({ context: "settings search keyword" })`bottom tabs`,
-            msg({ context: "settings search keyword" })`hide tab`,
-            msg({ context: "settings search keyword" })`issues tab`,
-          ],
-          open: openPage("NavigationTabs"),
+          open: openPage("Workspace"),
         },
         {
           id: "chat",
@@ -309,12 +256,28 @@ function settingsSections(input: {
             msg({ context: "settings search keyword" })`queue`,
             msg({ context: "settings search keyword" })`steer`,
             msg({ context: "settings search keyword" })`while the agent is running`,
+            msg({ context: "settings search keyword" })`tool calls`,
+            msg({ context: "settings search keyword" })`zen`,
+            msg({ context: "settings search keyword" })`show skills`,
+            msg({ context: "settings search keyword" })`collapsed steps`,
             msg({ context: "settings search keyword" })`haptics`,
             msg({ context: "settings search keyword" })`streaming haptics`,
             msg({ context: "settings search keyword" })`vibration`,
             msg({ context: "settings search keyword" })`vibrate`,
           ],
           open: openPage("Chat"),
+        },
+        {
+          id: "notifications",
+          icon: "bell.badge",
+          title: m(msg("Notifications")),
+          terms: [
+            msg({ context: "settings search keyword" })`push`,
+            msg({ context: "settings search keyword" })`alerts`,
+            msg({ context: "settings search keyword" })`live activity`,
+            msg({ context: "settings search keyword" })`agent activity`,
+          ],
+          open: openPage("Notifications"),
         },
         {
           id: "keyboard",
@@ -399,6 +362,9 @@ function settingsSections(input: {
           id: "projects",
           icon: "folder",
           title: m(msg("Projects")),
+          ...(input.selectedProjectLabel === undefined
+            ? {}
+            : { detail: input.selectedProjectLabel }),
           terms: [
             msg({ context: "settings search keyword" })`project`,
             msg({ context: "settings search keyword" })`overview`,
@@ -440,6 +406,42 @@ function settingsSections(input: {
       ],
     },
     {
+      title: m(msg("Connections")),
+      rows: [
+        {
+          id: "account",
+          icon: "person.crop.circle",
+          title: m(msg("T3 Account")),
+          detail: input.accountLabel,
+          disabled: !input.accountLoaded,
+          terms: [
+            msg({ context: "settings search keyword" })`sign in`,
+            msg({ context: "settings search keyword" })`sign out`,
+            msg({ context: "settings search keyword" })`login`,
+            "clerk",
+            msg({ context: "settings search keyword" })`connect`,
+          ],
+          open: () => openAccount(),
+        },
+        {
+          id: "environments",
+          icon: "desktopcomputer",
+          title: m(msg("Environments")),
+          detail: String(input.environmentCount),
+          terms: [
+            msg({ context: "settings search keyword" })`servers`,
+            msg({ context: "settings search keyword" })`connections`,
+            msg({ context: "settings search keyword" })`pair`,
+            msg({ context: "settings search keyword" })`add environment`,
+            msg({ context: "settings search keyword" })`remote`,
+            "tailscale",
+          ],
+          open: openPage("Environments"),
+        },
+      ],
+    },
+    {
+      title: m(msg("System")),
       rows: [
         {
           id: "maintenance",
@@ -454,6 +456,17 @@ function settingsSections(input: {
             msg({ context: "settings search keyword" })`keep awake`,
           ],
           open: serverPage("maintenance"),
+        },
+        {
+          id: "archive",
+          icon: "archivebox",
+          title: m(msg("Archive")),
+          terms: [
+            msg({ context: "settings search keyword" })`archived`,
+            msg({ context: "settings search keyword" })`restore`,
+            msg({ context: "settings search keyword" })`unarchive`,
+          ],
+          open: openPage("Archive"),
         },
         {
           id: "labs",
@@ -488,17 +501,6 @@ function settingsSections(input: {
           ],
           open: openPage("About"),
         },
-        {
-          id: "archive",
-          icon: "archivebox",
-          title: m(msg("Archive")),
-          terms: [
-            msg({ context: "settings search keyword" })`archived`,
-            msg({ context: "settings search keyword" })`restore`,
-            msg({ context: "settings search keyword" })`unarchive`,
-          ],
-          open: openPage("Archive"),
-        },
       ],
     },
   ];
@@ -520,8 +522,14 @@ export function SettingsScreen() {
   const accountLoaded = useAtomValue(cloudAccountLoadedAtom);
   const preferences = useAtomValue(preferencesAtom);
   const environmentMenu = useSettingsEnvironmentMenu();
+  const { projectGroups, selectedProjectKey } = useSettingsScopeFilter();
   const m = useMessages();
   const [query, setQuery] = useState("");
+  const selectedProjectLabel =
+    selectedProjectKey === null
+      ? undefined
+      : (projectGroups.find((group) => group.key === selectedProjectKey)?.label ??
+        m(msg("Unavailable project")));
   const overflowTabs = overflowNavigationTabs(
     preferences.navigationTabOrder,
     preferences.hiddenNavigationTabs,
@@ -537,6 +545,7 @@ export function SettingsScreen() {
           : (account.email ?? m(msg("Signed in"))),
       accountLoaded,
       noServerTargets: environmentMenu.noServerTargets,
+      ...(selectedProjectLabel === undefined ? {} : { selectedProjectLabel }),
       m,
     }),
     query,

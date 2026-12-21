@@ -15,8 +15,12 @@ import {
 } from "../components/settings/SettingsScopeContext";
 import { useEnvironments } from "../state/environments";
 import { SettingsScopeNotice } from "../components/settings/SettingsScopeNotice";
-import { SETTINGS_DEVICE_ONLY_PATHS } from "../components/settings/SettingsScopeSentence";
+import {
+  isSettingsDeviceOnlyPath,
+  isSettingsEnvironmentOnlyPath,
+} from "../components/settings/SettingsScopeSentence";
 import { SettingsPageContainer } from "../components/settings/settingsLayout";
+import { SettingsPageTabs } from "../components/settings/SettingsPageTabs";
 import { useRenderedSettingsPathname } from "../components/settings/useRenderedSettingsPathname";
 import {
   retainSettingsScope,
@@ -28,6 +32,15 @@ import {
   isSettingsSearchScopeAvailable,
   movedSettingsPath,
 } from "../components/settings/settingsSearch";
+
+const RESTORE_DEVICE_DEFAULTS_PATHS: ReadonlySet<string> = new Set([
+  "/settings/general",
+  "/settings/appearance",
+  "/settings/workspace",
+  "/settings/chat",
+  "/settings/notifications",
+  "/settings/diffs",
+]);
 
 function RestoreDeviceDefaultsButton({ onRestored }: { onRestored: () => void }) {
   const { changedSettingLabels, restoreDefaults } = useSettingsRestore(onRestored);
@@ -113,7 +126,7 @@ function SettingsScopeBoundary({ pathname, children }: { pathname: string; child
       </SettingsScopeNotice>
     );
   }
-  if (SETTINGS_DEVICE_ONLY_PATHS.has(pathname) || pathname === "/settings/projects") {
+  if (isSettingsDeviceOnlyPath(pathname) || pathname === "/settings/projects") {
     return children;
   }
   if (scope.kind === "unavailable")
@@ -158,7 +171,7 @@ function SettingsContentLayout() {
           <header className="flex h-12 shrink-0 items-center gap-3 border-b ps-5 pe-2">
             <SettingsBreadcrumb pathname={pathname} />
             <div className="ms-auto flex shrink-0 items-center gap-1">
-              {pathname === "/settings/general" ? (
+              {RESTORE_DEVICE_DEFAULTS_PATHS.has(pathname) ? (
                 <RestoreDeviceDefaultsButton
                   onRestored={() => setRestoreSignal((value) => value + 1)}
                 />
@@ -166,6 +179,7 @@ function SettingsContentLayout() {
               <AppRouteModalClose />
             </div>
           </header>
+          <SettingsPageTabs pathname={pathname} />
           <div key={`${contentScopeKey}:${restoreSignal}`} className="min-h-0 flex flex-1 flex-col">
             <SettingsScopeBoundary pathname={pathname}>
               <Outlet />
@@ -190,7 +204,8 @@ function SettingsRouteLayout() {
         pathname === "/settings/secrets" ||
         pathname === "/settings/tools"
       }
-      deviceOnly={SETTINGS_DEVICE_ONLY_PATHS.has(pathname)}
+      environmentOnly={isSettingsEnvironmentOnlyPath(pathname)}
+      deviceOnly={isSettingsDeviceOnlyPath(pathname)}
       onChange={(next) => {
         // Send every axis so retain middleware recognizes "all" as an explicit target.
         void navigate({

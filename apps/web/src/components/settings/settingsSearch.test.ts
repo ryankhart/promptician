@@ -5,10 +5,13 @@ import { mFallback, type Msg } from "gt-react";
 import {
   filterAvailableSettingsSearchItems,
   getSettingsSearchTargetScope,
+  getSettingsTabGroup,
   getThreadAutoSettlementSearchAvailability,
   isSettingsSearchScopeAvailable,
+  movedSettingsPath,
   searchSettings,
   settingsNavGroups,
+  visibleSettingsTabs,
   SETTINGS_NAV_LABELS,
   SETTINGS_SECTION_LABELS,
   type SettingsSearchItem,
@@ -84,9 +87,10 @@ describe("searchSettings", () => {
     }
   });
 
-  it("shows the Tools page in nav and search only when an environment has the Labs MCP gateway on", () => {
+  it("shows MCP servers in Extensions tabs and search only when an environment has the Labs MCP gateway on", () => {
+    const extensionsGroup = getSettingsTabGroup("/settings/plugins")!;
     for (const enabled of [false, true]) {
-      const navPaths = settingsNavGroups(false, enabled).flatMap((group) => group.paths);
+      const tabPaths = visibleSettingsTabs(extensionsGroup, enabled).map((tab) => tab.to);
       const searchPaths = searchSettings(
         "mcp",
         filterAvailableSettingsSearchItems({
@@ -99,7 +103,7 @@ describe("searchSettings", () => {
           hasMcpGatewayEnvironment: enabled,
         }),
       ).map((item) => item.to);
-      expect(navPaths.includes("/settings/tools")).toBe(enabled);
+      expect(tabPaths.includes("/settings/tools")).toBe(enabled);
       expect(searchPaths.includes("/settings/tools")).toBe(enabled);
     }
   });
@@ -204,7 +208,11 @@ describe("searchSettings", () => {
       )
       .map((item) => item.id);
 
-    expect(blockedInAllScope).toEqual(["worktree-fast-checkout"]);
+    expect(blockedInAllScope).toEqual([
+      "prompt-completion-beta",
+      "catch-me-up-beta",
+      "worktree-fast-checkout",
+    ]);
   });
 
   it("opens commit and pull request writing targets from project and checkout scopes", () => {
@@ -227,6 +235,41 @@ describe("searchSettings", () => {
       id: "skills",
       to: "/settings/skills",
     });
+  });
+
+  it("redirects legacy General and Appearance anchors to Workspace, Notifications, and Chat", () => {
+    expect(movedSettingsPath("/settings/general", "notifications")).toBe("/settings/notifications");
+    expect(movedSettingsPath("/settings/general", "thread-notifications")).toBe(
+      "/settings/notifications",
+    );
+    expect(movedSettingsPath("/settings/general", "sidebar")).toBe("/settings/workspace");
+    expect(movedSettingsPath("/settings/general", "workspace-tabs")).toBe("/settings/workspace");
+    expect(movedSettingsPath("/settings/appearance", "sidebar-row-layout")).toBe(
+      "/settings/workspace",
+    );
+    expect(movedSettingsPath("/settings/appearance", "effort-display")).toBe("/settings/chat");
+    expect(settingsNavGroups(false).map((group) => group.paths)).toEqual([
+      [
+        "/settings/general",
+        "/settings/appearance",
+        "/settings/workspace",
+        "/settings/chat",
+        "/settings/notifications",
+        "/settings/keybindings",
+        "/settings/voice",
+      ],
+      [
+        "/settings/providers",
+        "/settings/threads",
+        "/settings/scheduled-tasks",
+        "/settings/plugins",
+        "/settings/browser",
+        "/settings/computer-use",
+      ],
+      ["/settings/projects", "/settings/source-control", "/settings/worktrees", "/settings/diffs"],
+      ["/settings/connections", "/settings/access"],
+      ["/settings/maintenance", "/settings/archived", "/settings/labs", "/settings/about"],
+    ]);
   });
 });
 
