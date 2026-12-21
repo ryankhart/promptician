@@ -314,6 +314,7 @@ export function NewThreadSettingsSection() {
 
 /** Phone-local, like desktop's own client setting of the same name. */
 export function NewThreadButtonSettingsSection() {
+  const gt = useGT();
   const savePreferences = useAtomCommand(saveMobilePreferences);
   const preferences = useAtomValue(mobilePreferencesAtom);
   const selected = AsyncResult.isSuccess(preferences)
@@ -322,11 +323,11 @@ export function NewThreadButtonSettingsSection() {
 
   return (
     <View className="gap-3">
-      <SettingsSection title="New thread button">
+      <SettingsSection title={gt`New thread button`}>
         {NEW_THREAD_BUTTON_TARGET_OPTIONS.map((option, index) => (
           <ListChoiceRow
             key={option.value}
-            label={option.label}
+            label={option.value === "pick-project" ? gt`Choose a project` : gt`No project`}
             selected={selected === option.value}
             separated={index > 0}
             disabled={selected === null}
@@ -335,8 +336,7 @@ export function NewThreadButtonSettingsSection() {
         ))}
       </SettingsSection>
       <Text className="px-2 text-sm text-foreground-muted">
-        What New thread starts on this device. With No project, tap No project at the top of the new
-        thread to pick a project instead. Servers without No project folders still show the picker.
+        {gt`What New thread starts on this device. With No project, tap No project at the top of the new thread to pick a project instead. Servers without No project folders still show the picker.`}
       </Text>
     </View>
   );
@@ -351,7 +351,7 @@ export function ReadFromLastPromptSettingsSection() {
     !AsyncResult.isSuccess(preferences) || preferences.value.readFromLastPrompt !== false;
 
   return (
-    <SettingsSection title="Reading replies">
+    <SettingsSection title={gt`Reading replies`}>
       <SettingsSwitchRow
         icon="doc.text"
         label={gt`Show skills when steps are collapsed`}
@@ -363,8 +363,8 @@ export function ReadFromLastPromptSettingsSection() {
       />
       <SettingsSwitchRow
         icon="arrow.up"
-        label="Start at my last prompt"
-        subtitle="Keeps the prompt you sent at the top while the reply is written below it, and opens a chat at its last prompt. Off: chats open at the bottom and follow the reply down."
+        label={gt`Start at my last prompt`}
+        subtitle={gt`Keeps the prompt you sent at the top while the reply is written below it, and opens a chat at its last prompt. Off: chats open at the bottom and follow the reply down.`}
         value={enabled}
         onValueChange={(value) => {
           void savePreferences({ readFromLastPrompt: value });

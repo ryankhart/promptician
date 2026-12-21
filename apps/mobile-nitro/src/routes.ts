@@ -314,6 +314,7 @@ export type SettingsRoutes = {
   General: undefined;
   Language: undefined;
   Appearance: undefined;
+  Workspace: undefined;
   ThreadRows: undefined;
   NavigationTabs: undefined;
   Chat: undefined;

@@ -153,7 +153,7 @@ export function PullRequestGuideTab({
             gt`Written before the latest push.`
           ) : (
             <>
-              {gt`Could not rewrite this guide. Check the review guide model in Settings → Source control.`}
+              {gt`Could not rewrite this guide. Check the review guide model in Settings → Source control & issues.`}
               <FailureDetails detail={failure} />
             </>
           )}

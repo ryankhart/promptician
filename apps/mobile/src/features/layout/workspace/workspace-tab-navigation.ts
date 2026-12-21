@@ -40,6 +40,9 @@ export function rememberedSettingsPage(selections: WorkspaceSelections): Setting
   ) {
     return "SettingsVoice";
   }
+  if (selections.settings === "SettingsProjectGrouping") {
+    return "SettingsWorkspace";
+  }
   return selections.settings && REMEMBERED_SETTINGS_PAGES.has(selections.settings)
     ? (selections.settings as SettingsPageTarget)
     : DEFAULT_SETTINGS_PAGE;

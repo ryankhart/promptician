@@ -1,14 +1,12 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { m as resolveMessage } from "~/i18n/messages";
 import { useAtomValue } from "@effect/atom-react";
-import { NotificationSettings } from "./NotificationSettings";
-import { SidebarNavigationSettings } from "./SidebarNavigationSettings";
 import { useHiddenNavigationEntries } from "../../hooks/useHiddenNavigationEntries";
 import { PRIVACY_POLICY_URL } from "../../legalLinks";
 import { CheckIcon } from "lucide-react";
 import { msg, T, useGT, useMessages, plural, part, type Msg } from "gt-react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import {
   type DesktopUpdateChannel,
   IDLE_COMPACTION_MODES,
@@ -16,18 +14,16 @@ import {
   globalIdleCompaction,
   ProviderDriverKind,
   type ProviderInstanceId,
-  type SidebarProjectGroupingMode,
 } from "@t3tools/contracts";
 import {
   DEFAULT_UNIFIED_SETTINGS,
   type DiffLayout,
+  type EffortDisplay,
   MAX_SIDEBAR_AUTO_SETTLE_AFTER_DAYS,
   MIN_SIDEBAR_AUTO_SETTLE_AFTER_DAYS,
   NewThreadButtonTarget,
-  TabLimit,
   type ResponseStreamingMode,
   type QuitConfirmationMode,
-  SidebarProjectSortOrder,
   ScreenReaderAnnouncements,
   ToolCallVisibility,
 } from "@t3tools/contracts/settings";
@@ -120,10 +116,6 @@ import {
   getChangedBrowserSettingLabels,
   getChangedTypographySettingLabels,
   hasChangedBackgroundActivitySettings,
-  isProjectGroupingEnabled,
-  projectGroupingModeFromToggle,
-  readLastEnabledProjectGroupingMode,
-  rememberEnabledProjectGroupingMode,
   syncAutoSettleDaysField,
 } from "./SettingsPanels.logic";
 import {
@@ -161,19 +153,16 @@ const RESPONSE_STREAMING_MODE_DESCRIPTIONS: Record<ResponseStreamingMode, string
   paragraph: msg("Each paragraph or code block appears as soon as it is complete."),
 };
 
-const SIDEBAR_PROJECT_SORT_ORDER_LABELS: Record<SidebarProjectSortOrder, string> = {
-  updated_at: msg("Last user message"),
-  created_at: msg("Created at"),
-  manual: msg("Manual"),
-};
-const isSidebarProjectSortOrder = Schema.is(SidebarProjectSortOrder);
-
 const NEW_THREAD_BUTTON_TARGET_LABELS: Record<NewThreadButtonTarget, string> = {
-  "pick-project": "Choose a project",
-  "no-project": "No project",
+  "pick-project": msg("Choose a project"),
+  "no-project": msg("No project"),
 };
 const isNewThreadButtonTarget = Schema.is(NewThreadButtonTarget);
-const TAB_LIMIT_CHOICES = TabLimit.literals;
+
+const EFFORT_DISPLAY_LABELS: Record<EffortDisplay, string | Msg> = {
+  label: msg({ context: "show effort as a word" })`Word`,
+  bars: msg({ context: "show effort as bars" })`Bars`,
+};
 
 const TIMESTAMP_FORMAT_LABELS = {
   locale: msg("System default"),
@@ -899,8 +888,8 @@ export function useSettingsRestore(onRestored?: () => void) {
 }
 
 const AUTO_SETTLE_OPTIONS = [
-  { value: "off", label: "Off" },
-  { value: "all", label: "All threads" },
+  { value: "off", label: msg("Off") },
+  { value: "all", label: msg("All threads") },
 ] as const;
 
 type AutoSettleMode = (typeof AUTO_SETTLE_OPTIONS)[number]["value"];
@@ -1028,88 +1017,26 @@ function StalledTurnFlagRow() {
 export function GeneralSettingsPanel() {
   const gt = useGT();
   const m = useMessages();
-  const tabCountLabel = (count: number) =>
-    gt`${plural({ count }, { one: part`${{ count }} tab`, other: part`${{ count }} tabs` })}`;
   const setting = useSearchableSetting();
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
-  const lastEnabledProjectGroupingMode = useRef<SidebarProjectGroupingMode>(
-    readLastEnabledProjectGroupingMode(),
-  );
   const languageValue = SUPPORTED_LOCALES.includes(settings.language)
     ? settings.language
     : SYSTEM_LANGUAGE;
 
   return (
     <SettingsPageContainer>
-      <SettingsSection id="notifications" title={gt`Notifications`}>
-        <NotificationSettings />
+      <SettingsSection id="display" title={gt`Language & time`}>
         <SettingsRow
-          {...setting("in-app-notifications")}
-          description={
-            <T>
-              Show a toast when another thread finishes, fails, or needs input or approval while
-              this app has focus.
-            </T>
-          }
-          control={
-            <Switch
-              checked={settings.inAppNotificationsEnabled}
-              onCheckedChange={(checked) => updateSettings({ inAppNotificationsEnabled: checked })}
-              aria-label={gt`In-app notifications`}
-            />
-          }
-        />
-      </SettingsSection>
-
-      <SettingsSection id="sidebar" title={gt`Sidebar`}>
-        <SidebarNavigationSettings />
-        <SettingsRow
-          {...setting("project-grouping")}
-          description={<T>Combine matching repositories across environments.</T>}
+          {...setting("language")}
+          description={<T>System default follows your browser or OS language.</T>}
           resetAction={
-            settings.sidebarProjectGroupingMode !==
-            DEFAULT_UNIFIED_SETTINGS.sidebarProjectGroupingMode ? (
+            settings.language !== DEFAULT_UNIFIED_SETTINGS.language ? (
               <SettingResetButton
-                ariaLabel={gt`Reset project grouping to default`}
+                ariaLabel={gt`Reset language to default`}
                 onClick={() =>
                   updateSettings({
-                    sidebarProjectGroupingMode: DEFAULT_UNIFIED_SETTINGS.sidebarProjectGroupingMode,
-                  })
-                }
-              />
-            ) : null
-          }
-          control={
-            <Switch
-              checked={isProjectGroupingEnabled(settings.sidebarProjectGroupingMode)}
-              onCheckedChange={(checked) => {
-                if (!checked && settings.sidebarProjectGroupingMode !== "separate") {
-                  lastEnabledProjectGroupingMode.current = settings.sidebarProjectGroupingMode;
-                  rememberEnabledProjectGroupingMode(settings.sidebarProjectGroupingMode);
-                }
-                updateSettings({
-                  sidebarProjectGroupingMode: projectGroupingModeFromToggle(
-                    checked,
-                    lastEnabledProjectGroupingMode.current,
-                  ),
-                });
-              }}
-              aria-label={gt`Project grouping`}
-            />
-          }
-        />
-        <SettingsRow
-          {...setting("project-order")}
-          description={<T>Order of projects in the sidebar project picker and command palette.</T>}
-          resetAction={
-            settings.sidebarProjectSortOrder !==
-            DEFAULT_UNIFIED_SETTINGS.sidebarProjectSortOrder ? (
-              <SettingResetButton
-                ariaLabel={gt`Reset project order to default`}
-                onClick={() =>
-                  updateSettings({
-                    sidebarProjectSortOrder: DEFAULT_UNIFIED_SETTINGS.sidebarProjectSortOrder,
+                    language: DEFAULT_UNIFIED_SETTINGS.language,
                   })
                 }
               />
@@ -1117,22 +1044,27 @@ export function GeneralSettingsPanel() {
           }
           control={
             <Select
-              value={settings.sidebarProjectSortOrder}
+              value={languageValue}
               onValueChange={(value) => {
-                if (isSidebarProjectSortOrder(value)) {
-                  updateSettings({ sidebarProjectSortOrder: value });
+                if (value) {
+                  updateSettings({ language: value });
                 }
               }}
             >
-              <SelectTrigger size="sm" className="w-full sm:w-44" aria-label={gt`Project order`}>
+              <SelectTrigger size="sm" className="w-full sm:w-40" aria-label={gt`Language`}>
                 <SelectValue>
-                  {m(SIDEBAR_PROJECT_SORT_ORDER_LABELS[settings.sidebarProjectSortOrder])}
+                  {languageValue === SYSTEM_LANGUAGE
+                    ? m(TIMESTAMP_FORMAT_LABELS.locale)
+                    : nativeLanguageName(languageValue)}
                 </SelectValue>
               </SelectTrigger>
               <SelectPopup align="end" alignItemWithTrigger={false}>
-                {SidebarProjectSortOrder.literals.map((sortOrder) => (
-                  <SelectItem hideIndicator key={sortOrder} value={sortOrder}>
-                    {m(SIDEBAR_PROJECT_SORT_ORDER_LABELS[sortOrder])}
+                <SelectItem hideIndicator value={SYSTEM_LANGUAGE}>
+                  {m(TIMESTAMP_FORMAT_LABELS.locale)}
+                </SelectItem>
+                {SUPPORTED_LOCALES.map((locale) => (
+                  <SelectItem hideIndicator key={locale} value={locale}>
+                    {nativeLanguageName(locale)}
                   </SelectItem>
                 ))}
               </SelectPopup>
@@ -1140,12 +1072,56 @@ export function GeneralSettingsPanel() {
           }
         />
         <SettingsRow
+          {...setting("time-format")}
+          description={<T>System default follows your browser or OS clock preference.</T>}
+          resetAction={
+            settings.timestampFormat !== DEFAULT_UNIFIED_SETTINGS.timestampFormat ? (
+              <SettingResetButton
+                ariaLabel={gt`Reset time format to default`}
+                onClick={() =>
+                  updateSettings({
+                    timestampFormat: DEFAULT_UNIFIED_SETTINGS.timestampFormat,
+                  })
+                }
+              />
+            ) : null
+          }
+          control={
+            <Select
+              value={settings.timestampFormat}
+              onValueChange={(value) => {
+                if (value === "locale" || value === "12-hour" || value === "24-hour") {
+                  updateSettings({ timestampFormat: value });
+                }
+              }}
+            >
+              <SelectTrigger size="sm" className="w-full sm:w-40" aria-label={gt`Timestamp format`}>
+                <SelectValue>{m(TIMESTAMP_FORMAT_LABELS[settings.timestampFormat])}</SelectValue>
+              </SelectTrigger>
+              <SelectPopup align="end" alignItemWithTrigger={false}>
+                <SelectItem hideIndicator value="locale">
+                  {m(TIMESTAMP_FORMAT_LABELS.locale)}
+                </SelectItem>
+                <SelectItem hideIndicator value="12-hour">
+                  {m(TIMESTAMP_FORMAT_LABELS["12-hour"])}
+                </SelectItem>
+                <SelectItem hideIndicator value="24-hour">
+                  {m(TIMESTAMP_FORMAT_LABELS["24-hour"])}
+                </SelectItem>
+              </SelectPopup>
+            </Select>
+          }
+        />
+      </SettingsSection>
+
+      <SettingsSection id="general-new-threads" title={gt`New threads`}>
+        <SettingsRow
           {...setting("new-thread-button")}
-          description="What New thread and its shortcut start. Shift+click still starts in the current project."
+          description={gt`What New thread and its shortcut start. Shift+click still starts in the current project.`}
           resetAction={
             settings.newThreadButtonTarget !== DEFAULT_UNIFIED_SETTINGS.newThreadButtonTarget ? (
               <SettingResetButton
-                ariaLabel="Reset new thread button to default"
+                ariaLabel={gt`Reset new thread button to default`}
                 onClick={() =>
                   updateSettings({
                     newThreadButtonTarget: DEFAULT_UNIFIED_SETTINGS.newThreadButtonTarget,
@@ -1163,168 +1139,23 @@ export function GeneralSettingsPanel() {
                 }
               }}
             >
-              <SelectTrigger size="sm" className="w-full sm:w-44" aria-label="New thread button">
+              <SelectTrigger
+                size="sm"
+                className="w-full sm:w-44"
+                aria-label={gt`New thread button`}
+              >
                 <SelectValue>
-                  {NEW_THREAD_BUTTON_TARGET_LABELS[settings.newThreadButtonTarget]}
+                  {m(NEW_THREAD_BUTTON_TARGET_LABELS[settings.newThreadButtonTarget])}
                 </SelectValue>
               </SelectTrigger>
               <SelectPopup align="end" alignItemWithTrigger={false}>
                 {NewThreadButtonTarget.literals.map((target) => (
                   <SelectItem hideIndicator key={target} value={target}>
-                    {NEW_THREAD_BUTTON_TARGET_LABELS[target]}
+                    {m(NEW_THREAD_BUTTON_TARGET_LABELS[target])}
                   </SelectItem>
                 ))}
               </SelectPopup>
             </Select>
-          }
-        />
-        <SettingsRow
-          {...setting("workspace-tabs")}
-          description={gt`Show open threads as tabs along the top of the window. When off, the top bar shows the project and thread title and the sidebar lists every thread.`}
-          resetAction={
-            settings.tabsEnabled !== DEFAULT_UNIFIED_SETTINGS.tabsEnabled ? (
-              <SettingResetButton
-                ariaLabel={gt`Reset tab bar to default`}
-                onClick={() =>
-                  updateSettings({ tabsEnabled: DEFAULT_UNIFIED_SETTINGS.tabsEnabled })
-                }
-              />
-            ) : null
-          }
-          control={
-            <Switch
-              checked={settings.tabsEnabled}
-              onCheckedChange={(checked) => updateSettings({ tabsEnabled: Boolean(checked) })}
-              aria-label={gt`Tab bar`}
-            />
-          }
-        />
-        {settings.tabsEnabled ? (
-          <>
-            <SettingsRow
-              {...setting("workspace-tabs-new-thread")}
-              description={gt`Show the New thread tab at the start of the tab bar. A new thread you haven't sent yet still gets a tab.`}
-              resetAction={
-                settings.tabsShowNewThreadTab !== DEFAULT_UNIFIED_SETTINGS.tabsShowNewThreadTab ? (
-                  <SettingResetButton
-                    ariaLabel={gt`Reset New thread tab to default`}
-                    onClick={() =>
-                      updateSettings({
-                        tabsShowNewThreadTab: DEFAULT_UNIFIED_SETTINGS.tabsShowNewThreadTab,
-                      })
-                    }
-                  />
-                ) : null
-              }
-              control={
-                <Switch
-                  checked={settings.tabsShowNewThreadTab}
-                  onCheckedChange={(checked) =>
-                    updateSettings({ tabsShowNewThreadTab: Boolean(checked) })
-                  }
-                  aria-label={gt`New thread tab`}
-                />
-              }
-            />
-            <SettingsRow
-              {...setting("workspace-tabs-limit")}
-              description={gt`When a new tab opens past the limit, close the least recently used tabs to get back to the limit. Pinned tabs and the current thread stay open.`}
-              resetAction={
-                settings.tabLimit !== DEFAULT_UNIFIED_SETTINGS.tabLimit ? (
-                  <SettingResetButton
-                    ariaLabel={gt`Reset tab limit to default`}
-                    onClick={() => updateSettings({ tabLimit: DEFAULT_UNIFIED_SETTINGS.tabLimit })}
-                  />
-                ) : null
-              }
-              control={
-                <Select
-                  value={settings.tabLimit === null ? "unlimited" : String(settings.tabLimit)}
-                  onValueChange={(value) => {
-                    if (value === "unlimited") {
-                      updateSettings({ tabLimit: null });
-                      return;
-                    }
-                    const limit = TAB_LIMIT_CHOICES.find((choice) => String(choice) === value);
-                    if (limit !== undefined) updateSettings({ tabLimit: limit });
-                  }}
-                >
-                  <SelectTrigger size="sm" className="w-full sm:w-44" aria-label={gt`Tab limit`}>
-                    <SelectValue>
-                      {settings.tabLimit === null
-                        ? gt`Unlimited`
-                        : tabCountLabel(settings.tabLimit)}
-                    </SelectValue>
-                  </SelectTrigger>
-                  <SelectPopup align="end" alignItemWithTrigger={false}>
-                    <SelectItem hideIndicator value="unlimited">
-                      {gt`Unlimited`}
-                    </SelectItem>
-                    {TAB_LIMIT_CHOICES.map((choice) => (
-                      <SelectItem hideIndicator key={choice} value={String(choice)}>
-                        {tabCountLabel(choice)}
-                      </SelectItem>
-                    ))}
-                  </SelectPopup>
-                </Select>
-              }
-            />
-          </>
-        ) : null}
-        <SettingsRow
-          {...setting("working-shelf")}
-          description={
-            <T>
-              Fold working and monitoring threads into a Working section. They return to the top of
-              the inbox when they need you. The boring sidebar in Labs has no Working section.
-            </T>
-          }
-          resetAction={
-            settings.sidebarWorkingShelfEnabled !==
-            DEFAULT_UNIFIED_SETTINGS.sidebarWorkingShelfEnabled ? (
-              <SettingResetButton
-                ariaLabel={gt`Reset working section to default`}
-                onClick={() =>
-                  updateSettings({
-                    sidebarWorkingShelfEnabled: DEFAULT_UNIFIED_SETTINGS.sidebarWorkingShelfEnabled,
-                  })
-                }
-              />
-            ) : null
-          }
-          control={
-            <Switch
-              checked={settings.sidebarWorkingShelfEnabled}
-              onCheckedChange={(checked) =>
-                updateSettings({ sidebarWorkingShelfEnabled: Boolean(checked) })
-              }
-              aria-label={gt`Working section`}
-            />
-          }
-        />
-        <SettingsRow
-          {...setting("needs-you-button")}
-          description={gt`A button with a count atop the sidebar listing every thread waiting on you, across all projects: questions and approvals first, then failed runs, then finished runs you haven't opened.`}
-          resetAction={
-            settings.sidebarNeedsYouEnabled !== DEFAULT_UNIFIED_SETTINGS.sidebarNeedsYouEnabled ? (
-              <SettingResetButton
-                ariaLabel={gt`Reset needs you button to default`}
-                onClick={() =>
-                  updateSettings({
-                    sidebarNeedsYouEnabled: DEFAULT_UNIFIED_SETTINGS.sidebarNeedsYouEnabled,
-                  })
-                }
-              />
-            ) : null
-          }
-          control={
-            <Switch
-              checked={settings.sidebarNeedsYouEnabled}
-              onCheckedChange={(checked) =>
-                updateSettings({ sidebarNeedsYouEnabled: Boolean(checked) })
-              }
-              aria-label={gt`Needs you button`}
-            />
           }
         />
       </SettingsSection>
@@ -1477,94 +1308,6 @@ export function GeneralSettingsPanel() {
         ) : null}
       </SettingsSection>
 
-      <SettingsSection id="display" title={gt`Display`}>
-        <SettingsRow
-          {...setting("language")}
-          description={<T>System default follows your browser or OS language.</T>}
-          resetAction={
-            settings.language !== DEFAULT_UNIFIED_SETTINGS.language ? (
-              <SettingResetButton
-                ariaLabel={gt`Reset language to default`}
-                onClick={() =>
-                  updateSettings({
-                    language: DEFAULT_UNIFIED_SETTINGS.language,
-                  })
-                }
-              />
-            ) : null
-          }
-          control={
-            <Select
-              value={languageValue}
-              onValueChange={(value) => {
-                if (value) {
-                  updateSettings({ language: value });
-                }
-              }}
-            >
-              <SelectTrigger size="sm" className="w-full sm:w-40" aria-label={gt`Language`}>
-                <SelectValue>
-                  {languageValue === SYSTEM_LANGUAGE
-                    ? m(TIMESTAMP_FORMAT_LABELS.locale)
-                    : nativeLanguageName(languageValue)}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectPopup align="end" alignItemWithTrigger={false}>
-                <SelectItem hideIndicator value={SYSTEM_LANGUAGE}>
-                  {m(TIMESTAMP_FORMAT_LABELS.locale)}
-                </SelectItem>
-                {SUPPORTED_LOCALES.map((locale) => (
-                  <SelectItem hideIndicator key={locale} value={locale}>
-                    {nativeLanguageName(locale)}
-                  </SelectItem>
-                ))}
-              </SelectPopup>
-            </Select>
-          }
-        />
-        <SettingsRow
-          {...setting("time-format")}
-          description={<T>System default follows your browser or OS clock preference.</T>}
-          resetAction={
-            settings.timestampFormat !== DEFAULT_UNIFIED_SETTINGS.timestampFormat ? (
-              <SettingResetButton
-                ariaLabel={gt`Reset time format to default`}
-                onClick={() =>
-                  updateSettings({
-                    timestampFormat: DEFAULT_UNIFIED_SETTINGS.timestampFormat,
-                  })
-                }
-              />
-            ) : null
-          }
-          control={
-            <Select
-              value={settings.timestampFormat}
-              onValueChange={(value) => {
-                if (value === "locale" || value === "12-hour" || value === "24-hour") {
-                  updateSettings({ timestampFormat: value });
-                }
-              }}
-            >
-              <SelectTrigger size="sm" className="w-full sm:w-40" aria-label={gt`Timestamp format`}>
-                <SelectValue>{m(TIMESTAMP_FORMAT_LABELS[settings.timestampFormat])}</SelectValue>
-              </SelectTrigger>
-              <SelectPopup align="end" alignItemWithTrigger={false}>
-                <SelectItem hideIndicator value="locale">
-                  {m(TIMESTAMP_FORMAT_LABELS.locale)}
-                </SelectItem>
-                <SelectItem hideIndicator value="12-hour">
-                  {m(TIMESTAMP_FORMAT_LABELS["12-hour"])}
-                </SelectItem>
-                <SelectItem hideIndicator value="24-hour">
-                  {m(TIMESTAMP_FORMAT_LABELS["24-hour"])}
-                </SelectItem>
-              </SelectPopup>
-            </Select>
-          }
-        />
-      </SettingsSection>
-
       <ExternalTerminalSetting />
     </SettingsPageContainer>
   );
@@ -1573,6 +1316,7 @@ export function GeneralSettingsPanel() {
 export function ChatSettingsPanel() {
   const setting = useSearchableSetting();
   const gt = useGT();
+  const m = useMessages();
   const modifierLabel = isMacPlatform(navigator.platform) ? "⌘" : "Ctrl";
   const sendShortcutOptions = [
     { value: "enter", label: "Enter" },
@@ -1660,6 +1404,66 @@ export function ChatSettingsPanel() {
             </Select>
           }
         />
+        <SettingsRow
+          {...setting("effort-display")}
+          description={gt`Show reasoning effort in the composer as its name, such as High, or as bars.`}
+          resetAction={
+            settings.effortDisplay !== DEFAULT_UNIFIED_SETTINGS.effortDisplay ? (
+              <SettingResetButton
+                ariaLabel={gt`Reset effort display to default`}
+                onClick={() =>
+                  updateSettings({ effortDisplay: DEFAULT_UNIFIED_SETTINGS.effortDisplay })
+                }
+              />
+            ) : null
+          }
+          control={
+            <div className="w-full sm:w-40">
+              <Select
+                value={settings.effortDisplay}
+                onValueChange={(value) => {
+                  if (value === "bars" || value === "label")
+                    updateSettings({ effortDisplay: value });
+                }}
+              >
+                <SelectTrigger size="sm" className="w-full min-w-0" aria-label={gt`Effort display`}>
+                  <SelectValue>{m(EFFORT_DISPLAY_LABELS[settings.effortDisplay])}</SelectValue>
+                </SelectTrigger>
+                <SelectPopup align="end" alignItemWithTrigger={false}>
+                  <SelectItem value="label">{gt`Word (default)`}</SelectItem>
+                  <SelectItem value="bars">{m(EFFORT_DISPLAY_LABELS.bars)}</SelectItem>
+                </SelectPopup>
+              </Select>
+            </div>
+          }
+        />
+        <SettingsRow
+          {...setting("composer-context")}
+          description={gt`Keep branch and worktree controls below the composer after a thread starts.`}
+          resetAction={
+            settings.persistComposerContextStrip !==
+            DEFAULT_UNIFIED_SETTINGS.persistComposerContextStrip ? (
+              <SettingResetButton
+                ariaLabel={gt`Reset composer context to default`}
+                onClick={() =>
+                  updateSettings({
+                    persistComposerContextStrip:
+                      DEFAULT_UNIFIED_SETTINGS.persistComposerContextStrip,
+                  })
+                }
+              />
+            ) : null
+          }
+          control={
+            <Switch
+              checked={settings.persistComposerContextStrip}
+              onCheckedChange={(checked) =>
+                updateSettings({ persistComposerContextStrip: Boolean(checked) })
+              }
+              aria-label={gt`Keep composer context visible in active threads`}
+            />
+          }
+        />
         <AdvancedSettings targetIds={[setting("skills-in-slash-menu").id]}>
           <SettingsRow
             {...setting("skills-in-slash-menu")}
@@ -1742,7 +1546,54 @@ export function ChatSettingsPanel() {
         />
       </SettingsSection>
 
-      <SettingsSection id="side-threads" title={gt`Subagents and side chats`}>
+      <SettingsSection id="activity" title={gt`Reading & activity`}>
+        <ToolCallVisibilityRow />
+        <SettingsRow
+          {...setting("folded-skills")}
+          description={gt`Select a skill to open its instructions without expanding the steps.`}
+          resetAction={
+            settings.showFoldedSkills !== DEFAULT_UNIFIED_SETTINGS.showFoldedSkills ? (
+              <SettingResetButton
+                ariaLabel={gt`Reset show skills when steps are collapsed to default`}
+                onClick={() =>
+                  updateSettings({ showFoldedSkills: DEFAULT_UNIFIED_SETTINGS.showFoldedSkills })
+                }
+              />
+            ) : null
+          }
+          control={
+            <Switch
+              checked={settings.showFoldedSkills}
+              onCheckedChange={(checked) => updateSettings({ showFoldedSkills: Boolean(checked) })}
+              aria-label={gt`Show skills when steps are collapsed`}
+            />
+          }
+        />
+        <SettingsRow
+          {...setting("read-from-last-prompt")}
+          description={gt`Keeps the prompt you sent at the top while the reply is written below it, and opens a chat at its last prompt. Off: chats open at the bottom and follow the reply down.`}
+          resetAction={
+            settings.readFromLastPrompt !== DEFAULT_UNIFIED_SETTINGS.readFromLastPrompt ? (
+              <SettingResetButton
+                ariaLabel={gt`Reset start at my last prompt to default`}
+                onClick={() =>
+                  updateSettings({
+                    readFromLastPrompt: DEFAULT_UNIFIED_SETTINGS.readFromLastPrompt,
+                  })
+                }
+              />
+            ) : null
+          }
+          control={
+            <Switch
+              checked={settings.readFromLastPrompt}
+              onCheckedChange={(checked) =>
+                updateSettings({ readFromLastPrompt: Boolean(checked) })
+              }
+              aria-label={gt`Start at my last prompt`}
+            />
+          }
+        />
         <SettingsRow
           {...setting("side-thread-open-target")}
           description={
@@ -1789,46 +1640,6 @@ export function ChatSettingsPanel() {
                 </SelectItem>
               </SelectPopup>
             </Select>
-          }
-        />
-      </SettingsSection>
-
-      <SettingsSection id="activity" title={gt`Activity`}>
-        <ToolCallVisibilityRow />
-        <SettingsRow
-          {...setting("folded-skills")}
-          description={gt`Select a skill to open its instructions without expanding the steps.`}
-          control={
-            <Switch
-              checked={settings.showFoldedSkills}
-              onCheckedChange={(checked) => updateSettings({ showFoldedSkills: Boolean(checked) })}
-              aria-label={gt`Show skills when steps are collapsed`}
-            />
-          }
-        />
-        <SettingsRow
-          {...setting("read-from-last-prompt")}
-          description="Keeps the prompt you sent at the top while the reply is written below it, and opens a chat at its last prompt. Off: chats open at the bottom and follow the reply down."
-          resetAction={
-            settings.readFromLastPrompt !== DEFAULT_UNIFIED_SETTINGS.readFromLastPrompt ? (
-              <SettingResetButton
-                ariaLabel="Reset start at my last prompt to default"
-                onClick={() =>
-                  updateSettings({
-                    readFromLastPrompt: DEFAULT_UNIFIED_SETTINGS.readFromLastPrompt,
-                  })
-                }
-              />
-            ) : null
-          }
-          control={
-            <Switch
-              checked={settings.readFromLastPrompt}
-              onCheckedChange={(checked) =>
-                updateSettings({ readFromLastPrompt: Boolean(checked) })
-              }
-              aria-label="Start at my last prompt"
-            />
           }
         />
       </SettingsSection>
@@ -2358,19 +2169,9 @@ export function ThreadsSettingsPanel() {
     <SettingsPageContainer>
       <ProjectDefaultsSettings category="general" />
 
-      {!isProjectScope ? (
-        <SettingsSection id="snooze" title={gt`Snooze`}>
-          <SnoozePresetsRow />
-        </SettingsSection>
-      ) : null}
-
-      {!isProjectScope ? (
-        <SettingsSection id="stalled-threads" title={gt`Stalled threads`}>
-          <StalledTurnFlagRow />
-        </SettingsSection>
-      ) : null}
-
-      <SettingsSection id="usage-limits" title={gt`Usage limits`}>
+      <SettingsSection id="usage-limits" title={gt`Lifecycle & recovery`}>
+        {!isProjectScope ? <SnoozePresetsRow /> : null}
+        {!isProjectScope ? <StalledTurnFlagRow /> : null}
         <SettingsRow
           serverScoped
           {...setting("auto-resume-limited-threads")}
@@ -2452,7 +2253,6 @@ export function ThreadsSettingsPanel() {
             }
             control={
               <Select<AutoSettleMode>
-                items={AUTO_SETTLE_OPTIONS}
                 value={mixedAutoSettle ? null : autoSettleMode}
                 onValueChange={changeAutoSettleMode}
               >
@@ -2461,12 +2261,19 @@ export function ThreadsSettingsPanel() {
                   className="w-full sm:w-56"
                   aria-label={gt`Auto-settle inactive threads`}
                 >
-                  <SelectValue placeholder={mixedAutoSettle ? gt`Mixed` : undefined} />
+                  <SelectValue placeholder={mixedAutoSettle ? gt`Mixed` : undefined}>
+                    {mixedAutoSettle
+                      ? null
+                      : messages(
+                          AUTO_SETTLE_OPTIONS.find((option) => option.value === autoSettleMode)
+                            ?.label ?? msg("Off"),
+                        )}
+                  </SelectValue>
                 </SelectTrigger>
                 <SelectPopup align="end" alignItemWithTrigger={false}>
                   {AUTO_SETTLE_OPTIONS.map(({ value, label }) => (
                     <SelectItem key={value} value={value}>
-                      {label}
+                      {messages(label)}
                     </SelectItem>
                   ))}
                 </SelectPopup>

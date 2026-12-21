@@ -50,6 +50,7 @@ export function NotificationSettings() {
     setBusy(true);
     try {
       if (value === "sound") unlockNotificationAudio();
+      let blocked = false;
       if (
         value !== "chime" &&
         hasDesktopNotifications(value) &&
@@ -57,20 +58,21 @@ export function NotificationSettings() {
       ) {
         const permission = await requestBrowserNotificationPermission().catch(() => "unsupported");
         if (permission !== "granted") {
+          blocked = true;
           setMessage(
             permission === "unsupported"
               ? gt`Notifications are unavailable in this browser. Sound only is still available.`
               : gt`Allow notifications in your browser or system settings, then choose this option again. Sound only is still available.`,
           );
-          return;
         }
       }
-      await updateClientSettings((current) => threadAlertPatch(current, value));
+      if (!blocked) {
+        await updateClientSettings((current) => threadAlertPatch(current, value));
+      }
     } catch {
       setMessage(gt`Setting not saved`);
-    } finally {
-      setBusy(false);
     }
+    setBusy(false);
   }
 
   async function test() {
@@ -135,9 +137,9 @@ export function NotificationSettings() {
       }
     >
       {settings.enabled && (
-        <div className="grid gap-x-6 gap-y-3 pt-2 sm:grid-cols-2">
+        <div className="mt-2 grid gap-x-6 gap-y-2.5 border-t border-border/50 pt-3 sm:grid-cols-2">
           {(Object.keys(events) as Array<keyof typeof events>).map((event) => (
-            <label key={event} className="flex items-center gap-2 text-sm">
+            <label key={event} className="flex items-center gap-2 text-xs text-foreground">
               <Switch
                 checked={settings.events[event]}
                 onCheckedChange={(checked) =>
@@ -152,7 +154,7 @@ export function NotificationSettings() {
               {events[event]}
             </label>
           ))}
-          <label className="flex items-center gap-2 text-sm sm:col-span-2">
+          <label className="flex items-center gap-2 text-xs text-foreground sm:col-span-2">
             <Switch
               checked={settings.showContext}
               onCheckedChange={(checked) =>

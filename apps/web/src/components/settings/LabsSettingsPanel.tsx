@@ -37,8 +37,7 @@ export function LabsSettingsPanel() {
   const gt = useGT();
   return (
     <SettingsPageContainer>
-      <SettingsSection id="beta" title={gt`Beta`}>
-        <BoringSidebarRow />
+      <SettingsSection id="beta" title={gt`Environment features`}>
         {/* Clerk is only mounted when this build has T3 Connect. */}
         {hasCloudPublicConfig() ? <GuestLinksRowWithSignIn /> : <GuestLinksRow />}
         <LinkedEnvironmentsRow />
@@ -51,6 +50,9 @@ export function LabsSettingsPanel() {
         <SimlockHostsRow />
         <FastWorktreeCheckoutRow />
         <AgentFeedbackRow />
+      </SettingsSection>
+      <SettingsSection id="beta-device" title={gt`This device`}>
+        <BoringSidebarRow />
       </SettingsSection>
     </SettingsPageContainer>
   );
@@ -93,7 +95,7 @@ function BoringSidebarMultilineRow() {
       {...searchableSetting("boring-sidebar-multiline")}
       devicePreference
       className="px-0 py-2 sm:px-0"
-      description={gt`Show folder threads on two lines: the title, then the items you place on the sidebar thread card in Appearance.`}
+      description={gt`Show folder threads on two lines: the title, then the items you place on the sidebar thread card in Workspace.`}
       control={
         <Switch
           checked={settings.boringSidebarMultilineRows}
@@ -187,7 +189,7 @@ function LinkedEnvironmentsRow() {
           Let agents here work on your other machines, and theirs here. Turn it on for each machine,
           then link them in{" "}
           <Link to="/settings/connections" className="underline underline-offset-2">
-            Connections
+            Environments
           </Link>
           . While off, nothing new starts over a link; running tasks finish.
         </T>

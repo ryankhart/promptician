@@ -52,5 +52,6 @@ data-inline-question
 voice.codexSession
 Codex weekly limit reset
 showFoldedSkills
+data-settings-tab
 Promptician session: current frontend
 Emulator Turns could not confirm this turn.

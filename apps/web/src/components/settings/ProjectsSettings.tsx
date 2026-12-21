@@ -8,7 +8,7 @@ import { ProjectActionsSettings } from "./ProjectActionsSettings";
 import { ProjectSettingsPanel } from "./ProjectSettingsPanel";
 import { useSettingsScope } from "./SettingsScopeContext";
 import { SettingsScopeNotice } from "./SettingsScopeNotice";
-import { SettingsPageContainer, SettingsRow } from "./settingsLayout";
+import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
 import { ALL_ENVIRONMENTS_VALUE, selectEnvironmentAxis } from "./settingsScopeAxis";
 
 export function ProjectsSettings() {
@@ -38,10 +38,27 @@ export function ProjectsSettings() {
     scope.kind === "checkout" ||
     (scope.kind === "unavailable" &&
       (scope.reason === "project-missing" || scope.reason === "checkout-missing"));
+
+  if (value.project && projectScope) {
+    return (
+      <ProjectSettingsPanel
+        projectKey={value.project}
+        environmentId={value.machine ? EnvironmentId.make(value.machine) : null}
+        checkoutKey={value.checkout ?? null}
+        unavailable={unavailable}
+      />
+    );
+  }
+  if (unavailable) return unavailable;
+
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <SettingsPageContainer className="gap-6">
+      <SettingsScopeNotice inline target="project">
+        {gt`Choose a project to manage its name, icon, checkouts and actions.`}
+      </SettingsScopeNotice>
+      <ProjectActionsSettings />
       {environment ? (
-        <div className="shrink-0 border-b border-border/60 px-6 py-3">
+        <SettingsSection id="project-import" title={gt`Import`}>
           <SettingsRow
             title={gt`Import projects and their threads`}
             description={environment.label}
@@ -55,25 +72,8 @@ export function ProjectsSettings() {
               </Button>
             }
           />
-        </div>
+        </SettingsSection>
       ) : null}
-      {value.project && projectScope ? (
-        <ProjectSettingsPanel
-          projectKey={value.project}
-          environmentId={value.machine ? EnvironmentId.make(value.machine) : null}
-          checkoutKey={value.checkout ?? null}
-          unavailable={unavailable}
-        />
-      ) : unavailable ? (
-        unavailable
-      ) : (
-        <SettingsPageContainer className="gap-6">
-          <ProjectActionsSettings />
-          <SettingsScopeNotice inline target="project">
-            {gt`Choose a project to manage its name, icon, checkouts and actions.`}
-          </SettingsScopeNotice>
-        </SettingsPageContainer>
-      )}
-    </div>
+    </SettingsPageContainer>
   );
 }

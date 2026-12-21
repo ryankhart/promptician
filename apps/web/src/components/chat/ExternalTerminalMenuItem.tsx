@@ -4,6 +4,7 @@ import {
   type EnvironmentId,
 } from "@t3tools/contracts";
 import { TerminalIcon } from "lucide-react";
+import { T, useGT } from "gt-react";
 import { useClientSettings } from "~/hooks/useSettings";
 import { useRemoteOpenResolution } from "~/remoteOpen";
 import { useEnvironmentPresentation } from "~/state/presentation";
@@ -18,6 +19,7 @@ export function ExternalTerminalMenuItem({
   environmentId: EnvironmentId;
   cwd: string | null;
 }) {
+  const gt = useGT();
   const terminal = useClientSettings((settings) => settings.externalTerminal);
   const remote = useRemoteOpenResolution(environmentId);
   const { presentation } = useEnvironmentPresentation(environmentId);
@@ -53,11 +55,11 @@ export function ExternalTerminalMenuItem({
     } catch (error) {
       toastManager.add({
         type: "error",
-        title: "Could not open terminal",
+        title: gt`Could not open terminal`,
         description:
           error instanceof Error
             ? error.message
-            : "Check your terminal app in Settings → Integrations.",
+            : gt`Check your terminal app in Settings → General.`,
       });
     }
   };
@@ -66,10 +68,12 @@ export function ExternalTerminalMenuItem({
     <>
       <MenuSeparator />
       <MenuGroup>
-        <MenuGroupLabel>Terminal</MenuGroupLabel>
+        <MenuGroupLabel>
+          <T>Terminal</T>
+        </MenuGroupLabel>
         <MenuItem disabled={!cwd || unavailable} onClick={() => void open()}>
           <TerminalIcon aria-hidden="true" />
-          {terminal === "system" ? "Open in terminal" : `Open in ${label}`}
+          {terminal === "system" ? gt`Open in terminal` : gt`Open in ${{ label }}`}
         </MenuItem>
       </MenuGroup>
     </>

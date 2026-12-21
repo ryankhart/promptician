@@ -108,6 +108,7 @@ const ACTION_ICONS: Readonly<Record<string, string>> = {
   addProject: "folder.badge.plus",
   settings: "gearshape",
   appearance: "paintbrush",
+  workspace: "sidebar.left",
   threadRows: "text.alignleft",
   environments: "desktopcomputer",
   scheduledTasks: "clock",
@@ -405,6 +406,19 @@ function CommandPaletteContent() {
         title: m(msg("Appearance")),
         searchTerms: ["theme", "colors", "dark", "light"],
         run: () => openAppLink({ kind: "settings", screen: { name: "Appearance" } }),
+      },
+      {
+        key: "workspace",
+        kind: "action",
+        title: m(msg("Workspace")),
+        searchTerms: [
+          "sidebar",
+          "project grouping",
+          "working section",
+          "navigation tabs",
+          "thread list",
+        ],
+        run: () => openAppLink({ kind: "settings", screen: { name: "Workspace" } }),
       },
       {
         key: "threadRows",

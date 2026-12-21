@@ -931,6 +931,8 @@ function MaintenanceSections(props: {
           m(msg("Continue after restart")),
           m(msg("Resume interrupted threads after an update or restart.")),
         )}
+      </GroupedSection>
+      <GroupedSection title={m(msg("Background activity"))}>
         {props.toggle(
           "keepAwakeWhileAgentsWork",
           m(msg("Keep awake while agents work")),

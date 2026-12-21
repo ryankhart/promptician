@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 import { useRef, useState } from "react";
-import { msg, useGT, useMessages, type Msg } from "gt-react";
+import { msg, useGT, useMessages } from "gt-react";
 import {
   DEFAULT_APP_ICON_SELECTION,
   DEFAULT_ENVIRONMENT_IDENTIFICATION_MODE,
@@ -8,10 +8,6 @@ import {
   DEFAULT_UNIFIED_SETTINGS,
   MAX_CUSTOM_APP_ICON_BYTES,
   MAX_CUSTOM_SIDEBAR_ARTWORK_BYTES,
-  type ChatAlignment,
-  type ChatWidth,
-  type HtmlPreviewWidth,
-  type EffortDisplay,
   type EnvironmentIdentificationMode,
   MAX_APPEARANCE_CONTRAST,
   MAX_GLASS_OPACITY,
@@ -34,7 +30,6 @@ import { useScopedSettings, useUpdateScopedSettings } from "./useScopedSettings"
 import { LocalSkySettings } from "./LocalSkySettings";
 import { Button } from "../ui/button";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
-import { Switch } from "../ui/switch";
 import { ThemeLibrary } from "./ThemeSettings";
 import {
   SettingResetButton,
@@ -43,14 +38,8 @@ import {
   SettingsSection,
 } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
-import { AdvancedSettings } from "./AdvancedSettings";
 import { PanelAnimationsPreview } from "./PanelAnimationsPreview";
 import { TypographySection } from "./TypographySettings";
-import { ThreadDetailsItemsRow } from "./ThreadDetailsItemsRow";
-import { SidebarRowLayoutRow } from "./SidebarRowLayoutRow";
-import { SidebarThreadListLayoutRow } from "./SidebarThreadListLayoutRow";
-import { ChatWidthSlider } from "../chat/ChatLayoutControl";
-import { RightPanelNarrowLayoutRow } from "./RightPanelNarrowLayoutRow";
 
 const ENVIRONMENT_IDENTIFICATION_LABELS: Record<EnvironmentIdentificationMode, string> = {
   artwork: msg("Artwork"),
@@ -87,29 +76,6 @@ function environmentIdentificationOptions(
     ["dev-artwork", msg("Dev artwork")],
   ];
 }
-
-const CHAT_WIDTH_LABELS: Record<ChatWidth, string | Msg> = {
-  comfortable: msg("Comfortable"),
-  wide: msg("Wide"),
-  full: msg({ context: "chat width" })`Full`,
-  custom: msg({ context: "chat width" })`Custom`,
-};
-
-const CHAT_ALIGNMENT_LABELS: Record<ChatAlignment, string | Msg> = {
-  center: msg({ context: "chat alignment" })`Center`,
-  start: msg({ context: "chat alignment" })`Left`,
-};
-
-const HTML_PREVIEW_WIDTH_LABELS: Record<HtmlPreviewWidth, string | Msg> = {
-  chat: msg({ context: "HTML preview width" })`Match chat`,
-  wide: CHAT_WIDTH_LABELS.wide,
-  full: CHAT_WIDTH_LABELS.full,
-};
-
-const EFFORT_DISPLAY_LABELS: Record<EffortDisplay, string | Msg> = {
-  label: msg({ context: "show effort as a word" })`Word`,
-  bars: msg({ context: "show effort as bars" })`Bars`,
-};
 
 export function AppearanceSettingsPanel() {
   const searchableSetting = useSearchableSetting();
@@ -193,7 +159,7 @@ export function AppearanceSettingsPanel() {
         </div>
       </SettingsSection>
 
-      <SettingsSection id="appearance-interface" title={gt`Interface`}>
+      <SettingsSection id="appearance-interface" title={gt`Surfaces & motion`}>
         <SettingsRow
           {...searchableSetting("setting-appearance-contrast")}
           description={gt`Adjust the contrast of colors and borders across the interface.`}
@@ -288,314 +254,104 @@ export function AppearanceSettingsPanel() {
           }
         />
 
-        <SidebarArtworkRow />
-        <AppIconRow />
         <SettingsRow
-          {...searchableSetting("chat-width")}
-          description={gt`Set how wide messages and the composer can grow on large screens. Drag the slider for a custom width.`}
-          resetAction={
-            settings.chatWidth !== DEFAULT_UNIFIED_SETTINGS.chatWidth ? (
-              <SettingResetButton
-                ariaLabel={gt`Reset chat width to default`}
-                onClick={() => updateSettings({ chatWidth: DEFAULT_UNIFIED_SETTINGS.chatWidth })}
-              />
-            ) : null
-          }
+          {...searchableSetting("panel-animations")}
+          description={gt`Set how fast panels open and close.`}
           control={
-            <div className="flex w-full flex-col gap-2 sm:w-88 sm:flex-row sm:items-center sm:gap-3">
-              <ChatWidthSlider id="chat-custom-width" />
-              <div className="w-full sm:w-40 sm:shrink-0">
-                <Select
-                  value={settings.chatWidth}
-                  onValueChange={(value) => {
-                    if (
-                      value === "comfortable" ||
-                      value === "wide" ||
-                      value === "full" ||
-                      value === "custom"
-                    )
-                      updateSettings({ chatWidth: value });
-                  }}
+            <div className="grid w-full grid-cols-[5rem_minmax(0,1fr)] items-center gap-3 sm:w-auto sm:grid-cols-[7rem_13rem] sm:gap-4">
+              <PanelAnimationsPreview durationMs={settings.panelAnimationDurationMs} />
+              <div className="flex w-full items-center gap-3">
+                <output
+                  className="min-w-16 rounded-md bg-muted px-2 py-1 text-center font-mono text-xs font-medium tabular-nums text-foreground"
+                  htmlFor="panel-animation-duration"
                 >
-                  <SelectTrigger size="sm" className="w-full min-w-0" aria-label={gt`Chat width`}>
-                    <SelectValue>{m(CHAT_WIDTH_LABELS[settings.chatWidth])}</SelectValue>
-                  </SelectTrigger>
-                  <SelectPopup align="end" alignItemWithTrigger={false}>
-                    <SelectItem value="comfortable">{gt`Comfortable (default)`}</SelectItem>
-                    <SelectItem value="wide">{m(CHAT_WIDTH_LABELS.wide)}</SelectItem>
-                    <SelectItem value="full">{m(CHAT_WIDTH_LABELS.full)}</SelectItem>
-                    <SelectItem value="custom">{m(CHAT_WIDTH_LABELS.custom)}</SelectItem>
-                  </SelectPopup>
-                </Select>
+                  {settings.panelAnimationDurationMs} ms
+                </output>
+                <input
+                  aria-label={gt`Panel animation duration`}
+                  className="settings-slider min-w-0 flex-1"
+                  id="panel-animation-duration"
+                  max={MAX_PANEL_ANIMATION_DURATION_MS}
+                  min={MIN_PANEL_ANIMATION_DURATION_MS}
+                  onChange={(event) => {
+                    const panelAnimationDurationMs = Number(event.currentTarget.value);
+                    if (
+                      Number.isInteger(panelAnimationDurationMs) &&
+                      panelAnimationDurationMs >= MIN_PANEL_ANIMATION_DURATION_MS &&
+                      panelAnimationDurationMs <= MAX_PANEL_ANIMATION_DURATION_MS
+                    ) {
+                      updateSettings({ panelAnimationDurationMs });
+                    }
+                  }}
+                  step={25}
+                  style={panelAnimationDurationSliderStyle}
+                  type="range"
+                  value={settings.panelAnimationDurationMs}
+                />
               </div>
             </div>
           }
-        />
-        <SettingsRow
-          {...searchableSetting("chat-alignment")}
-          description={gt`Keep the chat at the left edge of its pane, so it stays put when a side panel opens or closes.`}
           resetAction={
-            settings.chatAlignment !== DEFAULT_UNIFIED_SETTINGS.chatAlignment ? (
+            settings.panelAnimationDurationMs !==
+            DEFAULT_UNIFIED_SETTINGS.panelAnimationDurationMs ? (
               <SettingResetButton
-                ariaLabel={gt`Reset chat alignment to default`}
-                onClick={() =>
-                  updateSettings({ chatAlignment: DEFAULT_UNIFIED_SETTINGS.chatAlignment })
-                }
-              />
-            ) : null
-          }
-          control={
-            <div className="w-full sm:w-40">
-              <Select
-                value={settings.chatAlignment}
-                onValueChange={(value) => {
-                  if (value === "center" || value === "start")
-                    updateSettings({ chatAlignment: value });
-                }}
-              >
-                <SelectTrigger size="sm" className="w-full min-w-0" aria-label={gt`Chat alignment`}>
-                  <SelectValue>{m(CHAT_ALIGNMENT_LABELS[settings.chatAlignment])}</SelectValue>
-                </SelectTrigger>
-                <SelectPopup align="end" alignItemWithTrigger={false}>
-                  <SelectItem value="center">{gt`Center (default)`}</SelectItem>
-                  <SelectItem value="start">{m(CHAT_ALIGNMENT_LABELS.start)}</SelectItem>
-                </SelectPopup>
-              </Select>
-            </div>
-          }
-        />
-        <RightPanelNarrowLayoutRow />
-        <SettingsRow
-          {...searchableSetting("html-preview-width")}
-          description={gt`Let HTML previews in a chat grow wider than its messages, which stay centered.`}
-          resetAction={
-            settings.htmlPreviewWidth !== DEFAULT_UNIFIED_SETTINGS.htmlPreviewWidth ? (
-              <SettingResetButton
-                ariaLabel={gt`Reset HTML preview width to default`}
-                onClick={() =>
-                  updateSettings({ htmlPreviewWidth: DEFAULT_UNIFIED_SETTINGS.htmlPreviewWidth })
-                }
-              />
-            ) : null
-          }
-          control={
-            <div className="w-full sm:w-40">
-              <Select
-                value={settings.htmlPreviewWidth}
-                onValueChange={(value) => {
-                  if (value === "chat" || value === "wide" || value === "full")
-                    updateSettings({ htmlPreviewWidth: value });
-                }}
-              >
-                <SelectTrigger
-                  size="sm"
-                  className="w-full min-w-0"
-                  aria-label={gt`HTML preview width`}
-                >
-                  <SelectValue>
-                    {m(HTML_PREVIEW_WIDTH_LABELS[settings.htmlPreviewWidth])}
-                  </SelectValue>
-                </SelectTrigger>
-                <SelectPopup align="end" alignItemWithTrigger={false}>
-                  <SelectItem value="chat">{gt`Match chat (default)`}</SelectItem>
-                  <SelectItem value="wide">{m(HTML_PREVIEW_WIDTH_LABELS.wide)}</SelectItem>
-                  <SelectItem value="full">{m(HTML_PREVIEW_WIDTH_LABELS.full)}</SelectItem>
-                </SelectPopup>
-              </Select>
-            </div>
-          }
-        />
-        <ThreadDetailsItemsRow />
-        <SidebarThreadListLayoutRow />
-        <SidebarRowLayoutRow />
-        <SettingsRow
-          {...searchableSetting("effort-display")}
-          description={gt`Show reasoning effort in the composer as its name, such as High, or as bars.`}
-          resetAction={
-            settings.effortDisplay !== DEFAULT_UNIFIED_SETTINGS.effortDisplay ? (
-              <SettingResetButton
-                ariaLabel={gt`Reset effort display to default`}
-                onClick={() =>
-                  updateSettings({ effortDisplay: DEFAULT_UNIFIED_SETTINGS.effortDisplay })
-                }
-              />
-            ) : null
-          }
-          control={
-            <div className="w-full sm:w-40">
-              <Select
-                value={settings.effortDisplay}
-                onValueChange={(value) => {
-                  if (value === "bars" || value === "label")
-                    updateSettings({ effortDisplay: value });
-                }}
-              >
-                <SelectTrigger size="sm" className="w-full min-w-0" aria-label={gt`Effort display`}>
-                  <SelectValue>{m(EFFORT_DISPLAY_LABELS[settings.effortDisplay])}</SelectValue>
-                </SelectTrigger>
-                <SelectPopup align="end" alignItemWithTrigger={false}>
-                  <SelectItem value="label">{gt`Word (default)`}</SelectItem>
-                  <SelectItem value="bars">{m(EFFORT_DISPLAY_LABELS.bars)}</SelectItem>
-                </SelectPopup>
-              </Select>
-            </div>
-          }
-        />
-        <SettingsRow
-          {...searchableSetting("math-rendering")}
-          description={gt`Typeset LaTeX math, such as $x^2$ or \\[x^2\\], in messages and Markdown previews. The composer keeps TeX source editable.`}
-          resetAction={
-            settings.mathRenderingEnabled !== DEFAULT_UNIFIED_SETTINGS.mathRenderingEnabled ? (
-              <SettingResetButton
-                ariaLabel={gt`Reset math rendering to default`}
+                ariaLabel={gt`Reset panel animations to default`}
                 onClick={() =>
                   updateSettings({
-                    mathRenderingEnabled: DEFAULT_UNIFIED_SETTINGS.mathRenderingEnabled,
+                    panelAnimationDurationMs: DEFAULT_UNIFIED_SETTINGS.panelAnimationDurationMs,
+                  })
+                }
+              />
+            ) : null
+          }
+        />
+      </SettingsSection>
+
+      <SettingsSection id="appearance-branding" title={gt`Sidebar & app icon`}>
+        <SidebarArtworkRow />
+        <AppIconRow />
+        <SettingsRow
+          {...searchableSetting("environment-identification")}
+          description={environmentIdentificationDescription}
+          resetAction={
+            settings.environmentIdentificationMode !== DEFAULT_ENVIRONMENT_IDENTIFICATION_MODE ? (
+              <SettingResetButton
+                ariaLabel={gt`Reset environment identification to default`}
+                onClick={() =>
+                  updateSettings({
+                    environmentIdentificationMode: DEFAULT_ENVIRONMENT_IDENTIFICATION_MODE,
                   })
                 }
               />
             ) : null
           }
           control={
-            <Switch
-              checked={settings.mathRenderingEnabled}
-              onCheckedChange={(checked) =>
-                updateSettings({ mathRenderingEnabled: Boolean(checked) })
-              }
-              aria-label={gt`Render math`}
-            />
+            <Select
+              value={settings.environmentIdentificationMode}
+              onValueChange={(value) => {
+                const option = environmentIdentificationOptionList.find(
+                  ([optionValue]) => optionValue === value,
+                );
+                if (option) updateSettings({ environmentIdentificationMode: option[0] });
+              }}
+            >
+              <SelectTrigger
+                size="sm"
+                className="w-full sm:w-40"
+                aria-label={gt`Environment identification`}
+              >
+                <SelectValue>{environmentIdentificationLabel}</SelectValue>
+              </SelectTrigger>
+              <SelectPopup align="end" alignItemWithTrigger={false}>
+                {environmentIdentificationOptionList.map(([value, label]) => (
+                  <SelectItem hideIndicator key={value} value={value}>
+                    {m(label)}
+                  </SelectItem>
+                ))}
+              </SelectPopup>
+            </Select>
           }
         />
-        <AdvancedSettings
-          targetIds={[
-            searchableSetting("panel-animations").id,
-            searchableSetting("environment-identification").id,
-            // Environment identification's search result lands on this section.
-            "appearance-interface",
-            searchableSetting("composer-context").id,
-          ]}
-        >
-          <SettingsRow
-            {...searchableSetting("panel-animations")}
-            description={gt`Set how fast panels open and close.`}
-            control={
-              <div className="grid w-full grid-cols-[5rem_minmax(0,1fr)] items-center gap-3 sm:w-auto sm:grid-cols-[7rem_13rem] sm:gap-4">
-                <PanelAnimationsPreview durationMs={settings.panelAnimationDurationMs} />
-                <div className="flex w-full items-center gap-3">
-                  <output
-                    className="min-w-16 rounded-md bg-muted px-2 py-1 text-center font-mono text-xs font-medium tabular-nums text-foreground"
-                    htmlFor="panel-animation-duration"
-                  >
-                    {settings.panelAnimationDurationMs} ms
-                  </output>
-                  <input
-                    aria-label={gt`Panel animation duration`}
-                    className="settings-slider min-w-0 flex-1"
-                    id="panel-animation-duration"
-                    max={MAX_PANEL_ANIMATION_DURATION_MS}
-                    min={MIN_PANEL_ANIMATION_DURATION_MS}
-                    onChange={(event) => {
-                      const panelAnimationDurationMs = Number(event.currentTarget.value);
-                      if (
-                        Number.isInteger(panelAnimationDurationMs) &&
-                        panelAnimationDurationMs >= MIN_PANEL_ANIMATION_DURATION_MS &&
-                        panelAnimationDurationMs <= MAX_PANEL_ANIMATION_DURATION_MS
-                      ) {
-                        updateSettings({ panelAnimationDurationMs });
-                      }
-                    }}
-                    step={25}
-                    style={panelAnimationDurationSliderStyle}
-                    type="range"
-                    value={settings.panelAnimationDurationMs}
-                  />
-                </div>
-              </div>
-            }
-            resetAction={
-              settings.panelAnimationDurationMs !==
-              DEFAULT_UNIFIED_SETTINGS.panelAnimationDurationMs ? (
-                <SettingResetButton
-                  ariaLabel={gt`Reset panel animations to default`}
-                  onClick={() =>
-                    updateSettings({
-                      panelAnimationDurationMs: DEFAULT_UNIFIED_SETTINGS.panelAnimationDurationMs,
-                    })
-                  }
-                />
-              ) : null
-            }
-          />
-          <SettingsRow
-            {...searchableSetting("environment-identification")}
-            description={environmentIdentificationDescription}
-            resetAction={
-              settings.environmentIdentificationMode !== DEFAULT_ENVIRONMENT_IDENTIFICATION_MODE ? (
-                <SettingResetButton
-                  ariaLabel={gt`Reset environment identification to default`}
-                  onClick={() =>
-                    updateSettings({
-                      environmentIdentificationMode: DEFAULT_ENVIRONMENT_IDENTIFICATION_MODE,
-                    })
-                  }
-                />
-              ) : null
-            }
-            control={
-              <Select
-                value={settings.environmentIdentificationMode}
-                onValueChange={(value) => {
-                  const option = environmentIdentificationOptionList.find(
-                    ([optionValue]) => optionValue === value,
-                  );
-                  if (option) updateSettings({ environmentIdentificationMode: option[0] });
-                }}
-              >
-                <SelectTrigger
-                  size="sm"
-                  className="w-full sm:w-40"
-                  aria-label={gt`Environment identification`}
-                >
-                  <SelectValue>{environmentIdentificationLabel}</SelectValue>
-                </SelectTrigger>
-                <SelectPopup align="end" alignItemWithTrigger={false}>
-                  {environmentIdentificationOptionList.map(([value, label]) => (
-                    <SelectItem hideIndicator key={value} value={value}>
-                      {m(label)}
-                    </SelectItem>
-                  ))}
-                </SelectPopup>
-              </Select>
-            }
-          />
-          <SettingsRow
-            {...searchableSetting("composer-context")}
-            description={gt`Keep branch and worktree controls below the composer after a thread starts.`}
-            resetAction={
-              settings.persistComposerContextStrip !==
-              DEFAULT_UNIFIED_SETTINGS.persistComposerContextStrip ? (
-                <SettingResetButton
-                  ariaLabel={gt`Reset composer context to default`}
-                  onClick={() =>
-                    updateSettings({
-                      persistComposerContextStrip:
-                        DEFAULT_UNIFIED_SETTINGS.persistComposerContextStrip,
-                    })
-                  }
-                />
-              ) : null
-            }
-            control={
-              <Switch
-                checked={settings.persistComposerContextStrip}
-                onCheckedChange={(checked) =>
-                  updateSettings({ persistComposerContextStrip: Boolean(checked) })
-                }
-                aria-label={gt`Keep composer context visible in active threads`}
-              />
-            }
-          />
-        </AdvancedSettings>
       </SettingsSection>
 
       <TypographySection />
@@ -608,6 +364,7 @@ export function AppearanceSettingsPanel() {
  * artwork is a preference; custom pieces live in server settings to follow the account.
  */
 function SidebarArtworkRow() {
+  const gt = useGT();
   const searchableSetting = useSearchableSetting();
   const settings = usePrimarySettings();
   const updateSettings = useUpdatePrimarySettings();
@@ -617,12 +374,12 @@ function SidebarArtworkRow() {
   const selection = settings.sidebarArtwork;
 
   const options = [
-    { value: "night", label: "Night sky" },
-    { value: "day", label: "Blueprint" },
-    { value: "local-day-night", label: "Local day & night" },
-    { value: "local-weather", label: "Local day, night & weather" },
+    { value: "night", label: gt`Night sky` },
+    { value: "day", label: gt`Blueprint` },
+    { value: "local-day-night", label: gt`Local day & night` },
+    { value: "local-weather", label: gt`Local day, night & weather` },
     ...SKY_OPTIONS,
-    { value: "none", label: "None" },
+    { value: "none", label: gt`None` },
     ...custom.map((artwork) => ({ value: artwork.id, label: artwork.name })),
   ];
 
@@ -630,7 +387,7 @@ function SidebarArtworkRow() {
     setAddError(null);
     if (file.size > MAX_CUSTOM_SIDEBAR_ARTWORK_BYTES * 0.7) {
       // base64 inflates by ~4/3, so the on-disk limit is hit before the file one.
-      setAddError("That image is too large. Pick one under about 350 KB.");
+      setAddError(gt`That image is too large. Pick one under about 350 KB.`);
       return;
     }
     const image = await new Promise<string | null>((resolve) => {
@@ -640,11 +397,11 @@ function SidebarArtworkRow() {
       reader.readAsDataURL(file);
     });
     if (image === null || !image.startsWith("data:image/")) {
-      setAddError("That file could not be read as an image.");
+      setAddError(gt`That file could not be read as an image.`);
       return;
     }
     const id = `art_${Math.random().toString(36).slice(2, 10)}`;
-    const name = file.name.replace(/\.[^.]+$/, "").slice(0, 60) || "Artwork";
+    const name = file.name.replace(/\.[^.]+$/, "").slice(0, 60) || gt`Artwork`;
     updateSettings({
       customSidebarArtworks: [...custom, { id, name, image, createdAt: new Date().toISOString() }],
       sidebarArtwork: id,
@@ -661,11 +418,11 @@ function SidebarArtworkRow() {
   return (
     <SettingsRow
       {...searchableSetting("sidebar-artwork")}
-      description="Artwork behind the sidebar header. Your own artwork syncs to every client signed in here."
+      description={gt`Artwork behind the sidebar header. Your own artwork syncs to every client signed in here.`}
       resetAction={
         selection !== DEFAULT_SIDEBAR_ARTWORK_SELECTION ? (
           <SettingResetButton
-            ariaLabel="Reset sidebar artwork to default"
+            ariaLabel={gt`Reset sidebar artwork to default`}
             onClick={() => updateSettings({ sidebarArtwork: DEFAULT_SIDEBAR_ARTWORK_SELECTION })}
           />
         ) : null
@@ -678,9 +435,9 @@ function SidebarArtworkRow() {
               if (typeof value === "string") updateSettings({ sidebarArtwork: value });
             }}
           >
-            <SelectTrigger className="w-full sm:w-60" aria-label="Sidebar artwork">
+            <SelectTrigger size="sm" className="w-full sm:w-60" aria-label={gt`Sidebar artwork`}>
               <SelectValue>
-                {options.find((option) => option.value === selection)?.label ?? "None"}
+                {options.find((option) => option.value === selection)?.label ?? gt`None`}
               </SelectValue>
             </SelectTrigger>
             <SelectPopup align="end" alignItemWithTrigger={false}>
@@ -695,11 +452,11 @@ function SidebarArtworkRow() {
           <div className="flex items-center gap-2">
             {custom.some((artwork) => artwork.id === selection) ? (
               <Button size="xs" variant="ghost" onClick={() => removeArtwork(selection ?? "")}>
-                Remove
+                {gt`Remove`}
               </Button>
             ) : null}
             <Button size="xs" variant="outline" onClick={() => fileInputRef.current?.click()}>
-              Add artwork
+              {gt`Add artwork`}
             </Button>
           </div>
           <input
@@ -728,6 +485,7 @@ function SidebarArtworkRow() {
  * is applied to the running app's Dock tile (or window icon off macOS).
  */
 function AppIconRow() {
+  const gt = useGT();
   const searchableSetting = useSearchableSetting();
   const settings = usePrimarySettings();
   const updateSettings = useUpdatePrimarySettings();
@@ -737,12 +495,12 @@ function AppIconRow() {
   const selection = settings.appIcon;
 
   const options = [
-    { value: "default", label: "T3 Code" },
-    { value: "light", label: "Light (black mark)" },
-    { value: "dark", label: "Dark (white mark)" },
-    { value: "match-artwork", label: "Match sidebar artwork" },
-    { value: "local-day-night", label: "Local day & night" },
-    { value: "local-weather", label: "Local day, night & weather" },
+    { value: "default", label: gt`T3 Code` },
+    { value: "light", label: gt`Light (black mark)` },
+    { value: "dark", label: gt`Dark (white mark)` },
+    { value: "match-artwork", label: gt`Match sidebar artwork` },
+    { value: "local-day-night", label: gt`Local day & night` },
+    { value: "local-weather", label: gt`Local day, night & weather` },
     ...SKY_OPTIONS,
     ...custom.map((icon) => ({ value: icon.id, label: icon.name })),
   ];
@@ -750,7 +508,7 @@ function AppIconRow() {
   const onPickFile = async (file: File) => {
     setAddError(null);
     if (file.size > MAX_CUSTOM_APP_ICON_BYTES * 0.7) {
-      setAddError("That image is too large. Pick one under about 350 KB.");
+      setAddError(gt`That image is too large. Pick one under about 350 KB.`);
       return;
     }
     const image = await new Promise<string | null>((resolve) => {
@@ -762,11 +520,11 @@ function AppIconRow() {
     // Electron's nativeImage reads PNG and JPEG only, so an SVG would save
     // fine here and then silently fail to draw.
     if (image === null || !/^data:image\/(png|jpeg|jpg)/.test(image)) {
-      setAddError("Use a square PNG or JPEG.");
+      setAddError(gt`Use a square PNG or JPEG.`);
       return;
     }
     const id = `icon_${Math.random().toString(36).slice(2, 10)}`;
-    const name = file.name.replace(/\.[^.]+$/, "").slice(0, 60) || "Icon";
+    const name = file.name.replace(/\.[^.]+$/, "").slice(0, 60) || gt`Icon`;
     updateSettings({
       customAppIcons: [...custom, { id, name, image, createdAt: new Date().toISOString() }],
       appIcon: id,
@@ -783,11 +541,11 @@ function AppIconRow() {
   return (
     <SettingsRow
       {...searchableSetting("app-icon")}
-      description="Icon this app wears in the Dock and window. Your own icons sync to every client signed in here."
+      description={gt`Icon this app wears in the Dock and window. Your own icons sync to every client signed in here.`}
       resetAction={
         selection !== DEFAULT_APP_ICON_SELECTION ? (
           <SettingResetButton
-            ariaLabel="Reset app icon to default"
+            ariaLabel={gt`Reset app icon to default`}
             onClick={() => updateSettings({ appIcon: DEFAULT_APP_ICON_SELECTION })}
           />
         ) : null
@@ -800,9 +558,9 @@ function AppIconRow() {
               if (typeof value === "string") updateSettings({ appIcon: value });
             }}
           >
-            <SelectTrigger className="w-full sm:w-60" aria-label="App icon">
+            <SelectTrigger size="sm" className="w-full sm:w-60" aria-label={gt`App icon`}>
               <SelectValue>
-                {options.find((option) => option.value === selection)?.label ?? "T3 Code"}
+                {options.find((option) => option.value === selection)?.label ?? gt`T3 Code`}
               </SelectValue>
             </SelectTrigger>
             <SelectPopup align="end" alignItemWithTrigger={false}>
@@ -816,18 +574,17 @@ function AppIconRow() {
           {isLocalSky(selection) ? <LocalSkySettings /> : null}
           {selection === "match-artwork" ? (
             <p className="max-w-sm text-xs text-muted-foreground">
-              Keeps the MT mark and follows your sidebar artwork, including local daylight and
-              weather. Applies to the running desktop app.
+              {gt`Keeps the MT mark and follows your sidebar artwork, including local daylight and weather. Applies to the running desktop app.`}
             </p>
           ) : null}
           <div className="flex items-center gap-2">
             {custom.some((icon) => icon.id === selection) ? (
               <Button size="xs" variant="ghost" onClick={() => removeIcon(selection ?? "")}>
-                Remove
+                {gt`Remove`}
               </Button>
             ) : null}
             <Button size="xs" variant="outline" onClick={() => fileInputRef.current?.click()}>
-              Upload icon
+              {gt`Upload icon`}
             </Button>
           </div>
           <input

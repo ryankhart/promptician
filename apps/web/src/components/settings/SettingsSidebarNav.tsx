@@ -9,7 +9,9 @@ import {
 } from "react";
 import {
   ArchiveIcon,
+  BellIcon,
   BlocksIcon,
+  BookOpenIcon,
   FlaskConicalIcon,
   BotIcon,
   PlugIcon,
@@ -21,6 +23,7 @@ import {
   GlobeIcon,
   HistoryIcon,
   InfoIcon,
+  LayoutPanelLeftIcon,
   MessageSquareTextIcon,
   MessagesSquareIcon,
   MonitorIcon,
@@ -31,7 +34,6 @@ import {
   PaletteIcon,
   SearchIcon,
   ServerIcon,
-  SparklesIcon,
   Settings2Icon,
   ShieldCheckIcon,
   SmartphoneIcon,
@@ -50,6 +52,7 @@ import {
   SidebarContent,
   SidebarFooter,
   SidebarGroup,
+  SidebarHeader,
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
@@ -58,8 +61,10 @@ import {
 import { scrollToSettingsTarget } from "./settingsLayout";
 import { useSettingsSectionPrefetch } from "./useSettingsSectionPrefetch";
 import {
+  getSettingsTabGroup,
   searchSettings,
   revealSettingsSearchTarget,
+  settingsGroupHeadingForPath,
   settingsNavGroups,
   SETTINGS_NAV_LABELS,
   SETTINGS_SECTION_LABELS,
@@ -68,7 +73,6 @@ import {
 } from "./settingsSearch";
 import {
   useAvailableSettingsSearchItems,
-  useHasMcpGatewayEnvironment,
   useHasSecretProvidersEnvironment,
 } from "./useAvailableSettingsSearchItems";
 import { handleSettingsSectionKeyDown } from "./settingsSectionNavigation";
@@ -101,6 +105,8 @@ const SETTINGS_SECTION_ICONS: Readonly<
   Record<SettingsPath, ComponentType<{ className?: string }>>
 > = {
   "/settings/general": Settings2Icon,
+  "/settings/workspace": LayoutPanelLeftIcon,
+  "/settings/notifications": BellIcon,
   "/settings/diagnostics": WrenchIcon,
   "/settings/voice": MicIcon,
   "/settings/appearance": PaletteIcon,
@@ -112,7 +118,7 @@ const SETTINGS_SECTION_ICONS: Readonly<
   "/settings/snap-shot": SnapShotIcon,
   "/settings/providers": BotIcon,
   "/settings/tools": PlugIcon,
-  "/settings/skills": SparklesIcon,
+  "/settings/skills": BookOpenIcon,
   "/settings/threads": MessagesSquareIcon,
   "/settings/browser": GlobeIcon,
   "/settings/devices": SmartphoneIcon,
@@ -130,8 +136,13 @@ const SETTINGS_SECTION_ICONS: Readonly<
   "/settings/archived": ArchiveIcon,
 };
 
-// Detail pages without a nav entry highlight the page that links to them.
+// Tabbed and detail subpages highlight the sidebar destination that owns them.
 const SETTINGS_DETAIL_PAGE_PARENTS: Readonly<Record<string, SettingsPath>> = {
+  "/settings/skills": "/settings/plugins",
+  "/settings/tools": "/settings/plugins",
+  "/settings/devices": "/settings/browser",
+  "/settings/computer-history": "/settings/computer-use",
+  "/settings/snap-shot": "/settings/computer-use",
   "/settings/diagnostics": "/settings/maintenance",
   "/settings/open-source-licenses": "/settings/about",
 };
@@ -159,10 +170,7 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
   const [activeResultIndex, setActiveResultIndex] = useState(0);
   const [scrollActiveResult, setScrollActiveResult] = useState(true);
   const searchableItems = useAvailableSettingsSearchItems();
-  const navGroups = settingsNavGroups(
-    useHasSecretProvidersEnvironment(),
-    useHasMcpGatewayEnvironment(),
-  );
+  const navGroups = settingsNavGroups(useHasSecretProvidersEnvironment());
   const results = searchSettings(query, searchableItems, m);
   const isSearching = query.trim().length > 0;
   const hasResults = results.length > 0;
@@ -295,12 +303,13 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
           "max-md:absolute max-md:inset-y-0 max-md:start-0 max-md:z-10 max-md:w-full",
       )}
     >
-      <SidebarContent className="overflow-x-hidden">
-        <SidebarGroup>
-          <div className="flex flex-col gap-2">
+      <SidebarContent
+        className="overflow-x-hidden"
+        fixedHeader={
+          <SidebarHeader>
             <div
               className={cn(
-                "flex h-8 items-center gap-2 rounded-md px-2 py-1.5 text-sm font-medium text-sidebar-muted-foreground hover:bg-sidebar-row-hover hover:text-sidebar-foreground",
+                "flex h-8 items-center gap-2 rounded-md bg-sidebar-control-surface/65 px-2 py-1.5 text-sm font-medium text-sidebar-muted-foreground ring-1 ring-sidebar-border/70 transition-colors focus-within:ring-ring/60 hover:bg-sidebar-row-hover hover:text-sidebar-foreground",
                 !compactSearchOpen && "max-md:hidden",
               )}
             >
@@ -352,6 +361,24 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
                 <Kbd>/</Kbd>
               )}
             </div>
+            {compactSearchOpen ? null : (
+              <SidebarMenu className="md:hidden">
+                <SidebarMenuItem>
+                  <SidebarMenuButton
+                    aria-label={gt`Search settings`}
+                    title={gt`Search settings`}
+                    onClick={() => setCompactSearchOpen(true)}
+                  >
+                    <SearchIcon />
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              </SidebarMenu>
+            )}
+          </SidebarHeader>
+        }
+      >
+        <SidebarGroup>
+          <div className="flex flex-col gap-2">
             {isSearching && results.length === 0 ? (
               <p
                 role="status"
@@ -400,7 +427,15 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
                         }
                         description={
                           <span className="truncate text-2xs text-sidebar-muted-foreground/75">
-                            {m(SETTINGS_SECTION_LABELS[item.to])}
+                            {(() => {
+                              const tabGroup = getSettingsTabGroup(item.to);
+                              const pageLabel = m(SETTINGS_SECTION_LABELS[item.to]);
+                              if (tabGroup) {
+                                return `${m(tabGroup.label)} · ${pageLabel}`;
+                              }
+                              const groupHeading = settingsGroupHeadingForPath(item.to);
+                              return groupHeading ? `${m(groupHeading)} · ${pageLabel}` : pageLabel;
+                            })()}
                           </span>
                         }
                       />
@@ -409,68 +444,52 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
                 ))}
               </SidebarMenu>
             ) : (
-              <div className="flex flex-col gap-4">
-                {compactSearchOpen ? null : (
-                  <SidebarMenu className="md:hidden">
-                    <SidebarMenuItem>
-                      <SidebarMenuButton
-                        aria-label={gt`Search settings`}
-                        onClick={() => setCompactSearchOpen(true)}
-                      >
-                        <SearchIcon />
-                      </SidebarMenuButton>
-                    </SidebarMenuItem>
-                  </SidebarMenu>
-                )}
-                <div onKeyDown={handleSettingsSectionKeyDown} className="flex flex-col gap-4">
-                  {navGroups.map((group, index) => (
-                    <div
-                      key={group.heading}
-                      className="flex flex-col gap-1 max-md:border-t max-md:border-sidebar-border max-md:pt-4 max-md:first:border-t-0 max-md:first:pt-0"
+              <div onKeyDown={handleSettingsSectionKeyDown} className="flex flex-col gap-3">
+                {navGroups.map((group, index) => (
+                  <div
+                    key={group.heading}
+                    className="flex flex-col gap-0.5 max-md:border-t max-md:border-sidebar-border max-md:pt-3 max-md:first:border-t-0 max-md:first:pt-0"
+                  >
+                    <h3
+                      id={`settings-nav-group-${index}`}
+                      className={cn(
+                        "px-2 text-2xs font-medium tracking-wide text-sidebar-muted-foreground/75",
+                        group.headingHidden ? "sr-only" : !compactSearchOpen && "max-md:sr-only",
+                      )}
                     >
-                      <h3
-                        id={`settings-nav-group-${index}`}
-                        className={cn(
-                          "px-2 text-xs font-medium text-sidebar-muted-foreground/80",
-                          group.headingHidden ? "sr-only" : !compactSearchOpen && "max-md:sr-only",
-                        )}
-                      >
-                        {m(group.heading)}
-                      </h3>
-                      {/* The heading stays outside the group it names so NVDA does not read the name twice. */}
-                      <div role="group" aria-labelledby={`settings-nav-group-${index}`}>
-                        <SidebarMenu>
-                          {group.paths.map((to) => {
-                            const Icon = SETTINGS_SECTION_ICONS[to];
-                            const isActive = activePath === to || activePath.startsWith(`${to}/`);
-                            return (
-                              <SidebarMenuItem key={to}>
-                                <SidebarMenuButton
-                                  data-settings-section={to}
-                                  aria-current={isActive ? "page" : undefined}
-                                  isActive={isActive}
-                                  onPointerEnter={() => preloadSection(to)}
-                                  onFocus={() => preloadSection(to)}
-                                  onClick={() => handleSectionClick(to)}
+                      {m(group.heading)}
+                    </h3>
+                    {/* The heading stays outside the group it names so NVDA does not read the name twice. */}
+                    <div role="group" aria-labelledby={`settings-nav-group-${index}`}>
+                      <SidebarMenu>
+                        {group.paths.map((to) => {
+                          const Icon = SETTINGS_SECTION_ICONS[to];
+                          const isActive = activePath === to || activePath.startsWith(`${to}/`);
+                          return (
+                            <SidebarMenuItem key={to}>
+                              <SidebarMenuButton
+                                data-settings-section={to}
+                                title={m(SETTINGS_NAV_LABELS[to])}
+                                aria-current={isActive ? "page" : undefined}
+                                isActive={isActive}
+                                onPointerEnter={() => preloadSection(to)}
+                                onFocus={() => preloadSection(to)}
+                                onClick={() => handleSectionClick(to)}
+                              >
+                                <Icon />
+                                <span
+                                  className={cn("truncate", !compactSearchOpen && "max-md:sr-only")}
                                 >
-                                  <Icon />
-                                  <span
-                                    className={cn(
-                                      "truncate",
-                                      !compactSearchOpen && "max-md:sr-only",
-                                    )}
-                                  >
-                                    {m(SETTINGS_NAV_LABELS[to])}
-                                  </span>
-                                </SidebarMenuButton>
-                              </SidebarMenuItem>
-                            );
-                          })}
-                        </SidebarMenu>
-                      </div>
+                                  {m(SETTINGS_NAV_LABELS[to])}
+                                </span>
+                              </SidebarMenuButton>
+                            </SidebarMenuItem>
+                          );
+                        })}
+                      </SidebarMenu>
                     </div>
-                  ))}
-                </div>
+                  </div>
+                ))}
               </div>
             )}
           </div>

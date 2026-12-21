@@ -584,21 +584,21 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                       onValueChange={(value) => write({ continueThreadsAfterServerUpdate: value })}
                     />
                   </View>
-                  <View className="border-t border-border-subtle">
-                    <SettingsSwitchRow
-                      icon="bolt.circle"
-                      label={gt`Keep awake while agents work`}
-                      subtitle={managedSubtitle(
-                        "keepAwakeWhileAgentsWork",
-                        projectSelected
-                          ? gt`Environment-wide setting. Select All projects to change it.`
-                          : gt`Stop the computer from sleeping while agents work. Closing a laptop lid still sleeps it.`,
-                      )}
-                      value={uniform("keepAwakeWhileAgentsWork")}
-                      disabled={disabledFor("keepAwakeWhileAgentsWork")}
-                      onValueChange={(value) => write({ keepAwakeWhileAgentsWork: value })}
-                    />
-                  </View>
+                </SettingsSection>
+                <SettingsSection title={gt`Background activity`}>
+                  <SettingsSwitchRow
+                    icon="bolt.circle"
+                    label={gt`Keep awake while agents work`}
+                    subtitle={managedSubtitle(
+                      "keepAwakeWhileAgentsWork",
+                      projectSelected
+                        ? gt`Environment-wide setting. Select All projects to change it.`
+                        : gt`Stop the computer from sleeping while agents work. Closing a laptop lid still sleeps it.`,
+                    )}
+                    value={uniform("keepAwakeWhileAgentsWork")}
+                    disabled={disabledFor("keepAwakeWhileAgentsWork")}
+                    onValueChange={(value) => write({ keepAwakeWhileAgentsWork: value })}
+                  />
                 </SettingsSection>
               </>
             ) : null}
