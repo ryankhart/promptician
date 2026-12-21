@@ -3,39 +3,42 @@
 // (they also fail on the unmodified release) are ignored; anything else fails.
 //
 // Usage: node fork/check-changes.mjs <base-tag>
-import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { delimiter, join, resolve } from "node:path";
-
-// Use the workspace's own vp (node_modules/.bin), whatever the caller's PATH.
-process.env.PATH = `${resolve("node_modules", ".bin")}${delimiter}${process.env.PATH ?? ""}`;
+import * as NodeChildProcess from "node:child_process";
+import * as NodeFS from "node:fs";
+import * as NodeOS from "node:os";
+import * as NodePath from "node:path";
 
 const base = process.argv[2];
 if (!base) throw new Error("usage: check-changes.mjs <base-tag>");
 
-function run(cmd, args, opts = {}) {
-  console.log(`$ ${cmd} ${args.join(" ")}`);
-  const r = spawnSync(cmd, args, {
-    stdio: "inherit",
-    shell: process.platform === "win32",
-    ...opts,
-  });
+// Bypass vp.cmd: expanding the fork's test list in the shim exceeds cmd.exe's line limit.
+function runVp(args) {
+  console.log(`$ vp ${args.join(" ")}`);
+  const r = NodeChildProcess.spawnSync(
+    process.execPath,
+    [NodePath.resolve("node_modules/vite-plus/bin/vp"), ...args],
+    {
+      stdio: "inherit",
+    },
+  );
+  if (r.error) throw r.error;
   return r.status ?? 1;
 }
 
-const diff = spawnSync("git", ["diff", "--name-only", `${base}..HEAD`], { encoding: "utf8" });
+const diff = NodeChildProcess.spawnSync("git", ["diff", "--name-only", `${base}..HEAD`], {
+  encoding: "utf8",
+});
 if (diff.status !== 0) throw new Error(`git diff failed: ${diff.error ?? diff.stderr}`);
 const changed = diff.stdout
   .split("\n")
   .map((s) => s.trim())
-  .filter((s) => s && existsSync(s));
+  .filter((s) => s && NodeFS.existsSync(s));
 
 const tests = changed.filter((f) => /\.test\.tsx?$/.test(f) && !f.includes("/browser/"));
 if (tests.length) {
-  const report = join(tmpdir(), "fork-test-report.json");
-  rmSync(report, { force: true });
-  const code = run("vp", [
+  const report = NodePath.join(NodeOS.tmpdir(), "fork-test-report.json");
+  NodeFS.rmSync(report, { force: true });
+  const code = runVp([
     "test",
     "run",
     ...tests,
@@ -44,12 +47,12 @@ if (tests.length) {
     `--outputFile.json=${report}`,
   ]);
   if (code !== 0) {
-    if (!existsSync(report)) throw new Error(`tests failed (${code}) and wrote no report`);
-    const known = readFileSync(new URL("./known-test-failures.txt", import.meta.url), "utf8")
+    if (!NodeFS.existsSync(report)) throw new Error(`tests failed (${code}) and wrote no report`);
+    const known = NodeFS.readFileSync(new URL("./known-test-failures.txt", import.meta.url), "utf8")
       .split("\n")
       .map((s) => s.trim())
       .filter((s) => s && !s.startsWith("#"));
-    const failed = JSON.parse(readFileSync(report, "utf8"))
+    const failed = JSON.parse(NodeFS.readFileSync(report, "utf8"))
       .testResults.flatMap((t) => t.assertionResults)
       .filter((a) => a.status === "failed")
       .map((a) => a.fullName);
@@ -71,9 +74,9 @@ const packages = new Set();
 for (const f of changed) {
   const m = /^(apps|packages)\/[^/]+\//.exec(f);
   if (!m) continue;
-  const pkgJson = join(m[0], "package.json");
-  if (!existsSync(pkgJson)) continue;
-  const pkg = JSON.parse(readFileSync(pkgJson, "utf8"));
+  const pkgJson = NodePath.join(m[0], "package.json");
+  if (!NodeFS.existsSync(pkgJson)) continue;
+  const pkg = JSON.parse(NodeFS.readFileSync(pkgJson, "utf8"));
   if (
     pkg.scripts?.typecheck &&
     pkg.name &&
@@ -83,7 +86,7 @@ for (const f of changed) {
     packages.add(pkg.name);
 }
 for (const name of packages) {
-  if (run("vp", ["run", "--filter", name, "typecheck"]) !== 0)
+  if (runVp(["run", "--filter", name, "typecheck"]) !== 0)
     throw new Error(`typecheck failed for ${name}`);
 }
 console.log(`checked ${tests.length} test file(s) and ${packages.size} package(s)`);
