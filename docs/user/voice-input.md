@@ -12,6 +12,10 @@ Use **Focus** for a hands-free conversation, **Dock** to see the thread, or
 **Mute** turns off the microphone. **Interrupt** silences the current reply.
 Ending the call leaves work already started in the thread running.
 
+On Android, you can also start GPT-Live before sending a message. If the draft
+is set to create a worktree, confirm to use the current checkout for this thread
+or cancel and send a message first to create the worktree.
+
 On Android, set Promptician as your digital assistant to start in Focus with
 the assistant gesture. Stay in the app during a call.
 

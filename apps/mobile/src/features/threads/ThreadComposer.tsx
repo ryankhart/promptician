@@ -1290,7 +1290,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                       !props.canOperateThread ||
                       (props.isDraft === true &&
                         props.liveVoiceActive !== true &&
-                        sendBlockedReason !== null)
+                        (pendingPastedTextAttachmentCount > 0 || attachmentBlockReason !== null))
                     }
                     onPress={props.onStartLiveVoice}
                   />
