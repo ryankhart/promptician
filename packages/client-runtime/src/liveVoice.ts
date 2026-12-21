@@ -1,6 +1,7 @@
 // @effect-diagnostics globalTimers:off globalDate:off
 // The WebRTC peer and its timers share one synchronous teardown on both clients.
 import type { CodexVoiceSessionInput, CodexVoiceSessionResult, ThreadId } from "@t3tools/contracts";
+import { truncate } from "@t3tools/shared/String";
 import { mFallback, msg, type M } from "gt-i18n";
 export { voiceWave } from "./liveVoiceWave.ts";
 export { liveVoiceReadyChime } from "./liveVoiceChime.ts";
@@ -89,8 +90,16 @@ export function createLiveVoice(threadId: ThreadId | null, m: M = mFallback) {
     let since = 0;
     let lastBeat = 0;
     let split = true;
+    let needsTitle = false;
+    function captionTitle(ending: boolean) {
+      if (!needsTitle) return {};
+      const first = state.entries.find((entry) => entry.role === "user" && entry.text.trim());
+      if (!first || (!ending && state.entries.at(-1) === first)) return {};
+      needsTitle = false;
+      return { titleSeed: truncate(first.text.replace(/\s+/gu, " ")) };
+    }
     const stop = (sessionId: string) => {
-      void request({ action: "stop", sessionId }).catch(() => undefined);
+      void request({ action: "stop", sessionId, ...captionTitle(true) }).catch(() => undefined);
     };
     const session: Session = {
       interrupted: false,
@@ -122,7 +131,7 @@ export function createLiveVoice(threadId: ThreadId | null, m: M = mFallback) {
       if (!id || heartbeating || elapsed - lastBeat < 8) return;
       lastBeat = elapsed;
       heartbeating = true;
-      void request({ action: "heartbeat", sessionId: id })
+      void request({ action: "heartbeat", sessionId: id, ...captionTitle(false) })
         .then((result) => {
           if (active !== session) return;
           if (result.error) {
@@ -149,6 +158,7 @@ export function createLiveVoice(threadId: ThreadId | null, m: M = mFallback) {
             throw new Error("Call ended.");
           }
           id = result.sessionId;
+          needsTitle = result.needsTitle === true;
           if (!result.sdp || result.error)
             throw new Error(result.error || "Missing live voice answer.");
           return result.sdp;

@@ -7,6 +7,7 @@ import {
   type MessageClient,
   type ThreadId,
 } from "@t3tools/contracts";
+import { truncate } from "@t3tools/shared/String";
 import * as Effect from "effect/Effect";
 
 import type { ThreadManagementServiceShape } from "../orchestration-v2/ThreadManagementService.ts";
@@ -68,6 +69,7 @@ export const delegateVoiceRequest = Effect.fn("delegateVoiceRequest")(function* 
       messageId: MessageId.make(NodeCrypto.randomUUID()),
       modelSelection: shell.modelSelection,
       text: prompt,
+      titleSeed: truncate(prompt.replace(/\s+/gu, " ")),
       ...(client ? { context: { version: 1 as const, records: [], client } } : {}),
       attachments: [],
       mode: "auto",

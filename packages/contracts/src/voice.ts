@@ -19,11 +19,13 @@ export const CodexVoiceSessionInput = Schema.Union([
   Schema.Struct({
     action: Schema.Literals(["stop", "heartbeat"]),
     sessionId: TrimmedNonEmptyString,
+    titleSeed: Schema.optionalKey(TrimmedNonEmptyString),
   }),
 ]);
 export type CodexVoiceSessionInput = typeof CodexVoiceSessionInput.Type;
 export const CodexVoiceSessionResult = Schema.Struct({
   sessionId: Schema.String,
+  needsTitle: Schema.optionalKey(Schema.Boolean),
   sdp: Schema.optionalKey(Schema.String),
   error: Schema.optionalKey(Schema.String),
   /** Progress lines for the voice panel, drained as the call runs. */

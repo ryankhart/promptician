@@ -96,6 +96,7 @@ it.effect("runs the spoken request as a turn and answers with the agent's text",
     );
     expect(answer).toBe("17 times 23 is 391.");
     expect(sent).toHaveLength(1);
+    expect(sent[0]?.titleSeed).toBe("What is seventeen times twenty-three?");
     expect(sent[0]?.text).toBe("What is seventeen times twenty-three?");
     expect(sent[0]?.context?.client).toEqual({
       surface: "mobile",

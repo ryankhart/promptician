@@ -4888,6 +4888,19 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       });
     }
     if (command.type === "thread.metadata.update" && command.expectedEmpty === true) {
+      // A voice caption may arrive after a rename, even while the thread is still empty.
+      if (
+        command.title !== undefined &&
+        (thread.title !== "New thread" ||
+          thread.titleRenamed ||
+          thread.titleRegeneration ||
+          thread.archivedAt !== null)
+      )
+        return yield* new OrchestratorDispatchError({
+          commandId: command.commandId,
+          commandType: command.type,
+          cause: "Thread is no longer untitled.",
+        });
       const records = yield* projectionStore
         .getThreadRecords(command.threadId, ["runs"])
         .pipe(mapDispatchError(command));
@@ -5649,7 +5662,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
                   };
           return {
             ...thread,
-            ...(command.title === undefined ? {} : { title: command.title, titleRenamed: true }),
+            ...(command.title === undefined
+              ? {}
+              : { title: command.title, titleRenamed: command.expectedEmpty !== true }),
             ...(command.limitRecovery === undefined ? {} : { limitRecovery }),
             ...(command.limitRecovery !== undefined &&
             limitRecovery?.snooze === true &&

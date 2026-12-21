@@ -104,3 +104,25 @@ it("assembles GPT-Live v3 word captions and silences only the interrupted answer
     call.end();
   }
 });
+it("sends only a user's first caption as the requested title on hangup", async () => {
+  const call = createLiveVoice(ThreadId.make("voice-thread"));
+  let events!: VoiceEvents;
+  const request = vi.fn(async () => ({ sessionId: "first", sdp: "answer", needsTitle: true }));
+  call.start("focus", request, (handlers) => {
+    events = handlers;
+    return { playReadyChime: vi.fn(), close: vi.fn(), mute: vi.fn(), silence: vi.fn() };
+  });
+  await events.offer("offer");
+  const word = (direction: string, text: string) =>
+    events.message(JSON.stringify({ type: direction + "_transcript.added", item: { text } }));
+  word("output", "Hello");
+  word("input", " Plan");
+  word("input", " a trip");
+  word("output", "Sure");
+  call.end();
+  expect(request).toHaveBeenLastCalledWith({
+    action: "stop",
+    sessionId: "first",
+    titleSeed: "Plan a trip",
+  });
+});
