@@ -10,7 +10,7 @@ import {
   resolveSnoozePresets,
 } from "@t3tools/client-runtime/state/thread-settled";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts";
-import { useMessages } from "gt-react-native";
+import { msg, useMessages } from "gt-react-native";
 import { useState, type ComponentProps } from "react";
 import { Platform } from "react-native";
 
@@ -18,10 +18,8 @@ import * as Dialog from "../../components/ui/Dialog";
 import { appBarMenuItemsFromActions } from "../../components/ui/menuActionItems";
 import { useNowAfter, useNowMinuteMs } from "../../lib/clock";
 import { uuidv4 } from "../../lib/uuid";
-import { appAtomRegistry } from "../../state/atom-registry";
 import { threadListEnvironmentsAtom } from "../../state/presentation";
 import { useEnvironmentScope } from "../../state/session";
-import { threadArrangementOpenAtom } from "../../state/thread-order";
 import type { useThreadListActions } from "../home/useThreadListActions";
 import { threadCanArchive } from "../home/threadArchive";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
@@ -31,7 +29,6 @@ import { resolveThreadListV2SnoozeMenuSelection } from "./threadListV2";
 import { ThreadHeader } from "./ThreadHeader";
 import { turnThreadIntoProject, useThreadProjectActions } from "./turnThreadIntoProject";
 import { useCanMoveThreadWorkspace } from "./useThreadWorkspace";
-import { useThreadListV2ShelfPreferences } from "./use-thread-list-v2-shelf-preferences";
 import { useThreadMenuUtilities } from "./use-thread-menu-utilities";
 
 // Read when a menu item is picked; the menu items themselves are built during render.
@@ -63,7 +60,6 @@ export function OpenThreadHeader(
   const navigation = useNavigation();
   const runMenuUtility = useThreadMenuUtilities();
   const selectDetail = useSelectWorkspaceDetail();
-  const { workingShelfEnabled } = useThreadListV2ShelfPreferences();
   const [customSnoozeOpen, setCustomSnoozeOpen] = useState(false);
 
   // Snooze state, its gate and the preset times all move with the clock.
@@ -81,12 +77,6 @@ export function OpenThreadHeader(
   const now = new Date(nowMs);
   const configLoaded = listEnvironments.settlementEnvironmentIds.has(thread.environmentId);
   const presetSettings = listEnvironments.snoozePresetsByEnvironmentId.get(thread.environmentId);
-  // Same gate as the thread's list row.
-  const canArrange =
-    thread.pinnedAt != null
-      ? listEnvironments.pinReorderEnvironmentIds.has(thread.environmentId)
-      : !workingShelfEnabled &&
-        listEnvironments.activeReorderEnvironmentIds.has(thread.environmentId);
   const snoozable = canSnooze(thread, { now: now.toISOString() });
   const snoozePresets = snoozable
     ? resolveSnoozePresets(now, presetSettings ? { presets: presetSettings } : {})
@@ -116,8 +106,6 @@ export function OpenThreadHeader(
       snoozePresets,
       canTurnIntoProject,
       canMoveWorkspace,
-      // Just the arrange sheet: one-step moves need the list around the thread.
-      ...(canArrange ? { arrange: {} } : {}),
       canOpenProjectSettings: false,
     },
     m,
@@ -140,7 +128,10 @@ export function OpenThreadHeader(
       return;
     }
     if (snoozeSelection._tag === "expired") {
-      Dialog.alert("Could not snooze thread", "That snooze time has passed. Choose another time.");
+      Dialog.alert(
+        m(msg("Could not snooze thread")),
+        m(msg("That snooze time has passed. Choose another time.")),
+      );
       return;
     }
     switch (event) {
@@ -170,9 +161,6 @@ export function OpenThreadHeader(
         if (props.settle) props.settle.onPress();
         else if (event === "settle") void actions.settleThread(thread);
         else void actions.unsettleThread(thread);
-        return;
-      case "arrange":
-        appAtomRegistry.set(threadArrangementOpenAtom, true);
         return;
       case "unsnooze":
         void actions.unsnoozeThread(thread);
@@ -209,7 +197,10 @@ export function OpenThreadHeader(
   };
 
   const threadMenuItems = appBarMenuItemsFromActions(
-    menuActionsFromThreadMenu(items, { nestAfterFirstGroup: Platform.OS === "ios" }),
+    menuActionsFromThreadMenu(items, {
+      nestAfterFirstGroup: Platform.OS === "ios",
+      moreTitle: m(msg("More")),
+    }),
     handleSelect,
   );
   return (

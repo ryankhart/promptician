@@ -631,6 +631,11 @@ export function AppearanceScreen() {
 
       <View key="tool-calls" layout={{ gap: 8 }}>
         <GroupedSection title={m(msg("Tool calls in chat"))}>
+          <ToggleRow
+            title={m(msg("Show skills when steps are collapsed"))}
+            value={preferences.showFoldedSkills}
+            onChange={(enabled) => void savePreferences({ showFoldedSkills: enabled })}
+          />
           {TOOL_CALL_VISIBILITY_OPTIONS.map((option) => (
             <ChoiceRow
               key={option.value}

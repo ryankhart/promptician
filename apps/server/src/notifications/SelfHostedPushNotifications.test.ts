@@ -6,6 +6,7 @@ import {
   ProjectId,
   ProviderInstanceId,
   RunId,
+  type ServerProvider,
   ThreadId,
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
@@ -19,6 +20,7 @@ import type { AgentAwarenessThread } from "../orchestration-v2/ProjectionStore.t
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
 import * as Sqlite from "../persistence/Sqlite.ts";
 import * as ProjectService from "../project/ProjectService.ts";
+import { ProviderRegistry } from "../provider/ProviderRegistry.ts";
 import * as FcmSender from "./FcmSender.ts";
 import { isSelfHostedPushNotificationPhase } from "./pushNotificationPhase.ts";
 import * as SelfHostedPushNotifications from "./SelfHostedPushNotifications.ts";
@@ -57,6 +59,7 @@ function finishedThread(completedAt: string, runId = "run-1"): AgentAwarenessThr
 function layerTest(options: {
   readonly sent: Array<Readonly<Record<string, string>>>;
   readonly threads: () => ReadonlyArray<AgentAwarenessThread>;
+  readonly providers?: () => ReadonlyArray<ServerProvider>;
   readonly result?: FcmSender.FcmSendResult;
 }) {
   const threads = {
@@ -71,6 +74,10 @@ function layerTest(options: {
     Layer.provide(
       Layer.mergeAll(
         Sqlite.layerMemory,
+        Layer.succeed(ProviderRegistry, {
+          getProviders: Effect.sync(() => options.providers?.() ?? []),
+          refreshUsageLimits: () => Effect.void,
+        } as unknown as ProviderRegistry["Service"]),
         Layer.succeed(ThreadManagement.ThreadManagementService, threads),
         Layer.succeed(ProjectService.ProjectService, {
           getById: () => Effect.succeedSome({ title: "Project" }),
@@ -299,4 +306,65 @@ describe("test notification", () => {
       expect(sent[0]).toMatchObject({ alert_title: "Notifications are working" });
     }).pipe(Effect.provide(layerTest({ sent, threads: () => [] })));
   });
+});
+
+describe("Codex weekly push", () => {
+  it.effect(
+    "baselines per account, ignores session churn and sends once per scheduled or early refill",
+    () => {
+      const sent: Array<Readonly<Record<string, string>>> = [];
+      let workspaceId = "first";
+      let usedPercent = 87;
+      let resetsAt = "2026-11-27T12:15:00.000Z";
+      let checkedAt = NOW;
+      const providers = () => [
+        {
+          driver: "codex",
+          enabled: true,
+          installed: true,
+          instanceId: "codex",
+          auth: { workspaceId },
+          usageLimits: {
+            checkedAt,
+            windows: [
+              { kind: "session", usedPercent: checkedAt === NOW ? 100 : 0 },
+              { kind: "weekly", usedPercent, resetsAt },
+            ],
+          },
+        } as unknown as ServerProvider,
+      ];
+      return atNow(
+        { sent, providers, threads: () => [] },
+        Effect.gen(function* () {
+          const push = yield* SelfHostedPushNotifications.SelfHostedPushNotifications;
+          yield* push.register(DEVICE);
+          yield* TestClock.adjust("5 minutes");
+          checkedAt = "2026-11-27T12:10:00.000Z";
+          yield* TestClock.adjust("5 minutes");
+          expect(sent).toEqual([]);
+          checkedAt = "2026-11-27T12:15:00.000Z";
+          resetsAt = "2026-12-04T12:15:00.000Z";
+          usedPercent = 3;
+          yield* TestClock.adjust("10 minutes");
+          expect(sent).toHaveLength(1);
+          expect(sent[0]).toMatchObject({
+            alert_title: "Codex weekly limit reset",
+            alert_channel: "agent-alerts",
+            alert_path: "/",
+            alert_body: "97% of your weekly allowance is available.",
+          });
+          workspaceId = "second";
+          usedPercent = 0;
+          checkedAt = "2026-11-27T12:25:00.000Z";
+          yield* TestClock.adjust("5 minutes");
+          expect(sent).toHaveLength(1);
+          workspaceId = "first";
+          checkedAt = "2026-11-27T12:30:00.000Z";
+          yield* TestClock.adjust("10 minutes");
+          expect(sent).toHaveLength(2);
+          expect(sent[0]?.alert_id).not.toBe(sent[1]?.alert_id);
+        }),
+      );
+    },
+  );
 });

@@ -43,7 +43,6 @@ import {
 import { useThreadListV2ShelfPreferences } from "./use-thread-list-v2-shelf-preferences";
 import { useThreadListNow } from "./use-thread-list-now";
 import { useNeedsYouAppBar } from "../home/useNeedsYouAppBar";
-import { usePendingThreadOrder } from "../../state/thread-order";
 import { threadListEnvironmentsAtom } from "../../state/presentation";
 import { threadRowPermissionsAtom } from "../../state/thread-row-permissions-atom";
 import { DEFAULT_THREAD_ROW_PERMISSIONS } from "../../state/thread-row-permissions";
@@ -197,7 +196,6 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     pinThread,
     unpinThread,
     setThreadAutoSettle,
-    moveThread,
     renameThread,
     regenerateThreadTitle,
   } = threadListActions;
@@ -352,15 +350,12 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     stalledTurnFlagMinutesByEnvironmentId,
     pinningEnvironmentIds,
     autoSettleOptOutEnvironmentIds,
-    pinReorderEnvironmentIds,
-    activeReorderEnvironmentIds,
     titleRegenerationEnvironmentIds,
   } = listEnvironments;
   const rowPermissionsByEnvironmentId = useAtomValue(threadRowPermissionsAtom);
   const { locale: snoozeMenuLocale, presetsByEnvironment: resolvedSnoozePresets } =
     useThreadListV2SnoozePresets(snoozePresetsByEnvironmentId, now);
   const resolveProviderInstance = useThreadRowProviderInstanceResolver(providersByEnvironmentId);
-  const pendingOrder = usePendingThreadOrder();
   const {
     layout: threadListV2Layout,
     items: threadListV2Items,
@@ -379,12 +374,9 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
       : { environmentLabelById: searchEnvironmentLabelById }),
     settlementEnvironmentIds,
     snoozeEnvironmentIds,
-    pinReorderEnvironmentIds,
-    activeReorderEnvironmentIds,
     queuedThreadKeys,
     settledLimit: settledVisibleCount,
     now,
-    pendingOrder,
     shelfPreferencesLoaded,
     workingShelfEnabled,
     workingShelfExpanded,
@@ -446,12 +438,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
   });
   const { bindContainer, maintainVisibleContentPosition } = useThreadListScrollAnchor(
     listItems,
-    tabActive &&
-      props.visible &&
-      !searching &&
-      pendingOrder === null &&
-      activeNewTask === null &&
-      shelfPreferencesLoaded,
+    tabActive && props.visible && !searching && activeNewTask === null && shelfPreferencesLoaded,
     options.selectedEnvironmentId,
     selectedProjectKey,
     () => listRef.current?.getState(),
@@ -654,16 +641,12 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
             }
             pinningSupported={pinningEnvironmentIds.has(thread.environmentId)}
             autoSettleOptOutSupported={autoSettleOptOutEnvironmentIds.has(thread.environmentId)}
-            reorderSupported={item.reorderSupported}
-            canMoveUp={item.canMoveUp}
-            canMoveDown={item.canMoveDown}
             onSnoozeThread={snoozeThread}
             onUnsnoozeThread={unsnoozeThread}
             onUnsettleThread={unsettleThread}
             onPinThread={pinThread}
             onUnpinThread={unpinThread}
             onSetThreadAutoSettle={setThreadAutoSettle}
-            onMoveThread={moveThread}
             onSwipeableClose={handleSwipeableClose}
             onSwipeableWillOpen={handleSwipeableWillOpen}
             simultaneousSwipeGesture={sidebarScrollGesture}

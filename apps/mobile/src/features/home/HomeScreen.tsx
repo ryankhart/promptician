@@ -5,7 +5,6 @@ import { usePaneRole } from "../../components/ui/Pane";
 import { ScreenContent } from "../../components/ui/ScreenContent";
 import { useActiveNewTask } from "../../state/active-new-task";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
-import type { ThreadMoveDestination } from "../threads/threadOrder";
 import type { LegendListRef } from "@legendapp/list/react-native";
 import { AnimatedLegendList } from "@legendapp/list/reanimated";
 import { THREAD_LIST_ROW_LAYOUT } from "../threads/threadListAnimations";
@@ -71,7 +70,6 @@ import { useSidebarRowThreadKey } from "../threads/useSidebarRowThreadKey";
 import { useThreadListNow } from "../threads/use-thread-list-now";
 import { useSearchScrollRestoration } from "../layout/workspace/useSearchScrollRestoration";
 import { useThreadJumpShortcuts } from "../keyboard/threadKeyboardShortcuts";
-import { usePendingThreadOrder } from "../../state/thread-order";
 import { threadListEnvironmentsAtom } from "../../state/presentation";
 import { threadRowPermissionsAtom } from "../../state/thread-row-permissions-atom";
 import { DEFAULT_THREAD_ROW_PERMISSIONS } from "../../state/thread-row-permissions";
@@ -83,7 +81,6 @@ import {
   renderThreadListV2ProjectFolderRow,
   ThreadListV2PendingRow,
   ThreadListV2PinnedHeader,
-  ThreadListV2PinnedMoreRow,
   ThreadListV2Row,
   ThreadListV2ThreadsHeader,
   ThreadListV2SettledShelfHeader,
@@ -168,10 +165,9 @@ interface HomeScreenProps {
   readonly projectGroupingMode: SidebarProjectGroupingMode;
   /** "exclude" leaves pinned threads to the pinned drawer, which lists them with "only". */
   readonly pinnedSection?: ThreadListPinnedSection;
-  /** The clearer list: pinned threads under a foldable header, a few before Show more. */
+  /** The clearer list: pinned threads under a foldable header, with independent scrolling. */
   readonly pinnedBand?: ThreadListV2PinnedBand | null;
   readonly onTogglePinnedBand?: () => void;
-  readonly onTogglePinnedShowAll?: () => void;
   /** A list stacked with others: no undo notice and no room left for the New thread button. */
   readonly embedded?: boolean;
   readonly onSearchQueryChange: (query: string) => void;
@@ -195,10 +191,6 @@ interface HomeScreenProps {
   readonly onSetThreadAutoSettle: (
     thread: EnvironmentThreadShell,
     enabled: boolean,
-  ) => Promise<boolean>;
-  readonly onMoveThread: (
-    thread: EnvironmentThreadShell,
-    direction: ThreadMoveDestination,
   ) => Promise<boolean>;
   readonly onRenameThread: (thread: EnvironmentThreadShell) => void;
   readonly onRegenerateThreadTitle: (thread: EnvironmentThreadShell) => Promise<boolean>;
@@ -374,6 +366,7 @@ export function HomeScreen(props: HomeScreenProps) {
       touches.map((touch) => String(touch.identifier)),
     );
   };
+  const pinnedGate = useSwipeableScrollGate();
   const { swipeEnabled, scrollGateHandlers } = useSwipeableScrollGate({
     onScroll: handleListScroll,
     onScrollBeginDrag: handleScrollBeginDrag,
@@ -444,7 +437,6 @@ export function HomeScreen(props: HomeScreenProps) {
   const handleSnoozeThread = props.onSnoozeThread;
   const handleUnsnoozeThread = props.onUnsnoozeThread;
   const handlePinThread = props.onPinThread;
-  const handleMoveThread = props.onMoveThread;
   const handleUnpinThread = props.onUnpinThread;
   const handleSetThreadAutoSettle = props.onSetThreadAutoSettle;
   const handleRegenerateThreadTitle = props.onRegenerateThreadTitle;
@@ -501,15 +493,12 @@ export function HomeScreen(props: HomeScreenProps) {
     stalledTurnFlagMinutesByEnvironmentId,
     pinningEnvironmentIds,
     autoSettleOptOutEnvironmentIds,
-    pinReorderEnvironmentIds,
-    activeReorderEnvironmentIds,
     titleRegenerationEnvironmentIds,
   } = listEnvironments;
   const rowPermissionsByEnvironmentId = useAtomValue(threadRowPermissionsAtom);
   const { locale: snoozeMenuLocale, presetsByEnvironment: resolvedSnoozePresets } =
     useThreadListV2SnoozePresets(snoozePresetsByEnvironmentId, now);
   const resolveProviderInstance = useThreadRowProviderInstanceResolver(providersByEnvironmentId);
-  const pendingOrder = usePendingThreadOrder();
   const {
     layout: threadListV2Layout,
     items: threadListV2Items,
@@ -528,12 +517,9 @@ export function HomeScreen(props: HomeScreenProps) {
       : { environmentLabelById: searchEnvironmentLabelById }),
     settlementEnvironmentIds,
     snoozeEnvironmentIds,
-    pinReorderEnvironmentIds,
-    activeReorderEnvironmentIds,
     queuedThreadKeys,
     settledLimit: settledVisibleCount,
     now,
-    pendingOrder,
     shelfPreferencesLoaded,
     workingShelfEnabled,
     workingShelfExpanded,
@@ -588,7 +574,19 @@ export function HomeScreen(props: HomeScreenProps) {
     actions: props.bulkActions,
     onBeforeEnterSelection: () => openSwipeableRef.current?.close(),
   });
-  const homeListItems = insertThreadListShelfSpacer(threadListV2Items);
+  const pinScroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const pinOffsets = useRef(new Map<string, number>());
+  const pinnedStart = props.pinnedBand
+    ? threadListV2Items.findIndex((item) => item.type === "v2-pinned-header")
+    : -1;
+  const pinnedEnd =
+    pinnedStart < 0 ? -1 : threadListV2Items.findIndex((item) => item.type === "v2-threads-header");
+  const pinnedRows = pinnedStart < 0 ? [] : threadListV2Items.slice(pinnedStart + 1, pinnedEnd);
+  const mainItems =
+    pinnedStart < 0
+      ? threadListV2Items
+      : [...threadListV2Items.slice(0, pinnedStart), ...threadListV2Items.slice(pinnedEnd)];
+  const homeListItems = insertThreadListShelfSpacer(mainItems);
   const pinnedOnly = props.pinnedSection === "only";
   // The drawer explains its own emptiness; the full-screen empty state is about having no threads.
   const hasAnyThreads =
@@ -616,14 +614,13 @@ export function HomeScreen(props: HomeScreenProps) {
     estimatedItemSize: ESTIMATED_THREAD_LIST_V2_ROW_HEIGHT,
     nativeTopInset: Platform.OS === "ios" ? contentTopInset : 0,
     paddingBottom: listPaddingBottom,
-    hasShelves: homeListItems !== threadListV2Items,
+    hasShelves: homeListItems !== mainItems,
   });
   const { bindContainer, maintainVisibleContentPosition } = useThreadListScrollAnchor(
     homeListItems,
     props.visible &&
       !hasSearchQuery &&
       (searchMode === undefined || searchMode === "resting") &&
-      pendingOrder === null &&
       activeNewTask === null &&
       shelfPreferencesLoaded,
     props.selectedEnvironmentId,
@@ -671,7 +668,35 @@ export function HomeScreen(props: HomeScreenProps) {
       clearPendingReveal(pendingReveal);
       return;
     }
-    const index = threadListV2Items.findIndex(
+    const pin = pinnedRows.find(
+      (row) =>
+        row.type === "v2-thread" &&
+        scopedThreadKey(row.item.thread.environmentId, row.item.thread.id) ===
+          pendingReveal.threadKey,
+    );
+    if (pin) {
+      const timer = setTimeout(
+        () => {
+          clearPendingReveal(pendingReveal);
+          pinScroll.current?.scrollTo({ y: pinOffsets.current.get(pin.key) ?? 0, animated: false });
+          startReturnPulse(pendingReveal.threadKey);
+        },
+        Math.max(0, pendingReveal.notBefore - now),
+      );
+      return () => clearTimeout(timer);
+    }
+    if (
+      pinnedStart >= 0 &&
+      !props.pinnedBand?.expanded &&
+      threadListV2Layout.items.some(
+        ({ pinned, thread }) =>
+          pinned && scopedThreadKey(thread.environmentId, thread.id) === pendingReveal.threadKey,
+      )
+    ) {
+      clearPendingReveal(pendingReveal);
+      return;
+    }
+    const index = homeListItems.findIndex(
       (item) =>
         item.type === "v2-thread" &&
         // After Undo, wait for the row to leave the Settled section before pointing at it.
@@ -681,15 +706,15 @@ export function HomeScreen(props: HomeScreenProps) {
     );
     const shelfIndex =
       index < 0 && pendingReveal.settledShelfFallback
-        ? threadListV2Items.findIndex((item) => item.type === "v2-settled-shelf")
+        ? homeListItems.findIndex((item) => item.type === "v2-settled-shelf")
         : -1;
     // Not listed yet (Undo still in flight): wait for the list to change.
     if (index < 0 && !pendingReveal.settledShelfFallback) return;
     // Just settled into an open Settled section: point at it only where it already is on screen.
     const settledRow =
       index >= 0 &&
-      threadListV2Items[index]?.type === "v2-thread" &&
-      threadListV2Items[index].item.variant === "slim";
+      homeListItems[index]?.type === "v2-thread" &&
+      homeListItems[index].item.variant === "slim";
     const timer = setTimeout(
       () => {
         // Clearing re-runs this effect with nothing queued; the scroll below carries on.
@@ -719,7 +744,15 @@ export function HomeScreen(props: HomeScreenProps) {
     );
     return () => clearTimeout(timer);
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- the scroll helper only reads refs and the list's live state when the timer fires
-  }, [pendingReveal, props.visible, threadListV2Items]);
+  }, [
+    pendingReveal,
+    props.visible,
+    homeListItems,
+    pinnedRows,
+    pinnedStart,
+    props.pinnedBand?.expanded,
+    threadListV2Layout.items,
+  ]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads the list's visible range after commit to enable swipe gestures on those rows
   useEffect(() => {
     if (swipeEnabled) activateVisibleRows(homeListItems);
@@ -743,16 +776,6 @@ export function HomeScreen(props: HomeScreenProps) {
           expanded={item.expanded}
           attentionCount={item.attentionCount}
           onToggle={() => props.onTogglePinnedBand?.()}
-          pane={sidebarSurface ? "sidebar" : "screen"}
-        />
-      );
-    }
-    if (item.type === "v2-pinned-more") {
-      return (
-        <ThreadListV2PinnedMoreRow
-          hiddenCount={item.hiddenCount}
-          showAll={item.showAll}
-          onPress={() => props.onTogglePinnedShowAll?.()}
           pane={sidebarSurface ? "sidebar" : "screen"}
         />
       );
@@ -926,16 +949,12 @@ export function HomeScreen(props: HomeScreenProps) {
         }
         pinningSupported={pinningEnvironmentIds.has(thread.environmentId)}
         autoSettleOptOutSupported={autoSettleOptOutEnvironmentIds.has(thread.environmentId)}
-        reorderSupported={item.reorderSupported}
-        canMoveUp={item.canMoveUp}
-        canMoveDown={item.canMoveDown}
         onSnoozeThread={handleSnoozeThread}
         onUnsnoozeThread={handleUnsnoozeThread}
         onUnsettleThread={handleUnsettleThread}
         onPinThread={handlePinThread}
         onUnpinThread={handleUnpinThread}
         onSetThreadAutoSettle={handleSetThreadAutoSettle}
-        onMoveThread={handleMoveThread}
         onSwipeableClose={handleSwipeableClose}
         onSwipeableWillOpen={handleSwipeableWillOpen}
         simultaneousSwipeGesture={homeScrollGesture}
@@ -945,7 +964,7 @@ export function HomeScreen(props: HomeScreenProps) {
   };
   const v2KeyExtractor = (item: HomeListItem) => item.key;
 
-  // extraData changes invalidate every visible row; put reorder support and the minute clock on items to limit updates.
+  // extraData changes invalidate every visible row; put the minute clock on items to limit updates.
   const v2ExtraData = {
     snoozeMenuLocale,
     activeNewTask,
@@ -1172,6 +1191,32 @@ export function HomeScreen(props: HomeScreenProps) {
           ref={bindContainer}
           className={cn("flex-1", Platform.OS !== "android" && contentBackground)}
         >
+          <SwipeableScrollGateProvider enabled={pinnedGate.swipeEnabled}>
+            {pinnedStart >= 0 ? (
+              <View style={{ maxHeight: "40%" }}>
+                {renderV2Item({ item: threadListV2Items[pinnedStart]! })}
+                {pinnedEnd > pinnedStart + 1 ? (
+                  <ScrollView
+                    ref={pinScroll}
+                    {...pinnedGate.scrollGateHandlers}
+                    style={{ flexShrink: 1, flexGrow: 0 }}
+                    testID="pinned-thread-scroll"
+                  >
+                    {pinnedRows.map((item) => (
+                      <View
+                        key={item.key}
+                        onLayout={(event) => {
+                          pinOffsets.current.set(item.key, event.nativeEvent.layout.y);
+                        }}
+                      >
+                        {renderV2Item({ item })}
+                      </View>
+                    ))}
+                  </ScrollView>
+                ) : null}
+              </View>
+            ) : null}
+          </SwipeableScrollGateProvider>
           <SwipeableScrollGateProvider enabled={swipeEnabled} activation={swipeRowActivation}>
             <GestureDetector gesture={homeScrollGesture}>
               <AnimatedLegendList

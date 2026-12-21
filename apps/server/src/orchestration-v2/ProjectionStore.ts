@@ -1,3 +1,4 @@
+import { skillReads } from "@t3tools/shared/inlineSkills";
 import type { ProjectThreadAwarenessV2Input } from "@t3tools/shared/agentAwareness";
 import {
   isIntermediateCheckpointBaseline,
@@ -3561,7 +3562,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                 ${event.payload.status},
                 ${updatedAt},
                 ${payloadJson},
-                ${event.payload.type === "dynamic_tool" && isInlineWorkOutput(payloadJson) ? 1 : 0}
+                ${(event.payload.type === "dynamic_tool" && isInlineWorkOutput(payloadJson)) || skillReads(event.payload).length > 0 ? 1 : 0}
               )
               ON CONFLICT(turn_item_id)
               DO UPDATE SET

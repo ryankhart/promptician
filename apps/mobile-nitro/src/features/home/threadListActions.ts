@@ -2,13 +2,6 @@ import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { threadRuntimeCanArchive } from "@t3tools/client-runtime/state/models";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import { getThreadListV2OrderedSection } from "@t3tools/client-runtime/state/thread-list";
-import {
-  createPendingThreadOrder,
-  createThreadMovePlanner,
-  threadDropLifecycle,
-  type ThreadMoveDestination,
-} from "@t3tools/client-runtime/state/thread-order";
 import { canSnooze, resolveCustomSnooze } from "@t3tools/client-runtime/state/thread-settled";
 import { pinOrderKeyBetween } from "@t3tools/client-runtime/state/thread-sort";
 import * as ThreadUndo from "@t3tools/client-runtime/state/thread-undo";
@@ -18,27 +11,11 @@ import { AsyncResult } from "effect/reactivity";
 import { msg, part, plural } from "gt-i18n";
 
 import { m } from "../../i18n/messages.ts";
-import { readPreferences } from "../../state/preferences.ts";
 import { projectEnvironment } from "../../state/projects.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
 import { environmentSession, readEnvironmentScope } from "../../state/server.ts";
-import {
-  connectedEnvironmentIdsAtom,
-  environmentServerConfigsAtom,
-} from "../../state/threadList.ts";
-import {
-  beginPendingThreadOrder,
-  getPendingThreadOrder,
-  threadDropBusyAtom,
-} from "../../state/threadOrder.ts";
-import {
-  environmentThreadShells,
-  showLatestThreadRows,
-  steadyNavigationThreadShellsAtom,
-  steadyShellsHoldingAtom,
-  steadyShellsHoldingEnvironmentIdsAtom,
-  threadEnvironment,
-} from "../../state/threads.ts";
+import { environmentServerConfigsAtom } from "../../state/threadList.ts";
+import { environmentThreadShells, threadEnvironment } from "../../state/threads.ts";
 import { alert, chooseOption, confirm, impactHaptic, pickDate, prompt } from "../../ui/uikit.ts";
 import { showThreadUndoNotice } from "./threadUndoNotice.ts";
 
@@ -745,171 +722,6 @@ export function acknowledgeWoke(thread: Thread, wokeAt: string) {
     { environmentId: thread.environmentId, input: { threadId: thread.id, visitedAt: wokeAt } },
     { reportFailure: false },
   );
-}
-
-/**
- * Moves a thread within its section or across sections (pin, unpin, wake, unsettle, settle),
- * planned against the whole section. Keeps the row in place while commands are in flight.
- */
-export async function moveThread(input: Thread, direction: ThreadMoveDestination) {
-  const thread = liveThread(input);
-  const title = m(msg("Could not move thread"));
-  if (!checkPermission(thread, title) || thread.archivedAt !== null) return false;
-  if (getPendingThreadOrder() !== null || appAtomRegistry.get(threadDropBusyAtom)) return false;
-  // Held rows could carry a pin or an order key that the server has replaced, so a move
-  // first shows the latest rows. A replay still holds rows until it is live: a move waits
-  // for its own environment's, and leaves another replaying environment's rows as they are.
-  if (appAtomRegistry.get(steadyShellsHoldingAtom)) showLatestThreadRows();
-  const holding = appAtomRegistry.get(steadyShellsHoldingEnvironmentIdsAtom);
-  if (holding.has(thread.environmentId)) return false;
-  const section =
-    typeof direction === "object" && direction.section !== undefined
-      ? direction.section
-      : thread.pinnedAt != null
-        ? "pinned"
-        : "active";
-  if (section === "settled") {
-    if (!configLoaded(thread)) return false;
-    appAtomRegistry.set(threadDropBusyAtom, true);
-    const settled = await settleThread(thread);
-    appAtomRegistry.set(threadDropBusyAtom, false);
-    return settled;
-  }
-  const prefs = readPreferences();
-  if (section === "active" && (prefs.boringSidebarEnabled || prefs.workingShelfEnabled)) {
-    if (!configLoaded(thread)) return false;
-    const lifecycle = threadDropLifecycle(thread, "active", new Date().toISOString());
-    if (!lifecycle.unpin && !lifecycle.unsettle && !lifecycle.unsnooze) return false;
-    appAtomRegistry.set(threadDropBusyAtom, true);
-    const moved =
-      (!lifecycle.unpin || (await unpinThread(thread))) &&
-      (!lifecycle.unsettle || (await unsettleThread(thread))) &&
-      (!lifecycle.unsnooze || (await unsnoozeThread(thread)));
-    appAtomRegistry.set(threadDropBusyAtom, false);
-    return moved;
-  }
-  const configs = appAtomRegistry.get(environmentServerConfigsAtom);
-  const connected = new Set(appAtomRegistry.get(connectedEnvironmentIdsAtom));
-  if (!connected.has(thread.environmentId)) return false;
-  if (!configs.has(thread.environmentId)) {
-    alert(
-      title,
-      m(
-        msg(
-          "This environment's server does not support reordering these threads. Update the server to arrange them.",
-        ),
-      ),
-    );
-    return false;
-  }
-  const shells = appAtomRegistry.get(environmentThreadShells.threadShellsAtom);
-  const loaded = new Set(configs.keys());
-  const nowIso = new Date().toISOString();
-  const ordered = getThreadListV2OrderedSection({
-    threads: appAtomRegistry.get(steadyNavigationThreadShellsAtom),
-    section,
-    now: nowIso,
-    settlementEnvironmentIds: loaded,
-    snoozeEnvironmentIds: loaded,
-  });
-  const assignments = createThreadMovePlanner({
-    allThreads: shells,
-    ordered,
-    section,
-    reorderableEnvironmentIds: new Set(
-      [...loaded].filter((id) => connected.has(id) && !holding.has(id)),
-    ),
-  })(threadKey(thread), direction);
-  if (assignments === null) return false;
-  const lifecycle = threadDropLifecycle(thread, section, nowIso);
-  const crossSection = !ordered.some(
-    (row) => row.id === thread.id && row.environmentId === thread.environmentId,
-  );
-  const shellByKey = new Map(shells.map((shell) => [threadKey(shell), shell]));
-  for (const assignment of assignments) {
-    const target = shellByKey.get(assignment.id);
-    if (target !== undefined && !checkPermission(target, title)) return false;
-  }
-  impactHaptic();
-  appAtomRegistry.set(threadDropBusyAtom, true);
-  const pending = crossSection
-    ? null
-    : beginPendingThreadOrder(
-        createPendingThreadOrder({
-          section,
-          ordered,
-          movedId: threadKey(thread),
-          direction,
-          assignments,
-        }),
-      );
-  const moved = await (async () => {
-    if (crossSection) {
-      const key = threadKey(thread);
-      if (section === "pinned") {
-        const orderKey = assignments.find(({ id }) => id === key)?.orderKey;
-        for (const kind of ["pin", "settle", "snooze"]) ThreadUndo.invalidate(kind, key);
-        const result = await runAtomCommand(
-          appAtomRegistry,
-          threadEnvironment.pin,
-          {
-            environmentId: thread.environmentId,
-            input: { threadId: thread.id, ...(orderKey === undefined ? {} : { orderKey }) },
-          },
-          { reportFailure: false },
-        );
-        if (result._tag === "Failure") {
-          alert(
-            m(msg("Could not pin thread")),
-            failureText(result.cause, m(msg("The thread could not be pinned."))),
-          );
-          return false;
-        }
-      } else {
-        if (lifecycle.unpin && !(await unpinThread(thread))) return false;
-        if (lifecycle.unsettle && !(await unsettleThread(thread))) return false;
-        if (lifecycle.unsnooze && !(await unsnoozeThread(thread))) return false;
-      }
-    }
-    const skipSelfPinned = crossSection && section === "pinned" && thread.pinnedAt == null;
-    const filtered = skipSelfPinned
-      ? assignments.filter(({ id }) => id !== threadKey(thread))
-      : assignments;
-    return sendMoves(filtered, shellByKey, section, title, pending);
-  })();
-  if (moved) pending?.complete();
-  else pending?.cancel();
-  appAtomRegistry.set(threadDropBusyAtom, false);
-  return moved;
-}
-
-async function sendMoves(
-  assignments: ReadonlyArray<{ readonly id: string; readonly orderKey: string }>,
-  shellByKey: ReadonlyMap<string, Thread>,
-  section: "pinned" | "active",
-  title: string,
-  pending: ReturnType<typeof beginPendingThreadOrder> | null,
-) {
-  for (const assignment of assignments) {
-    const target = shellByKey.get(assignment.id);
-    if (target === undefined) continue;
-    if (pending !== null && !pending.isPending()) return false;
-    ThreadUndo.invalidate("pin", threadKey(target));
-    const result = await runAtomCommand(
-      appAtomRegistry,
-      section === "pinned" ? threadEnvironment.reorderPin : threadEnvironment.reorderActive,
-      {
-        environmentId: target.environmentId,
-        input: { threadId: target.id, orderKey: assignment.orderKey },
-      },
-      { reportFailure: false },
-    );
-    if (result._tag === "Failure") {
-      alert(title, failureText(result.cause, m(msg("The thread could not be moved."))));
-      return false;
-    }
-  }
-  return true;
 }
 
 export async function settleThreads(inputThreads: ReadonlyArray<Thread>): Promise<number> {

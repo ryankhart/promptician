@@ -1,3 +1,5 @@
+import { resolveSkillReads } from "@t3tools/shared/inlineSkills";
+import { preferencesAtom } from "../../state/preferences.ts";
 import { useAtomValue } from "@effect/atom-react";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import {
@@ -687,7 +689,9 @@ const RunFold = memo(function RunFold(props: {
   const theme = useTheme();
   const styles = getTimelineThemeStyles(theme);
   const m = useMessages();
-  const { toggleFold } = useActions();
+  const { toggleFold, threadRef } = useActions();
+  const navigation = useNavigation<StackNavigationProp<DetailRoutes>>();
+  const enabled = useAtomValue(preferencesAtom, (p) => p.showFoldedSkills);
   const { entry } = props;
   const workingSince = entry.workingSince;
   const working = workingSince !== undefined;
@@ -728,6 +732,21 @@ const RunFold = memo(function RunFold(props: {
         </Pressable>
         {props.worktreeSetupFold ? <WorktreeSetupFoldChip {...props.worktreeSetupFold} /> : null}
       </View>
+      {enabled && !working && !entry.expanded && entry.skillFiles?.length ? (
+        <View layout={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+          {resolveSkillReads(entry.skillFiles).map(({ name, path }) => (
+            <Pressable
+              key={path}
+              layout={{ padding: 10 }}
+              onPress={() => navigation.push("ThreadFile", { ...threadRef, path })}
+            >
+              <Text fontSize={13} color={theme.foreground}>
+                {name}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
       {loading ? (
         <View layout={RUN_FOLD_SKELETON_OUTER}>
           {RUN_FOLD_SKELETON_BARS.map((barLayout) => (

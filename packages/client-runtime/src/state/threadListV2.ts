@@ -5,7 +5,7 @@ import { foldSearchQuery } from "@t3tools/shared/paletteSearch";
 import { mFallback, msg, type M } from "gt-i18n";
 
 import { resolveThreadProviderStack, type EnvironmentThreadShell } from "./models.ts";
-import { createInboxReturnTracker } from "./threadInbox.ts";
+import { createInboxReturnTracker, sortInboxThreadsByReturn } from "./threadInbox.ts";
 import {
   createMemoizedSettledThreadSorter,
   deriveThreadListShelves,
@@ -14,12 +14,6 @@ import {
   resolveThreadListSection,
   searchThreadList,
 } from "./threadList.ts";
-import {
-  applyPendingThreadOrder,
-  reconcilePendingThreadOrder,
-  type PendingThreadOrder,
-  type ThreadMoveAvailability,
-} from "./threadOrder.ts";
 import type { ThreadListProvider } from "./threadListEnvironments.ts";
 import { filterSearchableThreads, threadSearchMatchKey } from "./threadSearch.ts";
 import {
@@ -33,12 +27,7 @@ import {
   threadWokeAt,
   type SnoozePreset,
 } from "./threadSettled.ts";
-import {
-  resolveSettledThreadTimestamp,
-  resolveThreadActivityTimestamp,
-  sortActiveThreadsByOrderKey,
-  sortPinnedThreadsByOrderKey,
-} from "./threadSort.ts";
+import { resolveSettledThreadTimestamp, resolveThreadActivityTimestamp } from "./threadSort.ts";
 import {
   hasUnseenCompletion,
   resolveThreadListRowStatus,
@@ -310,7 +299,6 @@ export const resolveThreadListV2RowStatus = resolveThreadListRowStatus;
 export function getThreadListV2OrderedSection(input: {
   readonly threads: readonly EnvironmentThreadShell[];
   readonly section: "pinned" | "active";
-  readonly pendingOrder?: PendingThreadOrder | null;
   readonly now: string;
   readonly delegatedUnderParent?: ReadonlySet<string>;
   readonly settlementEnvironmentIds?: ReadonlySet<EnvironmentId>;
@@ -334,15 +322,7 @@ export function getThreadListV2OrderedSection(input: {
       input.section
     );
   });
-  const ordered =
-    input.section === "pinned"
-      ? sortPinnedThreadsByOrderKey(threads)
-      : sortActiveThreadsByOrderKey(threads);
-  const pending =
-    input.pendingOrder?.section === input.section
-      ? reconcilePendingThreadOrder(input.pendingOrder, ordered)
-      : null;
-  return applyPendingThreadOrder(ordered, input.section, pending);
+  return sortInboxThreadsByReturn(threads);
 }
 
 export type ThreadListV2Variant = "card" | "slim" | "folder";
@@ -478,8 +458,6 @@ export interface ThreadListV2ThreadListItem {
   readonly showTrailingDivider: boolean;
   /** Include queued state in item equality; outbox writes do not update thread shells. */
   readonly hasQueuedMessages: boolean;
-  readonly canMoveUp: boolean;
-  readonly canMoveDown: boolean;
 }
 
 export interface ThreadListV2PendingListItem<
@@ -617,9 +595,7 @@ export function threadListV2ListItemsAreEqual<P extends ThreadListPendingTask>(
         previous.timeLabel === item.timeLabel &&
         previous.snoozePresetMinute === item.snoozePresetMinute &&
         previous.showTrailingDivider === item.showTrailingDivider &&
-        previous.hasQueuedMessages === item.hasQueuedMessages &&
-        previous.canMoveUp === item.canMoveUp &&
-        previous.canMoveDown === item.canMoveDown
+        previous.hasQueuedMessages === item.hasQueuedMessages
       );
     case "v2-pending":
       return (
@@ -695,7 +671,6 @@ export function buildThreadListV2ListItems<P extends ThreadListPendingTask>(inpu
   readonly snoozeLabelNow?: string;
   readonly snoozeEnvironmentIds?: ReadonlySet<EnvironmentId>;
   readonly queuedThreadKeys?: ReadonlySet<string>;
-  readonly moveAvailability?: ReadonlyMap<string, ThreadMoveAvailability>;
   readonly shelfPreferencesLoading?: boolean;
   readonly resolve?: M;
 }): ThreadListV2ListItem<P>[] {
@@ -714,10 +689,6 @@ export function buildThreadListV2ListItems<P extends ThreadListPendingTask>(inpu
       canSnooze(item.thread, { now: input.snoozeLabelNow })
         ? input.snoozeLabelNow
         : undefined;
-    const move =
-      item.variant === "card"
-        ? input.moveAvailability?.get(`${item.thread.environmentId}:${item.thread.id}`)
-        : undefined;
     return {
       type: "v2-thread",
       key: `v2-thread:${item.thread.environmentId}:${item.thread.id}`,
@@ -728,8 +699,6 @@ export function buildThreadListV2ListItems<P extends ThreadListPendingTask>(inpu
       showTrailingDivider: false,
       hasQueuedMessages:
         queuedThreadKeys?.has(`${item.thread.environmentId}:${item.thread.id}`) === true,
-      canMoveUp: move?.canMoveUp === true,
-      canMoveDown: move?.canMoveDown === true,
     };
   });
   const pendingItems = input.pendingTasks.map((pendingTask, index): ThreadListV2ListItem<P> => ({
@@ -805,7 +774,6 @@ let sortSettledThreadsReusingLast:
 const NO_CONTENT_ONLY_KEYS: ReadonlySet<string> = new Set();
 
 export function buildThreadListV2Items(input: {
-  readonly pendingOrder?: PendingThreadOrder | null;
   readonly threads: ReadonlyArray<EnvironmentThreadShell>;
   readonly environmentId: EnvironmentId | null;
   readonly projectRefs?: ReadonlyArray<{
@@ -837,17 +805,6 @@ export function buildThreadListV2Items(input: {
   readonly unloadedSettledCount?: number;
 }): ThreadListV2Layout {
   const now = input.now;
-  const pending =
-    input.pendingOrder == null
-      ? null
-      : reconcilePendingThreadOrder(
-          input.pendingOrder,
-          getThreadListV2OrderedSection({
-            ...input,
-            section: input.pendingOrder.section,
-            pendingOrder: null,
-          }),
-        );
   const scopedProjectKeys = input.projectRefs
     ? new Set(input.projectRefs.map((ref) => `${ref.environmentId}:${ref.projectId}`))
     : null;
@@ -864,7 +821,6 @@ export function buildThreadListV2Items(input: {
     snoozeEnvironmentIds: input.snoozeEnvironmentIds,
     queuedThreadKeys: input.queuedThreadKeys?.size ? input.queuedThreadKeys : undefined,
     workingShelfEnabled,
-    sortActiveBySend: projectFolders !== null,
     isWorking: input.isWorking,
     inboxReturnAt: input.inboxReturnAt,
     sortSettled: sortSettledThreadsReusingLast,
@@ -926,11 +882,7 @@ export function buildThreadListV2Items(input: {
     };
   }
 
-  const orderedPinned = applyPendingThreadOrder(partition.pinnedThreads, "pinned", pending);
-  const orderedActive =
-    projectFolders !== null || workingShelfEnabled
-      ? partition.activeThreads
-      : applyPendingThreadOrder(partition.activeThreads, "active", pending);
+  const { pinnedThreads: orderedPinned, activeThreads: orderedActive } = partition;
   const selectedThreadKey = input.selectedThreadKey ?? null;
   const shelves = deriveThreadListShelves({
     workingThreads: partition.workingThreads,

@@ -1,4 +1,7 @@
 {
+  "c3a2c96e420f9a7b": "Mostrar habilidades quando as etapas estiverem recolhidas",
+  "b0d2751eeb0b32cc": "Selecione uma habilidade para ler as instruções sem expandir as etapas.",
+  "4ebad3a0708124a9": "Skills",
   "00c34a2b4f8400ec": ["Retomar · ", ["title"]],
   "7c194b2723e4d1cf": ["Retomar (", ["count"], ")"],
   "bc12435e158fa30b": "Votação",
@@ -6,6 +9,8 @@
   "1920dad90b9eb5fc": "Retomar votação",
   "d663cc19b21d9edd": "Retomar votações pendentes",
   "b2a6f0f43422bd44": "Votações pendentes",
+  "885ca0cf65ef4531": "As conversas fixadas ficam acima das demais em uma seção colorida que você pode recolher e rolar separadamente.",
+  "cbc8c349c33c0b8b": "Mais",
   "20bcb51b72f81d18": "Carregar mesmo assim",
   "ff043b6f11a3c75e": "Este arquivo é grande demais para a prévia.",
   "1cddd78588e82fc5": "Chats",
@@ -73,7 +78,6 @@
   "a2b6a9bf7a33afb7": "Alterar pasta do projeto",
   "e7bd97e7e42f893c": "Escolher uma pasta de trabalho",
   "84b2622c626d0b01": "Trabalho de subagentes",
-  "b66171431b1948db": "Organizar threads",
   "39727ba5f67a4a40": ["Thread em ", ["label"]],
   "92e0c20d16914811": "Rótulos",
   "d37430d49c7b81e2": "Responsáveis",
@@ -652,7 +656,6 @@
   "0cf13c0cce4c25bc": "Adiadas",
   "f8d9f7cd7fdae259": "Concluídas",
   "0a85b907cb9dc873": "Concluído",
-  "e708e26a76b0d6d4": "Arraste para reordenar, fixar ou concluir. As alterações são salvas quando você solta.",
   "d01cbbcbbb3545c6": "Mover para cima",
   "020d18c320e5dd3f": "Mover para baixo",
   "3869625fab56d674": [
@@ -790,7 +793,6 @@
   "b6131c15e4f95d82": "Não foi possível renomear a thread.",
   "34a59f5a86403a52": "Não foi possível transformar a thread em projeto",
   "97be0bc26acbaf9b": "Não foi possível mover a thread",
-  "81e765a9d8205e0d": "O servidor deste ambiente não suporta reordenar estas threads. Atualize o servidor para organizá-las.",
   "a43197fc01c3931b": "Não foi possível mover a thread.",
   "2c48d0c6ee3cc9ec": "agora",
   "be0b1613de92e6ea": [["count"], "min"],
@@ -12610,12 +12612,8 @@
     ["label"]
   ],
   "4c0433f2ec281a32": "Nenhum agente neste turno.",
-  "9f8dd2a1ed8088ef": ["Reordenar ", ["title"]],
-  "dc00611d101531f3": "Mover para cima e Mover para baixo reordenam dentro desta seção. As outras ações movem entre seções.",
-  "667bf02685203ecc": "Fechar organização de threads",
   "7f26d39b2e4645a9": "Carregando",
   "b655b62eded46c1a": "Não foi possível carregar threads mais antigas. Tentar novamente",
-  "aa485acaeb072b16": "Arraste para reordenar, fixar ou concluir. As alterações são salvas quando você solta.",
   "f23bdd9e60895d3b": ["Abrir subagente ", ["label"]],
   "c3ae82e703d6e80b": "Nada em execução em segundo plano.",
   "67fcf7c0cfe9aba4": "Limites de uso indisponíveis",
@@ -12953,7 +12951,6 @@
       }
     ]
   ],
-  "44cce1ae2a0c6181": "Organizar threads…",
   "76381aba1fa60acd": "Tente copiar esta thread novamente.",
   "3f2c947ba5cd21d9": "Abre a thread. Deslize para a esquerda para arquivar.",
   "efa198520bc8e843": "Abre a thread. Deslize para a esquerda para arquivar e adiar.",

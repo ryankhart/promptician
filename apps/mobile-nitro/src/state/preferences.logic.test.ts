@@ -49,6 +49,7 @@ describe("decodePreferences", () => {
       theme: "light",
       lightThemeId: "grove",
       darkThemeId: "material-you",
+      showFoldedSkills: true,
       toolCallVisibility: "hideSuccessful",
       fontId: "dm-sans",
       monoFontId: "meslo",

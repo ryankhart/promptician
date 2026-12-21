@@ -15,7 +15,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 const state = vi.hoisted(() => ({
   connectedEnvironmentIds: [] as EnvironmentId[],
-  pendingOrder: null as object | null,
   dropBusy: false,
   holdingRows: false,
   /** Rows a replay keeps held after the latest rows show. */
@@ -134,22 +133,6 @@ vi.mock("../../state/use-atom-command", () => ({
   useAtomCommand: (command: unknown) => command,
 }));
 vi.mock("../../state/use-thread-outbox", () => ({ queuedThreadKeysAtom: "queued-thread-keys" }));
-vi.mock("../../state/thread-order", () => ({
-  threadDropBusyAtom: "thread-drop-busy",
-  getPendingThreadOrder: () => state.pendingOrder,
-  beginPendingThreadOrder: () => {
-    state.pendingOrder = {};
-    return {
-      isPending: () => state.pendingOrder !== null,
-      complete: () => {
-        state.pendingOrder = null;
-      },
-      cancel: () => {
-        state.pendingOrder = null;
-      },
-    };
-  },
-}));
 vi.mock("../../state/threads", () => ({
   environmentThreadShells: { threadShellsAtom: "thread-shells" },
   showLatestThreadRows: () => {
@@ -240,7 +223,6 @@ beforeEach(() => {
   state.titleOutcome = null;
   state.archivedRefreshes = [];
   state.onArchivedRefresh = undefined;
-  state.pendingOrder = null;
   state.dropBusy = false;
   state.holdingRows = false;
   state.heldReplay = false;
@@ -293,77 +275,6 @@ describe("thread list operation permissions", () => {
 
     expect(state.requests).toEqual([expect.objectContaining({ action: "delete" })]);
     expect(Object.keys(appAtomRegistry.get(composerDraftsAtom))).toEqual(["primary:other"]);
-  });
-});
-
-describe("pinned thread operation permissions", () => {
-  it("moves a keyed thread past a read-only neighbor without writing that neighbor", async () => {
-    const moved = makeThread({ pinnedAt: "2026-09-02T00:00:00.000Z", pinOrderKey: "m" });
-    state.shells = [
-      moved,
-      makeThread({
-        id: ThreadId.make("other-thread"),
-        environmentId: otherEnvironmentId,
-        pinnedAt: "2026-09-02T00:00:00.000Z",
-        pinOrderKey: "g",
-      }),
-    ];
-
-    // Held rows can carry order keys the server has replaced. A move shows the latest rows
-    // first, and waits while a replay still holds some back.
-    state.holdingRows = true;
-    state.heldReplay = true;
-    expect(await useThreadListActions().moveThread(moved, "up")).toBe(false);
-    expect(state.requests).toEqual([]);
-    state.heldReplay = false;
-
-    expect(await useThreadListActions().moveThread(moved, "up")).toBe(true);
-    expect(state.requests).toEqual([
-      expect.objectContaining({ action: "reorderPin", environmentId: primaryEnvironmentId }),
-    ]);
-  });
-});
-
-describe("thread reorder connection availability", () => {
-  const offlineNeighborCase = (pinnedAt: string | null) => {
-    const moved = makeThread({ pinnedAt });
-    state.shells = [
-      moved,
-      makeThread({
-        id: ThreadId.make("offline-neighbor"),
-        environmentId: otherEnvironmentId,
-        createdAt: "2026-09-02T00:00:00.000Z",
-        pinnedAt,
-      }),
-    ];
-    state.scopes.get(otherEnvironmentId)?.add(AuthOrchestrationOperateScope);
-    state.connectedEnvironmentIds = [primaryEnvironmentId];
-    return moved;
-  };
-
-  it("rejects pinned materialization involving a cached capable offline neighbor", async () => {
-    const moved = offlineNeighborCase("2026-09-02T00:00:00.000Z");
-
-    const { moveThread } = useThreadListActions();
-    expect(await moveThread(moved, "up")).toBe(false);
-    expect(state.requests).toEqual([]);
-
-    state.connectedEnvironmentIds = [primaryEnvironmentId, otherEnvironmentId];
-
-    expect(await moveThread(moved, "up")).toBe(true);
-    expect(state.requests).toHaveLength(2);
-    expect(new Set(state.requests.map(({ environmentId }) => environmentId))).toEqual(
-      new Set([primaryEnvironmentId, otherEnvironmentId]),
-    );
-  });
-
-  it("moves an active thread past a cached offline neighbor by writing only itself", async () => {
-    const moved = offlineNeighborCase(null);
-
-    expect(await useThreadListActions().moveThread(moved, "up")).toBe(true);
-    expect(state.requests).toEqual([
-      expect.objectContaining({ action: "reorderActive", environmentId: primaryEnvironmentId }),
-    ]);
   });
 });
 

@@ -26,7 +26,6 @@ const items = buildThreadActionMenuItems({
   snoozePresets: [
     { id: "hour", label: "In 1 hour", whenLabel: "3:00 PM", snoozedUntil: "2026-08-07T15:00:00Z" },
   ],
-  arrange: { moves: { canMoveUp: false, canMoveDown: true } },
   canMoveWorkspace: true,
   canOpenProjectSettings: false,
 });
@@ -36,15 +35,15 @@ const leafIds = (actions: readonly MenuAction[]): string[] =>
 
 describe("menuActionsFromThreadMenu", () => {
   it("keeps the shared order and states on Android", () => {
-    const actions = menuActionsFromThreadMenu(items, { nestAfterFirstGroup: false });
+    const actions = menuActionsFromThreadMenu(items, {
+      moreTitle: "More",
+      nestAfterFirstGroup: false,
+    });
     expect(actions.map((action) => action.id)).toEqual([
       "new-thread-on-branch",
       "pin",
       "settle",
       "snooze",
-      "arrange",
-      "move-up",
-      "move-down",
       "rename",
       "regenerate-title",
       "move-workspace",
@@ -54,7 +53,6 @@ describe("menuActionsFromThreadMenu", () => {
       "delete",
     ]);
     const byId = new Map(actions.map((action) => [action.id, action]));
-    expect(byId.get("move-up")?.attributes).toEqual({ disabled: true });
     expect(byId.get("archive")?.attributes).toEqual({ disabled: true });
     expect(byId.get("delete")?.attributes).toEqual({ destructive: true });
     expect(byId.get("move-workspace")?.attributes).toEqual({ disabled: true });
@@ -76,8 +74,14 @@ describe("menuActionsFromThreadMenu", () => {
   });
 
   it("puts everything after the first group under More on iOS, keeping each action once", () => {
-    const flat = menuActionsFromThreadMenu(items, { nestAfterFirstGroup: false });
-    const nested = menuActionsFromThreadMenu(items, { nestAfterFirstGroup: true });
+    const flat = menuActionsFromThreadMenu(items, {
+      moreTitle: "More",
+      nestAfterFirstGroup: false,
+    });
+    const nested = menuActionsFromThreadMenu(items, {
+      moreTitle: "More",
+      nestAfterFirstGroup: true,
+    });
     expect(nested.map((action) => action.id)).toEqual([
       "new-thread-on-branch",
       "pin",
@@ -85,7 +89,7 @@ describe("menuActionsFromThreadMenu", () => {
       "snooze",
       "more",
     ]);
-    expect(nested.at(-1)?.subactions?.[0]?.id).toBe("arrange");
+    expect(nested.at(-1)?.subactions?.[0]?.id).toBe("rename");
     expect(leafIds(nested)).toEqual(leafIds(flat));
   });
 });

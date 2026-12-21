@@ -11,12 +11,9 @@ import {
 } from "./thread-list-v2-row-appearance";
 import { RowPressable } from "../../components/ui/RowPressable";
 import { CustomSnoozeSheet } from "./CustomSnoozeSheet";
-import { appAtomRegistry } from "../../state/atom-registry";
-import { threadArrangementOpenAtom } from "../../state/thread-order";
 import { threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useVisibleSecondClock } from "./use-visible-second-clock";
-import type { ThreadMoveDestination } from "./threadOrder";
 import type {
   EnvironmentProject,
   EnvironmentThreadShell,
@@ -799,38 +796,6 @@ export const ThreadListV2PinnedHeader = memo(function ThreadListV2PinnedHeader(p
   );
 });
 
-export const ThreadListV2PinnedMoreRow = memo(function ThreadListV2PinnedMoreRow(props: {
-  readonly hiddenCount: number;
-  readonly showAll: boolean;
-  readonly onPress: () => void;
-  readonly pane?: "screen" | "sidebar";
-}) {
-  const gt = useGT();
-  const sidebarPane = props.pane === "sidebar";
-  const label = props.showAll ? gt`Show less` : gt`Show ${{ count: props.hiddenCount }} more`;
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      onPress={props.onPress}
-      className={cn(
-        "min-h-9 flex-row items-center gap-2.5 rounded-b-xl bg-primary/10",
-        sidebarPane ? "mx-1 px-2" : "px-4",
-      )}
-      style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
-    >
-      <SymbolView
-        name="chevron.down"
-        size={14}
-        tintColorClassName="accent-foreground-muted"
-        type="monochrome"
-        style={{ transform: [{ rotate: props.showAll ? "180deg" : "0deg" }] }}
-      />
-      <Text className="text-sm text-foreground-muted">{label}</Text>
-    </Pressable>
-  );
-});
-
 /** Where unpinned threads start in the clearer list. */
 export const ThreadListV2ThreadsHeader = memo(function ThreadListV2ThreadsHeader(props: {
   readonly count: number;
@@ -1273,13 +1238,6 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
   readonly triageOnly: boolean;
   readonly canShareWithGuest: boolean;
   readonly canMoveThreads: boolean;
-  readonly reorderSupported?: boolean;
-  readonly onMoveThread?: (
-    thread: EnvironmentThreadShell,
-    direction: ThreadMoveDestination,
-  ) => void;
-  readonly canMoveUp?: boolean;
-  readonly canMoveDown?: boolean;
   readonly onSwipeableWillOpen: (methods: SwipeableMethods) => void;
   readonly onSwipeableClose: (methods: SwipeableMethods) => void;
   readonly activationKey?: string;
@@ -1311,7 +1269,6 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
     onPinThread,
     onUnpinThread,
     onSetThreadAutoSettle,
-    onMoveThread,
     onStartMultiSelect,
     onToggleMultiSelect,
   } = props;
@@ -1519,8 +1476,6 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
     (enabled: boolean) => onSetThreadAutoSettle(thread, enabled),
     [onSetThreadAutoSettle, thread],
   );
-  const handleMoveUp = useCallback(() => onMoveThread?.(thread, "up"), [onMoveThread, thread]);
-  const handleMoveDown = useCallback(() => onMoveThread?.(thread, "down"), [onMoveThread, thread]);
   const handleArchive = useCallback(() => onArchiveThread(thread), [onArchiveThread, thread]);
 
   const canUnsettle = variant === "slim";
@@ -1590,25 +1545,13 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
         canContinueElsewhere,
         canTurnIntoProject,
         canMoveWorkspace,
-        ...(props.reorderSupported === true
-          ? {
-              // Settled rows are ordered by when they settled, so only the arrange sheet applies.
-              arrange: canUnsettle
-                ? {}
-                : {
-                    moves: {
-                      canMoveUp: props.canMoveUp === true,
-                      canMoveDown: props.canMoveDown === true,
-                    },
-                  },
-            }
-          : {}),
         canOpenProjectSettings: false,
       },
       m,
     );
     const actions = menuActionsFromThreadMenu(items, {
       nestAfterFirstGroup: Platform.OS === "ios",
+      moreTitle: gt`More`,
     });
     return onStartMultiSelect
       ? [
@@ -1632,10 +1575,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
     isRegeneratingTitle,
     m,
     props.autoSettleOptOutSupported,
-    props.canMoveDown,
-    props.canMoveUp,
     props.pinningSupported,
-    props.reorderSupported,
     props.settlementSupported,
     props.snoozeSupported,
     props.titleRegenerationSupported,
@@ -1663,9 +1603,6 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
       if (nativeEvent.event === "unpin") handleUnpin();
       if (nativeEvent.event === "auto-settle:enabled") handleSetAutoSettle(true);
       if (nativeEvent.event === "auto-settle:disabled") handleSetAutoSettle(false);
-      if (nativeEvent.event === "arrange") appAtomRegistry.set(threadArrangementOpenAtom, true);
-      if (nativeEvent.event === "move-up") handleMoveUp();
-      if (nativeEvent.event === "move-down") handleMoveDown();
       if (nativeEvent.event === "archive") handleArchive();
       if (nativeEvent.event === "rename") handleRename();
       if (nativeEvent.event === "regenerate-title") handleRegenerateTitle();
@@ -1722,8 +1659,6 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
       handleDelete,
       handleRegenerateTitle,
       handleRename,
-      handleMoveDown,
-      handleMoveUp,
       handlePin,
       handleSettle,
       handleSnooze,

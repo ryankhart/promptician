@@ -25,7 +25,6 @@ import { DEFAULT_HOSTED_APP_URL } from "@t3tools/shared/connectAuth";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { ComputerTaskHosts } from "./components/ComputerTaskHosts";
 import { ProjectChipIconRasterizer } from "./native/ProjectChipIconImages";
-import { ThreadArrangementHost } from "./features/threads/ThreadArrangementSheet";
 import { SshPasswordPromptHost } from "./components/SshPasswordPromptHost";
 import * as Dialog from "./components/ui/Dialog";
 import { CloudAuthProvider } from "./features/cloud/CloudAuthProvider";
@@ -374,7 +373,6 @@ function AppContent() {
                 <Dialog.Host />
                 <SshPasswordPromptHost />
                 <ComputerTaskHosts />
-                <ThreadArrangementHost />
                 <ProjectChipIconRasterizer />
               </NativeLayoutMetricsProvider>
             </GlobalVoiceInputControl>

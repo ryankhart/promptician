@@ -40,6 +40,7 @@ dataAgentSection
 ThreadLaunchService.chooseAutoWorkspaceStrategy
 Edge voices
 t3code:sidebar:clear-pinned
+pinned-thread-scroll
 sidebar-needs-you
 stalledTurnFlagMinutes
 catch-me-up-beta
@@ -49,3 +50,5 @@ t3/ballot-ready
 t3-ballot-resume
 data-inline-question
 voice.codexSession
+Codex weekly limit reset
+showFoldedSkills

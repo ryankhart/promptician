@@ -5,6 +5,7 @@ import type {
   ThreadId,
 } from "@t3tools/contracts";
 import { type AgentAwarenessState, projectThreadAwarenessV2 } from "@t3tools/shared/agentAwareness";
+import { hashTelemetryId } from "@t3tools/shared/telemetryId";
 import { makeDrainableWorker } from "@t3tools/shared/DrainableWorker";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -23,6 +24,7 @@ import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import type { AgentAwarenessThread } from "../orchestration-v2/ProjectionStore.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
 import * as ProjectService from "../project/ProjectService.ts";
+import { ProviderRegistry } from "../provider/ProviderRegistry.ts";
 import { shouldPublishAgentAwarenessEvent } from "../relay/AgentAwarenessRelay.ts";
 import { forkParked } from "../serverActivation.ts";
 import * as FcmSender from "./FcmSender.ts";
@@ -111,6 +113,7 @@ export const make = Effect.gen(function* () {
   const environment = yield* ServerEnvironment.ServerEnvironment;
   const threads = yield* ThreadManagement.ThreadManagementService;
   const projects = yield* ProjectService.ProjectService;
+  const providers = yield* ProviderRegistry;
   const fcm = yield* FcmSender.FcmSender;
   const startedAt = (yield* DateTime.now).epochMilliseconds;
   const scope = yield* Effect.scope;
@@ -133,6 +136,17 @@ export const make = Effect.gen(function* () {
       thread_id TEXT NOT NULL,
       identity TEXT NOT NULL,
       PRIMARY KEY (device_id, thread_id)
+    )
+  `.pipe(Effect.orDie);
+
+  yield* sql`
+    CREATE TABLE IF NOT EXISTS fcm_codex_weekly (
+      device_id TEXT NOT NULL REFERENCES fcm_push_devices(device_id) ON DELETE CASCADE,
+      account TEXT NOT NULL,
+      checked INTEGER NOT NULL,
+      deadline INTEGER,
+      used REAL NOT NULL,
+      PRIMARY KEY (device_id, account)
     )
   `.pipe(Effect.orDie);
 
@@ -250,6 +264,67 @@ export const make = Effect.gen(function* () {
     // Firebase no longer knows the token: the app was uninstalled or its data cleared.
     if (result === "unregistered") yield* unregister(device.deviceId);
     return result;
+  });
+
+  // Poll even when the phone is closed and no thread is generating tokens.
+  const checkWeekly = Effect.fn("SelfHostedPushNotifications.checkWeekly")(function* () {
+    const devices = yield* listDevices({});
+    if (!devices.length) return;
+    const active = (yield* providers.getProviders).filter(
+      (row) => row.driver === "codex" && row.enabled && row.installed,
+    );
+    if (!active.length) return;
+    for (const row of active) yield* providers.refreshUsageLimits(row.instanceId);
+    for (const row of yield* providers.getProviders) {
+      const limits = row.usageLimits;
+      if (
+        row.driver !== "codex" ||
+        !row.enabled ||
+        !row.installed ||
+        !limits ||
+        limits.unavailable ||
+        limits.needsUsageAccess
+      )
+        continue;
+      const weekly = limits.windows.find((window) => window.kind === "weekly");
+      if (!weekly) continue;
+      const { email, workspaceId } = row.auth;
+      const account = hashTelemetryId(
+        [email ?? workspaceId ?? row.instanceId, workspaceId].join("\0"),
+      );
+      const checked = Date.parse(limits.checkedAt);
+      const deadline = weekly.resetsAt ? Date.parse(weekly.resetsAt) : null;
+      if (deadline !== null && deadline <= checked) continue;
+      const used = weekly.usedPercent;
+      for (const device of devices) {
+        const [last] = yield* sql<{ checked: number; deadline: number | null; used: number }>`
+          SELECT checked, deadline, used FROM fcm_codex_weekly
+          WHERE device_id = ${device.deviceId} AND account = ${account}
+        `;
+        if (last && checked <= last.checked) continue;
+        const advanced =
+          last && last.deadline !== null && deadline !== null && deadline > last.deadline;
+        const scheduled = last && last.deadline !== null && checked >= last.deadline;
+        const refill = last && used < last.used && (used === 0 || advanced);
+        if (last && ((scheduled && (advanced || deadline === null)) || refill)) {
+          const result = yield* deliver(device, {
+            id: hashTelemetryId(`codex-weekly:${account}:${last.checked}`),
+            title: "Codex weekly limit reset",
+            body: `${Math.round(100 - used)}% of your weekly allowance is available.`,
+            channel: "agent-alerts",
+            path: "/",
+          }).pipe(Effect.orElseSucceed(() => "failed" as const));
+          // Keep the old reading so a temporary delivery failure retries next time.
+          if (result !== "sent") continue;
+        }
+        yield* sql`
+          INSERT INTO fcm_codex_weekly (device_id, account, checked, deadline, used)
+          VALUES (${device.deviceId}, ${account}, ${checked}, ${deadline}, ${used})
+          ON CONFLICT(device_id, account) DO UPDATE SET
+            checked = excluded.checked, deadline = excluded.deadline, used = excluded.used
+        `;
+      }
+    }
   });
 
   const publishThreadUnsafe = Effect.fn("SelfHostedPushNotifications.publishThread")(function* (
@@ -430,6 +505,14 @@ export const make = Effect.gen(function* () {
       ),
     );
     yield* forkParked(seedBaseline());
+    yield* forkParked(
+      checkWeekly().pipe(
+        Effect.catchCause((cause) =>
+          Effect.logWarning("Codex weekly limit check failed", { cause }),
+        ),
+        Effect.repeat(Schedule.spaced("5 minutes")),
+      ),
+    );
     yield* forkParked(
       sendDueReminders().pipe(Effect.repeat(Schedule.spaced(REMINDER_CHECK_INTERVAL))),
     );

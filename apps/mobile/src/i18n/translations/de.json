@@ -1,4 +1,7 @@
 {
+  "c3a2c96e420f9a7b": "Skills bei eingeklappten Schritten anzeigen",
+  "b0d2751eeb0b32cc": "Wähle einen Skill aus, um seine Anweisungen zu lesen, ohne die Schritte auszuklappen.",
+  "4ebad3a0708124a9": "Skills",
   "00c34a2b4f8400ec": ["Fortsetzen · ", ["title"]],
   "7c194b2723e4d1cf": ["Fortsetzen (", ["count"], ")"],
   "bc12435e158fa30b": "Abstimmung",
@@ -6,6 +9,8 @@
   "1920dad90b9eb5fc": "Abstimmung fortsetzen",
   "d663cc19b21d9edd": "Offene Abstimmungen fortsetzen",
   "b2a6f0f43422bd44": "Offene Abstimmungen",
+  "885ca0cf65ef4531": "Angeheftete Chats erscheinen über den übrigen Chats in einem farbigen Bereich, den du einklappen und separat scrollen kannst.",
+  "cbc8c349c33c0b8b": "Mehr",
   "20bcb51b72f81d18": "Trotzdem laden",
   "ff043b6f11a3c75e": "Diese Datei ist zu groß für die Vorschau.",
   "1cddd78588e82fc5": "Chats",
@@ -76,7 +81,6 @@
   "a2b6a9bf7a33afb7": "Projektordner ändern",
   "e7bd97e7e42f893c": "Arbeitsordner auswählen",
   "84b2622c626d0b01": "Arbeit der Subagenten",
-  "b66171431b1948db": "Threads anordnen",
   "39727ba5f67a4a40": ["Thread auf ", ["label"]],
   "92e0c20d16914811": "Labels",
   "d37430d49c7b81e2": "Zugewiesene Personen",
@@ -667,7 +671,6 @@
   "0cf13c0cce4c25bc": "Zurückgestellt",
   "f8d9f7cd7fdae259": "Erledigt",
   "0a85b907cb9dc873": "Fertig",
-  "e708e26a76b0d6d4": "Ziehen zum Neuanordnen, Anheften oder Erledigen. Änderungen werden beim Loslassen gespeichert.",
   "d01cbbcbbb3545c6": "Nach oben",
   "020d18c320e5dd3f": "Nach unten",
   "3869625fab56d674": [
@@ -805,7 +808,6 @@
   "b6131c15e4f95d82": "Der Thread konnte nicht umbenannt werden.",
   "34a59f5a86403a52": "Thread konnte nicht in ein Projekt umgewandelt werden",
   "97be0bc26acbaf9b": "Thread konnte nicht verschoben werden",
-  "81e765a9d8205e0d": "Der Server dieser Umgebung unterstützt das Neuordnen dieser Threads nicht. Aktualisiere den Server, um sie anzuordnen.",
   "a43197fc01c3931b": "Der Thread konnte nicht verschoben werden.",
   "2c48d0c6ee3cc9ec": "jetzt",
   "be0b1613de92e6ea": [["count"], " Min."],
@@ -12652,12 +12654,8 @@
     ["label"]
   ],
   "4c0433f2ec281a32": "Keine Agenten in dieser Runde.",
-  "9f8dd2a1ed8088ef": [["title"], " neu anordnen"],
-  "dc00611d101531f3": "„Nach oben“ und „Nach unten“ ordnen innerhalb dieses Bereichs neu. Andere Aktionen verschieben zwischen Bereichen.",
-  "667bf02685203ecc": "Threads anordnen schließen",
   "7f26d39b2e4645a9": "Wird geladen",
   "b655b62eded46c1a": "Ältere Threads konnten nicht geladen werden. Erneut versuchen",
-  "aa485acaeb072b16": "Ziehen zum Neuanordnen, Anheften oder Erledigen. Änderungen werden beim Loslassen gespeichert.",
   "f23bdd9e60895d3b": ["Subagent ", ["label"], " öffnen"],
   "c3ae82e703d6e80b": "Im Hintergrund läuft nichts.",
   "67fcf7c0cfe9aba4": "Nutzungslimits nicht verfügbar",
@@ -13008,7 +13006,6 @@
       }
     ]
   ],
-  "44cce1ae2a0c6181": "Threads anordnen…",
   "76381aba1fa60acd": "Versuch erneut, diesen Thread zu kopieren.",
   "3f2c947ba5cd21d9": "Öffnet den Thread. Nach links wischen zum Archivieren.",
   "efa198520bc8e843": "Öffnet den Thread. Nach links wischen für Archivieren und Zurückstellen.",

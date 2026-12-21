@@ -1,3 +1,4 @@
+import { useRightPanelStore } from "~/rightPanelStore";
 import { AudioPreview } from "../files/AudioPreview";
 import { page, userEvent } from "vite-plus/test/browser";
 import { RegistryContext } from "@effect/atom-react";
@@ -405,6 +406,34 @@ describe("MessagesTimeline work rows", () => {
       }
     },
   );
+
+  it("opens a skill file without expanding the collapsed work", async () => {
+    const props = baseProps();
+    const runId = RunId.make("skill-run");
+    const path = "C:/My Skills/frontend-design/SKILL.md";
+    const entries = [
+      work("read", {
+        runId,
+        label: "Read skill",
+        tone: "tool",
+        projectedItem: v2Item("command_execution", { runId, input: 'Get-Content "' + path + '"' }),
+      }),
+      message("Done", { role: "assistant", runId }, "final"),
+    ];
+    const open = vi.spyOn(useRightPanelStore.getState(), "openFile").mockImplementation(() => {});
+    try {
+      __setClientSettingsForTests({ ...TEST_CLIENT_SETTINGS, showFoldedSkills: true });
+      await using screen = await render(<MessagesTimeline {...props} timelineEntries={entries} />);
+      await screen.getByRole("button", { name: "frontend-design" }).click();
+      expect(open).toHaveBeenCalledWith(expect.anything(), path);
+      await expect
+        .element(screen.getByRole("button", { name: /^Worked/ }))
+        .toHaveAttribute("aria-expanded", "false");
+    } finally {
+      open.mockRestore();
+      __setClientSettingsForTests(TEST_CLIENT_SETTINGS);
+    }
+  });
 
   it("keeps following a streaming turn after a heading is expanded at the bottom", async () => {
     const props = { ...baseProps(), isWorking: true };

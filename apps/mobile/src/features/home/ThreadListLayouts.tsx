@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import { DEFAULT_SIDEBAR_CHIP_LINES, DEFAULT_SIDEBAR_CLEAR_PINNED_LIMIT } from "@t3tools/contracts";
+import { DEFAULT_SIDEBAR_CHIP_LINES } from "@t3tools/contracts";
 import type { SidebarThreadListLayout } from "@t3tools/contracts/settings";
 import { AsyncResult } from "effect/reactivity";
 import { useGT } from "gt-react-native";
@@ -31,7 +31,6 @@ export function useThreadListLayoutPreferences() {
   return {
     ready: value !== null,
     layout: value?.threadListLayout ?? DEFAULT_PHONE_THREAD_LIST_LAYOUT,
-    clearPinnedLimit: value?.threadListClearPinnedLimit ?? DEFAULT_SIDEBAR_CLEAR_PINNED_LIMIT,
     clearPinned: value?.threadListClearPinned ?? ("limited" as ThreadListClearPinnedState),
     chipLines: value?.threadListChipLines ?? DEFAULT_SIDEBAR_CHIP_LINES,
     boxesShowPinned: value?.threadListBoxesShowPinned ?? true,

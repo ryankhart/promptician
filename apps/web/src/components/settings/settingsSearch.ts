@@ -995,6 +995,12 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("enter return command ctrl multiline prompt new line composer")],
   },
   {
+    id: "folded-skills",
+    title: msg("Show skills when steps are collapsed"),
+    to: "/settings/chat",
+    searchTerms: ["skill files chips folded steps instructions"],
+  },
+  {
     id: "read-from-last-prompt",
     title: "Start at my last prompt",
     to: "/settings/chat",

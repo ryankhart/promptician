@@ -344,6 +344,7 @@ export function NewThreadButtonSettingsSection() {
 
 /** Phone-local, like desktop's own client setting of the same name. Unset means on. */
 export function ReadFromLastPromptSettingsSection() {
+  const gt = useGT();
   const savePreferences = useAtomCommand(saveMobilePreferences);
   const preferences = useAtomValue(mobilePreferencesAtom);
   const enabled =
@@ -351,6 +352,15 @@ export function ReadFromLastPromptSettingsSection() {
 
   return (
     <SettingsSection title="Reading replies">
+      <SettingsSwitchRow
+        icon="doc.text"
+        label={gt`Show skills when steps are collapsed`}
+        subtitle={gt`Tap a skill to open its instructions without expanding the steps.`}
+        value={AsyncResult.isSuccess(preferences) && preferences.value.showFoldedSkills === true}
+        onValueChange={(value) => {
+          void savePreferences({ showFoldedSkills: value });
+        }}
+      />
       <SettingsSwitchRow
         icon="arrow.up"
         label="Start at my last prompt"

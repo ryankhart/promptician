@@ -40,7 +40,10 @@ import {
   enrichedSkillInstructionsPath,
   enrichedSkillReference,
 } from "../../lib/enrichedLinkPresentation";
-import { formatProviderSkillDisplayName } from "@t3tools/shared/inlineSkills";
+import { useAtomValue } from "@effect/atom-react";
+import { AsyncResult } from "effect/reactivity";
+import { mobilePreferencesAtom } from "../../state/preferences";
+import { resolveSkillReads, formatProviderSkillDisplayName } from "@t3tools/shared/inlineSkills";
 import {
   ThreadContextDivider,
   ThreadStatusLine,
@@ -2038,6 +2041,7 @@ function RunFoldWorking(props: {
 }
 
 function RunFoldButton({
+  skills,
   entry,
   environmentId,
   threadId,
@@ -2045,6 +2049,7 @@ function RunFoldButton({
   rowSizing,
   iconColor,
 }: {
+  skills: readonly SelectableMarkdownSkill[] | undefined;
   entry: Extract<ThreadFeedEntry, { type: "run-fold" }>;
   environmentId: EnvironmentId;
   threadId: ThreadId;
@@ -2052,6 +2057,12 @@ function RunFoldButton({
   rowSizing: ReturnType<typeof deriveThreadWorkLogSizing>;
   iconColor: ColorValue;
 }) {
+  const navigation = useNavigation();
+  const preferences = useAtomValue(mobilePreferencesAtom);
+  const chips =
+    !entry.expanded && AsyncResult.isSuccess(preferences) && preferences.value.showFoldedSkills
+      ? resolveSkillReads(entry.skillFiles, skills)
+      : [];
   const gt = useGT();
   const loadWork = useAtomCommand(threadEnvironment.loadEarlierHistory, { reportFailure: false });
   const anchorsKey = entry.deferredWorkItemIds?.join("\n") ?? "";
@@ -2107,6 +2118,30 @@ function RunFoldButton({
           tintColor={iconColor}
         />
       </Pressable>
+      {chips.length ? (
+        <View className="flex-row flex-wrap items-center gap-2 pb-2">
+          <Text className="text-xs text-foreground-muted">
+            <T>Skills</T>
+          </Text>
+          {chips.map(({ name, path }) => (
+            <Pressable
+              key={path}
+              accessibilityRole="button"
+              accessibilityLabel={name}
+              className="min-h-11 max-w-full justify-center rounded-md bg-surface px-2"
+              onPress={() =>
+                navigation.navigate("ThreadFile", {
+                  environmentId: String(environmentId),
+                  threadId: String(threadId),
+                  path: fileRoutePathSegments(path),
+                })
+              }
+            >
+              <Text className="font-mono text-sm text-foreground">{name}</Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
       {loading ? (
         <View
           accessible={false}
@@ -2245,6 +2280,7 @@ function renderFeedEntry(
           />
         ) : (
           <RunFoldButton
+            skills={props.skills}
             key={entry.id}
             entry={entry}
             environmentId={props.environmentId}
@@ -5023,7 +5059,9 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     }
     switch (entry.type) {
       case "run-fold":
-        return resolveThreadFeedFixedItemSize(entry.type);
+        return entry.skillFiles?.length && !entry.expanded
+          ? undefined
+          : resolveThreadFeedFixedItemSize(entry.type);
       case "work-toggle":
         return entry.thought ? undefined : WORK_GROUP_TOGGLE_HEIGHT;
       case "thinking":

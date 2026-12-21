@@ -107,7 +107,6 @@ export function SidebarThreadListLayoutRow() {
   const gt = useGT();
   const searchableSetting = useSearchableSetting();
   const layout = useClientSettings((settings) => settings.sidebarThreadListLayout);
-  const clearPinnedLimit = useClientSettings((settings) => settings.sidebarClearPinnedLimit);
   const boxesShowPinned = useClientSettings((settings) => settings.sidebarBoxesShowPinned);
   const boxesShowTray = useClientSettings((settings) => settings.sidebarBoxesShowTray);
   const chipLines = useClientSettings((settings) => settings.sidebarChipLines);
@@ -120,7 +119,7 @@ export function SidebarThreadListLayoutRow() {
     {
       value: "clear",
       label: gt({ context: "thread list layout" })`Clearer list`,
-      hint: gt`Pinned threads in a tinted band you can fold, showing a few before Show more, and a Threads header that stays at the top while you scroll.`,
+      hint: gt`Pinned threads in a tinted band you can fold, with its own scrollbar above Threads.`,
     },
     {
       value: "boxes",
@@ -146,7 +145,6 @@ export function SidebarThreadListLayoutRow() {
   const selected = options.find((option) => option.value === layout) ?? options[0]!;
   const customized =
     layout !== DEFAULT_CLIENT_SETTINGS.sidebarThreadListLayout ||
-    clearPinnedLimit !== DEFAULT_CLIENT_SETTINGS.sidebarClearPinnedLimit ||
     boxesShowPinned !== DEFAULT_CLIENT_SETTINGS.sidebarBoxesShowPinned ||
     boxesShowTray !== DEFAULT_CLIENT_SETTINGS.sidebarBoxesShowTray ||
     chipLines !== DEFAULT_CLIENT_SETTINGS.sidebarChipLines;
@@ -196,7 +194,6 @@ export function SidebarThreadListLayoutRow() {
             onClick={() =>
               void updateClientSettings({
                 sidebarThreadListLayout: DEFAULT_CLIENT_SETTINGS.sidebarThreadListLayout,
-                sidebarClearPinnedLimit: DEFAULT_CLIENT_SETTINGS.sidebarClearPinnedLimit,
                 sidebarBoxesShowPinned: DEFAULT_CLIENT_SETTINGS.sidebarBoxesShowPinned,
                 sidebarBoxesShowTray: DEFAULT_CLIENT_SETTINGS.sidebarBoxesShowTray,
                 sidebarChipLines: DEFAULT_CLIENT_SETTINGS.sidebarChipLines,
@@ -247,16 +244,6 @@ export function SidebarThreadListLayoutRow() {
         <p className="text-xs text-muted-foreground" data-thread-list-layout-hint>
           {selected.hint}
         </p>
-        {layout === "clear"
-          ? stepper({
-              label: gt`Pinned threads shown before Show more`,
-              value: clearPinnedLimit,
-              min: 0,
-              max: 50,
-              format: (value) => (value === 0 ? gt`All` : String(value)),
-              onChange: (value) => void updateClientSettings({ sidebarClearPinnedLimit: value }),
-            })
-          : null}
         {layout === "chips"
           ? stepper({
               label: gt`Chip strip height`,
