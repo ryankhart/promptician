@@ -7,10 +7,15 @@ function fixture(
   askAgent: CodexVoiceOptions["askAgent"],
 ) {
   const appServer = `
+ const expected="Promptician session: current frontend mobile, client OS Android, mode live voice, server OS Windows";
  const send=v=>console.log(JSON.stringify(v));
  const ask=id=>send({id,method:"item/tool/call",params:{tool:"ask_selected_agent",arguments:{prompt:"Check playback"}}});
  require("node:readline").createInterface({input:process.stdin}).on("line",line=>{
    const m=JSON.parse(line);
+   if ((m.method==="thread/start" && !m.params.baseInstructions.includes(expected)) ||
+       (m.method==="thread/realtime/start" && !m.params.prompt.includes(expected))) {
+     send({id:m.id,error:{message:"missing live client"}});return;
+   }
    switch(m.method){
     case "initialize":send({id:m.id,result:{}});break;
     case "account/read":send({id:m.id,result:{account:{planType:"${mode === "plus" ? "plus" : "pro"}",type:"${mode === "apiKey" ? "apiKey" : "chatgpt"}"}}});break;
@@ -27,6 +32,7 @@ function fixture(
  });
  `;
   return new CodexVoiceSession({
+    client: { surface: "mobile", os: "Android", serverOs: "Windows", mode: "live voice" },
     command: process.execPath,
     args: ["-e", appServer],
     cwd: process.cwd(),

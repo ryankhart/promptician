@@ -3,6 +3,7 @@
 import * as NodeChildProcess from "node:child_process";
 import * as NodeCrypto from "node:crypto";
 import * as NodeReadline from "node:readline";
+import { messageClientNote, type MessageClient } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 
 const Envelope = Schema.Struct({
@@ -38,6 +39,7 @@ const CODEX_VOICE_INSTRUCTIONS =
 const REPEAT_PING_MS = 30_000;
 
 export interface CodexVoiceOptions {
+  readonly client: MessageClient;
   readonly onClose?: () => void;
   readonly command: string;
   readonly args: readonly string[];
@@ -237,6 +239,7 @@ export class CodexVoiceSession {
   }
 
   async start(sdp: string, voice?: string): Promise<string> {
+    const instructions = messageClientNote(this.options.client) + "\n" + CODEX_VOICE_INSTRUCTIONS;
     try {
       await this.request("initialize", {
         clientInfo: { name: "mt_code_voice", version: "1.0.0" },
@@ -258,7 +261,7 @@ export class CodexVoiceSession {
           cwd: this.options.cwd,
           approvalPolicy: "never",
           sandbox: "read-only",
-          baseInstructions: CODEX_VOICE_INSTRUCTIONS,
+          baseInstructions: instructions,
           config: { "features.shell_tool": false, web_search: "disabled" },
           dynamicTools: [
             {
@@ -301,7 +304,7 @@ export class CodexVoiceSession {
             voice: voice ?? "juniper",
             // Keep this plain. Telling it to speak while it waits makes it treat
             // the call as fire-and-forget and never report what came back.
-            prompt: CODEX_VOICE_INSTRUCTIONS,
+            prompt: instructions,
           }),
           answer,
         ]);

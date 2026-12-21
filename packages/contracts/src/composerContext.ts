@@ -4,6 +4,8 @@ import { SnapShotSource } from "./chatAttachment.ts";
 
 import { AssistantCitation } from "./assistantCitations.ts";
 import {
+  ClientOs,
+  ClientSurface,
   EnvironmentId,
   ForwardCompatibleArray,
   GuestMessageId,
@@ -331,12 +333,36 @@ export type GuestMessageAttribution = typeof GuestMessageAttribution.Type;
 export const MessageSentFrom = Schema.Literals(["this_computer", "another_device"]);
 export type MessageSentFrom = typeof MessageSentFrom.Type;
 
+/** Per-message connection details. Never include a name, address or free-form client string. */
+export const MessageClient = Schema.Struct({
+  surface: Schema.optional(ClientSurface),
+  os: Schema.optional(ClientOs),
+  serverOs: ClientOs,
+  mode: Schema.Literals(["text", "live voice"]),
+});
+export type MessageClient = typeof MessageClient.Type;
+
+export function messageClientNote(client: MessageClient): string {
+  return (
+    "[Promptician session: current frontend " +
+    (client.surface ?? "unknown") +
+    ", client OS " +
+    (client.os ?? "unknown") +
+    ", mode " +
+    client.mode +
+    ", server OS " +
+    client.serverOs +
+    ". Use this turn's frontend when asked. Never infer it from the server or an earlier turn.]"
+  );
+}
+
 /** Structured context riding on a user message. Undecodable records are dropped, not fatal. */
 export const OrchestrationMessageContext = Schema.Struct({
   version: Schema.Literal(1),
   guest: Schema.optional(GuestMessageAttribution),
   /** Only the server sets it, from the sending connection. */
   sentFrom: Schema.optional(MessageSentFrom),
+  client: Schema.optional(MessageClient),
   records: Schema.Array(Schema.Unknown)
     .check(
       Schema.isMaxLength(COMPOSER_CONTEXT_MAX_RECORDS),

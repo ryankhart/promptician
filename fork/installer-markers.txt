@@ -52,3 +52,4 @@ data-inline-question
 voice.codexSession
 Codex weekly limit reset
 showFoldedSkills
+Promptician session: current frontend

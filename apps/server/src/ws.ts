@@ -163,6 +163,7 @@ import * as Keybindings from "./keybindings.ts";
 import * as ExternalLauncher from "./process/externalLauncher.ts";
 import * as ThreadManagementService from "./orchestration-v2/ThreadManagementService.ts";
 import {
+  connectionClient,
   connectionSentFrom,
   withCommandSentFrom,
   withSentFrom,
@@ -2030,6 +2031,7 @@ export const layerWsRpc = (
     const analytics = yield* AnalyticsService.AnalyticsService;
     // Client attribution must never fail the user's command.
     const originProps = clientAnalyticsProps;
+    const messageClient = connectionClient(originProps, yield* HostProcess.Platform);
     const recordClientCommandAnalytics = (command: OrchestrationV2Command) => {
       const usage = commandFeatureUsage(command);
       return Effect.all(
@@ -2140,6 +2142,7 @@ export const layerWsRpc = (
     const peerLinks = yield* PeerLinks.PeerLinks;
     const peerLinkRequests = yield* PeerLinkRequests.PeerLinkRequests;
     const liveVoice = yield* makeLiveVoice;
+    const voiceClient = { ...messageClient, mode: "live voice" } as const;
     const peerThreadRelay = yield* PeerThreadRelay.PeerThreadRelay;
     const peerClientPairing = yield* PeerClientPairing.PeerClientPairing;
     const threadHandoff = yield* ThreadHandoff.ThreadHandoff;
@@ -2702,7 +2705,7 @@ export const layerWsRpc = (
                   ? threadLaunch.retryPreparation(command)
                   : ThreadMessageIntake.dispatchCommand(
                       ThreadManagementService.withCreationProvenance(
-                        withCommandSentFrom(command, sentFrom),
+                        withCommandSentFrom(command, sentFrom, messageClient),
                         {
                           createdBy: "user",
                           creationSource:
@@ -3037,6 +3040,7 @@ export const layerWsRpc = (
                                   : { context: input.initialMessage.context }),
                               },
                               sentFrom,
+                              messageClient,
                             ),
                           }),
                       createdBy: "user",
@@ -3666,7 +3670,8 @@ export const layerWsRpc = (
           return compactKeybindingsResult(yield* keybindings.removeKeybindingRule(rule), rule);
         }),
       [WS_METHODS.serverRunStorageCleanup]: () => storageCleanup.runNow,
-      [WS_METHODS.voiceCodexSession]: (input, metadata) => liveVoice(input, metadata.client.id),
+      [WS_METHODS.voiceCodexSession]: (input, metadata) =>
+        liveVoice(input, metadata.client.id, voiceClient),
       [WS_METHODS.serverGetStorageCleanupReport]: () => storageCleanup.reports,
       [WS_METHODS.serverGetDatabaseStorage]: () => databaseStorage.status,
       [WS_METHODS.serverReclaimDatabaseSpace]: () => databaseStorage.requestReclaim,

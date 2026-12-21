@@ -1,7 +1,12 @@
-import { CommandId, MessageId, RunId, ThreadId } from "@t3tools/contracts";
+import { withSentFromNote, CommandId, MessageId, RunId, ThreadId } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import { connectionSentFrom, withCommandSentFrom, withSentFrom } from "./messageSentFrom.ts";
+import {
+  connectionClient,
+  connectionSentFrom,
+  withCommandSentFrom,
+  withSentFrom,
+} from "./messageSentFrom.ts";
 
 const request = (remoteAddress: string, headers: Record<string, string> = {}) =>
   ({ headers, source: { remoteAddress } }) as never;
@@ -49,6 +54,31 @@ describe("withCommandSentFrom", () => {
     createdBy: "user",
     creationSource: "mobile",
   } as const;
+
+  it("uses only the initiating connection on each turn, including a switch to desktop", () => {
+    const message = {
+      ...dispatch,
+      context: { version: 1, records: [], client: connectionClient({ surface: "web" }, "linux") },
+    } as const;
+    const render = (props: Record<string, unknown>) =>
+      withSentFromNote(
+        withSentFrom(message, undefined, connectionClient(props, "win32")),
+        "Which app?",
+      );
+    expect(render({ surface: "mobile", clientOs: "Android" })).toContain(
+      "Promptician session: current frontend mobile, client OS Android, mode text, server OS Windows",
+    );
+    expect(render({ surface: "desktop", clientOs: "Windows" })).toContain(
+      "current frontend desktop, client OS Windows",
+    );
+    expect(render({ surface: "web", clientOs: "Android" })).toContain(
+      "current frontend web, client OS Android",
+    );
+    expect(render({ surface: "spoof", clientOs: "custom", deviceModel: "personal" })).toContain(
+      "current frontend unknown, client OS unknown",
+    );
+    expect(withSentFrom(message, undefined).context.client).toBeUndefined();
+  });
 
   it("stamps a message and replaces what the client claimed", () => {
     const claimed = {

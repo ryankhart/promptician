@@ -1,6 +1,12 @@
 // @effect-diagnostics nodeBuiltinImport:off
 import * as NodeCrypto from "node:crypto";
-import { CommandId, MessageId, VoiceApiError, type ThreadId } from "@t3tools/contracts";
+import {
+  CommandId,
+  MessageId,
+  VoiceApiError,
+  type MessageClient,
+  type ThreadId,
+} from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 
 import type { ThreadManagementServiceShape } from "../orchestration-v2/ThreadManagementService.ts";
@@ -35,6 +41,7 @@ export const delegateVoiceRequest = Effect.fn("delegateVoiceRequest")(function* 
   threadId: ThreadId,
   instanceId: string,
   prompt: string,
+  client?: MessageClient,
 ) {
   const shell = yield* threads
     .getThreadShell(threadId)
@@ -61,6 +68,7 @@ export const delegateVoiceRequest = Effect.fn("delegateVoiceRequest")(function* 
       messageId: MessageId.make(NodeCrypto.randomUUID()),
       modelSelection: shell.modelSelection,
       text: prompt,
+      ...(client ? { context: { version: 1 as const, records: [], client } } : {}),
       attachments: [],
       mode: "auto",
       createdBy: "user",

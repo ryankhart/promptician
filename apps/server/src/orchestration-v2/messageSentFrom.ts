@@ -1,10 +1,14 @@
 import * as NodeNet from "node:net";
 import * as NodeOS from "node:os";
 
-import type {
-  MessageSentFrom,
-  OrchestrationMessageContext,
-  OrchestrationV2Command,
+import * as Schema from "effect/Schema";
+import {
+  ClientOs,
+  ClientSurface,
+  type MessageClient,
+  type MessageSentFrom,
+  type OrchestrationMessageContext,
+  type OrchestrationV2Command,
 } from "@t3tools/contracts";
 import type * as HttpServerRequest from "effect/http/HttpServerRequest";
 
@@ -37,23 +41,54 @@ export function connectionSentFrom(
     : "another_device";
 }
 
+const isSurface = Schema.is(ClientSurface);
+const isOs = Schema.is(ClientOs);
+
+export function connectionClient(
+  props: Readonly<Record<string, unknown>>,
+  platform: NodeJS.Platform,
+): MessageClient {
+  return {
+    ...(isSurface(props.surface) ? { surface: props.surface } : {}),
+    ...(isOs(props.clientOs) ? { os: props.clientOs } : {}),
+    serverOs:
+      platform === "win32"
+        ? "Windows"
+        : platform === "darwin"
+          ? "macOS"
+          : platform === "linux"
+            ? "Linux"
+            : "other",
+    mode: "text",
+  };
+}
+
 /** Stamps a person's message with where they sent it; a client cannot claim it. */
 export function withSentFrom<
   M extends { readonly text: string; readonly context?: OrchestrationMessageContext | undefined },
->(message: M, sentFrom: MessageSentFrom | undefined): M {
-  if (message.context === undefined && sentFrom === undefined) return message;
-  const { sentFrom: _claimed, ...context } = message.context ?? { version: 1, records: [] };
-  return { ...message, context: sentFrom === undefined ? context : { ...context, sentFrom } };
+>(message: M, sentFrom: MessageSentFrom | undefined, client?: MessageClient): M {
+  if (message.context === undefined && sentFrom === undefined && client === undefined)
+    return message;
+  const {
+    sentFrom: _claimed,
+    client: _claimedClient,
+    ...context
+  } = message.context ?? { version: 1, records: [] };
+  return {
+    ...message,
+    context: { ...context, ...(sentFrom ? { sentFrom } : {}), ...(client ? { client } : {}) },
+  };
 }
 
 export function withCommandSentFrom(
   command: OrchestrationV2Command,
   sentFrom: MessageSentFrom | undefined,
+  client?: MessageClient,
 ): OrchestrationV2Command {
-  if (command.type === "message.dispatch") return withSentFrom(command, sentFrom);
+  if (command.type === "message.dispatch") return withSentFrom(command, sentFrom, client);
   // An edit without context keeps the message's own context, including where it was sent from.
   if (command.type === "queued-run.edit" && command.context !== undefined) {
-    return withSentFrom(command, sentFrom);
+    return withSentFrom(command, sentFrom, client);
   }
   return command;
 }

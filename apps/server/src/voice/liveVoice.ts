@@ -1,5 +1,5 @@
 import * as Schema from "effect/Schema";
-import { VoiceApiError, type CodexVoiceSessionInput } from "@t3tools/contracts";
+import { VoiceApiError, type MessageClient, type CodexVoiceSessionInput } from "@t3tools/contracts";
 import { resolveSpawnCommand } from "@t3tools/shared/shell";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -26,7 +26,7 @@ export const makeLiveVoice = Effect.gen(function* () {
     }),
   );
   return Effect.fn("LiveVoice.session")(
-    function* (input: CodexVoiceSessionInput, clientId: number) {
+    function* (input: CodexVoiceSessionInput, clientId: number, client: MessageClient) {
       if (input.action !== "start") {
         const session = calls.get(clientId);
         if (!session || session.id !== input.sessionId)
@@ -54,6 +54,7 @@ export const makeLiveVoice = Effect.gen(function* () {
       const run = Effect.runPromiseWith(yield* Effect.context<never>());
       calls.get(clientId)?.close();
       const session: CodexVoiceSession = new CodexVoiceSession({
+        client,
         command: launch.command,
         args: launch.args,
         shell: launch.shell,
@@ -63,7 +64,9 @@ export const makeLiveVoice = Effect.gen(function* () {
           if (calls.get(clientId) === session) calls.delete(clientId);
         },
         askAgent: (prompt, signal) =>
-          run(delegateVoiceRequest(threads, input.threadId, instanceId, prompt), { signal }),
+          run(delegateVoiceRequest(threads, input.threadId, instanceId, prompt, client), {
+            signal,
+          }),
       });
       calls.set(clientId, session);
       const sdp = yield* Effect.tryPromise({

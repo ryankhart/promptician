@@ -1,4 +1,4 @@
-import { OrchestrationMessageContext } from "./composerContext.ts";
+import { messageClientNote, OrchestrationMessageContext } from "./composerContext.ts";
 import { withRecordIdTable } from "./orchestrationV2IdTable.ts";
 import { withCompactShellWire } from "./orchestrationV2ShellWire.ts";
 import * as DateTime from "effect/DateTime";
@@ -761,13 +761,16 @@ export function withSentFromNote(
   text: string,
 ): string {
   const sentFrom = message.context?.sentFrom;
-  if (sentFrom === undefined || message.createdBy !== "user") return text;
+  const client = message.context?.client;
+  if (message.createdBy !== "user") return text;
   if (message.scheduledTaskId !== undefined || LEADING_COMMAND.test(text)) return text;
+  const body = client ? [messageClientNote(client), text].filter(Boolean).join("\n\n") : text;
+  if (sentFrom === undefined) return body;
   const note =
     sentFrom === "this_computer"
       ? "[T3 Code: the user sent this from the computer you run on, so they are probably using it now.]"
       : "[T3 Code: the user sent this from another device, such as their phone, so they are probably away from the computer you run on.]";
-  return text === "" ? note : `${note}\n\n${text}`;
+  return body === "" ? note : `${note}\n\n${body}`;
 }
 
 export type OrchestrationV2GoalCommand =

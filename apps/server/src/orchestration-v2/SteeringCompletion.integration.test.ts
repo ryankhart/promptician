@@ -2902,7 +2902,12 @@ it.effect("tells the agent a steered message was sent from another device", () =
           messageId: MessageId.make("message:phone"),
           text: "from my phone",
           attachments: [],
-          context: { version: 1, records: [], sentFrom: "another_device" },
+          context: {
+            version: 1,
+            records: [],
+            sentFrom: "another_device",
+            client: { surface: "mobile", os: "Android", serverOs: "Windows", mode: "text" },
+          },
           dispatchMode: { type: "queue_after_active" },
           createdBy: "user",
           creationSource: "mobile",
@@ -2920,7 +2925,7 @@ it.effect("tells the agent a steered message was sent from another device", () =
         yield* worker.drain();
 
         assert.deepEqual(steered, [
-          "[T3 Code: the user sent this from another device, such as their phone, so they are probably away from the computer you run on.]\n\nfrom my phone",
+          "[T3 Code: the user sent this from another device, such as their phone, so they are probably away from the computer you run on.]\n\n[Promptician session: current frontend mobile, client OS Android, mode text, server OS Windows. Use this turn's frontend when asked. Never infer it from the server or an earlier turn.]\n\nfrom my phone",
         ]);
         const item = (yield* orchestrator.getThreadProjection(threadId)).turnItems.find(
           (candidate) =>

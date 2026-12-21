@@ -92,10 +92,17 @@ it.effect("runs the spoken request as a turn and answers with the agent's text",
       THREAD_ID,
       "codex",
       "What is seventeen times twenty-three?",
+      { surface: "mobile", os: "Android", serverOs: "Windows", mode: "live voice" },
     );
     expect(answer).toBe("17 times 23 is 391.");
     expect(sent).toHaveLength(1);
     expect(sent[0]?.text).toBe("What is seventeen times twenty-three?");
+    expect(sent[0]?.context?.client).toEqual({
+      surface: "mobile",
+      os: "Android",
+      serverOs: "Windows",
+      mode: "live voice",
+    });
     expect(sent[0]?.modelSelection).toEqual(makeShell().modelSelection);
   }),
 );
