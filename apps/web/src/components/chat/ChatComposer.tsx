@@ -438,6 +438,8 @@ export interface ChatComposerProps {
   canOperateThread: boolean;
   /** Custom build: where the next-prompt buttons render, above the composer card. */
   nextPromptChipsSlot?: HTMLElement | null;
+  onLiveVoiceDockSlotChange?: ((node: HTMLElement | null) => void) | undefined;
+  onLiveVoiceButtonSlotChange?: ((node: HTMLElement | null) => void) | undefined;
   attachmentUploadsCapabilityKnown: boolean;
   supportsAttachmentUploads: boolean;
   supportsQuestionAttachments: boolean;
@@ -625,6 +627,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     environmentId,
     canOperateThread,
     nextPromptChipsSlot = null,
+    onLiveVoiceDockSlotChange,
+    onLiveVoiceButtonSlotChange,
     attachmentUploadsCapabilityKnown,
     supportsAttachmentUploads,
     supportsQuestionAttachments,
@@ -4362,7 +4366,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
             nextPromptChipsSlot,
           )}
       <ComposerBanner.Dock>
-        <ComposerBanner.Column>
+        <ComposerBanner.Column ref={onLiveVoiceDockSlotChange}>
           <ComposerBannerStack items={shelfItems} />
           <ReadAloudBar />
           {showComposerTopDrawer && (!props.question || props.question.expanded) ? (
@@ -4803,6 +4807,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                           onStart={() => void speechInput.start()}
                         />
                       </>
+                    ) : null}
+                    {speechInput.state.phase === "idle" && onLiveVoiceButtonSlotChange ? (
+                      <span ref={onLiveVoiceButtonSlotChange} className="contents" />
                     ) : null}
                     <VoiceInputSetup
                       environmentId={speechInput.transcriptionEnvironmentId}

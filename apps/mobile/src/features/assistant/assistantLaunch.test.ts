@@ -1,5 +1,5 @@
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import {
@@ -11,6 +11,7 @@ import {
 vi.mock("expo", () => ({ requireOptionalNativeModule: vi.fn(() => null) }));
 
 const ENVIRONMENT_ID = EnvironmentId.make("env-pc");
+const THREAD_ID = ThreadId.make("thread-live-1");
 const PROJECT = {
   environmentId: ENVIRONMENT_ID,
   id: ProjectId.make("scratch"),
@@ -21,9 +22,10 @@ type LauncherEnvironment = Parameters<typeof createAssistantLauncher>[0];
 
 function setup(overrides: Partial<LauncherEnvironment> = {}) {
   const events: string[] = [];
-  let loadDrafts: () => void = () => undefined;
-  const drafts = new Promise<void>((resolve) => {
-    loadDrafts = resolve;
+  let resolveThread: (threadId: ThreadId | null) => void = () => undefined;
+  let autoCreate = true;
+  const pendingThread = new Promise<ThreadId | null>((resolve) => {
+    resolveThread = resolve;
   });
   // What the phone knows: a gesture waiting to be taken, whether the user is still in the app,
   // and the environment that has connected.
@@ -67,18 +69,23 @@ function setup(overrides: Partial<LauncherEnvironment> = {}) {
       events.push(`start ${environmentId}`);
       open(PROJECT);
     },
-    draftsLoaded: () => drafts.then(() => true),
-    dictationReady: async () => {
-      events.push("dictation ready");
+    createThread: async (project) => {
+      events.push(`create thread ${project.id}`);
+      return autoCreate ? THREAD_ID : pendingThread;
     },
-    createDraft: () => "draft:1",
-    dictate: (draftKey) => events.push(`dictate ${draftKey}`),
+    deleteUnusedThread: (environmentId, threadId) =>
+      events.push(`delete unused ${environmentId}:${threadId}`),
+    startLiveVoice: (environmentId, threadId) =>
+      events.push(`live-voice focus ${environmentId}:${threadId}`),
     ...overrides,
   };
   return {
     events,
     phone,
-    loadDrafts,
+    deferThreadCreation: () => {
+      autoCreate = false;
+    },
+    finishThreadCreation: (threadId: ThreadId | null = THREAD_ID) => resolveThread(threadId),
     environment,
     remove,
     launch: createAssistantLauncher(environment),
@@ -96,23 +103,21 @@ function setup(overrides: Partial<LauncherEnvironment> = {}) {
 const WAITED = ["show connecting", "stop watching connections", "hide connecting"];
 const OPENED = [
   "start env-pc",
-  "dictation ready",
-  "link /new/draft?draftId=draft%3A1&title=No%20project",
-  "dictate draft:1",
+  "create thread scratch",
+  "live-voice focus env-pc:thread-live-1",
+  "link /threads/env-pc/thread-live-1",
 ];
 
 describe("createAssistantLauncher", () => {
-  it("opens a No project draft and dictates into it", async () => {
+  it("creates a persisted No project thread and opens Focus live voice", async () => {
     const launcher = setup();
     launcher.phone.environmentId = ENVIRONMENT_ID;
-    launcher.loadDrafts();
     await launcher.launch();
     expect(launcher.events).toEqual(OPENED);
   });
 
   it("waits for the environment to connect when the gesture started the app", async () => {
     const launcher = setup();
-    launcher.loadDrafts();
     const launched = launcher.launch();
     expect(launcher.events).toEqual(["show connecting"]);
     launcher.connect();
@@ -137,7 +142,6 @@ describe("createAssistantLauncher", () => {
       const launcher = setup();
       launcher.phone.othersConnecting = true;
       if (connected) launcher.phone.environmentId = ENVIRONMENT_ID;
-      launcher.loadDrafts();
       const launched = launcher.launch();
       await vi.advanceTimersByTimeAsync(SCRATCH_ENVIRONMENT_WAIT_MS);
       await launched;
@@ -154,9 +158,9 @@ describe("createAssistantLauncher", () => {
       expected: [],
     },
     {
-      name: "opens nothing when saved drafts could not be read",
-      overrides: { draftsLoaded: async () => false },
-      expected: ["start env-pc", "dictation ready"],
+      name: "opens nothing when persisted thread creation fails",
+      overrides: { createThread: async () => null },
+      expected: ["start env-pc"],
     },
   ])("$name", async ({ overrides, expected }) => {
     const launcher = setup(overrides);
@@ -165,39 +169,46 @@ describe("createAssistantLauncher", () => {
     expect(launcher.events).toEqual(expected);
   });
 
-  it.each([
-    { name: "an environment connects", connected: false, expected: WAITED },
-    {
-      name: "saved drafts load",
-      connected: true,
-      expected: ["start env-pc", "dictation ready"],
-    },
-  ])(
-    "never opens or records once the user left the app before $name",
-    async ({ connected, expected }) => {
-      const launcher = setup();
-      if (connected) launcher.phone.environmentId = ENVIRONMENT_ID;
-      const launched = launcher.launch();
-      await Promise.resolve();
-      launcher.phone.inApp = false;
-      launcher.connect();
-      launcher.loadDrafts();
-      await launched;
-      expect(launcher.events).toEqual(expected);
-    },
-  );
+  it("never opens or starts live voice once the user left before an environment connects", async () => {
+    const launcher = setup();
+    const launched = launcher.launch();
+    await Promise.resolve();
+    launcher.phone.inApp = false;
+    launcher.connect();
+    await launched;
+    expect(launcher.events).toEqual(WAITED);
+  });
+
+  it("deletes the unused thread and never starts live voice when the user leaves during creation", async () => {
+    const launcher = setup();
+    launcher.phone.environmentId = ENVIRONMENT_ID;
+    launcher.deferThreadCreation();
+    const launched = launcher.launch();
+    await Promise.resolve();
+    launcher.phone.inApp = false;
+    launcher.finishThreadCreation(THREAD_ID);
+    await launched;
+    expect(launcher.events).toEqual([
+      "start env-pc",
+      "create thread scratch",
+      "delete unused env-pc:thread-live-1",
+    ]);
+  });
 
   it.each([
     { name: "an environment connects", connected: false, expected: [...WAITED, ...OPENED] },
-    { name: "saved drafts load", connected: true, expected: OPENED },
+    { name: "thread creation finishes", connected: true, expected: OPENED },
   ])("starts one thread when the gesture repeats before $name", async ({ connected, expected }) => {
     const launcher = setup();
-    if (connected) launcher.phone.environmentId = ENVIRONMENT_ID;
+    if (connected) {
+      launcher.phone.environmentId = ENVIRONMENT_ID;
+      launcher.deferThreadCreation();
+    }
     const first = launcher.launch();
     await Promise.resolve();
     const second = launcher.launch();
-    launcher.connect();
-    launcher.loadDrafts();
+    if (connected) launcher.finishThreadCreation(THREAD_ID);
+    else launcher.connect();
     await Promise.all([first, second]);
     expect(launcher.events).toEqual(expected);
   });

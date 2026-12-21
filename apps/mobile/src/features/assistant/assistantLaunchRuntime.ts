@@ -1,35 +1,45 @@
+import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
+import type { ThreadId } from "@t3tools/contracts";
 import { Atom } from "effect/reactivity";
+import { msg } from "gt-react-native";
 
 import * as Dialog from "../../components/ui/Dialog";
+import { m } from "../../i18n/messages";
 import { whenRootNavigationReady } from "../../lib/rootNavigation";
 import { appAtomRegistry } from "../../state/atom-registry";
-import { createNewTaskDraft, waitForComposerDraftsLoaded } from "../../state/use-composer-drafts";
+import { startOpeningEnvironmentThread } from "../../state/threads";
+import {
+  createPersistedLiveVoiceThread,
+  deleteUnusedLiveVoiceThread,
+} from "../live-voice/createLiveVoiceThread";
+import { armPendingLiveVoiceStart } from "../live-voice/liveVoiceLaunch";
 import {
   scratchDraftEnvironmentIdAtom,
   shellsSettledAtom,
 } from "../prompt-links/newTaskPromptLink";
-import { startNoProjectThread } from "../threads/startNoProjectThread";
+import { stopReadAloud } from "../read-aloud/readAloudPlayer";
 import { talkMode } from "../talk-mode/talkModeRuntime";
+import { startNoProjectThread } from "../threads/startNoProjectThread";
 import { showThreadActionNotice } from "../threads/thread-action-notice";
-import { dictationRouteSettled, isTranscribingDictation } from "../voice-input/VoiceInputProvider";
+import { isTranscribingDictation } from "../voice-input/VoiceInputProvider";
 import type { AssistantLaunchEnvironment } from "./assistantLaunch";
 import { assistantModule } from "./assistantModule";
-
-const DICTATION_READY_WAIT_MS = 5_000;
 
 // Null until connections settle: the most recently used environment may still be connecting.
 const settledScratchEnvironmentIdAtom = Atom.make((get) =>
   get(shellsSettledAtom) ? get(scratchDraftEnvironmentIdAtom) : null,
 ).pipe(Atom.withLabel("mobile:assistant:scratch-environment"));
 
-async function draftsLoaded(): Promise<boolean> {
-  try {
-    await waitForComposerDraftsLoaded();
-    return true;
-  } catch {
-    Dialog.alert("Could not start a thread", "Drafts could not be loaded. Try again.");
-    return false;
+async function createAssistantThread(project: EnvironmentProject): Promise<ThreadId | null> {
+  const created = await createPersistedLiveVoiceThread({
+    environmentId: project.environmentId,
+    project,
+  });
+  if (created.ok) return created.threadId;
+  if (!created.interrupted) {
+    Dialog.alert(m(msg("Could not start live voice")), created.message);
   }
+  return null;
 }
 
 /** The app's wiring for `installAssistantLaunch`; null where there is no assistant slot (iOS). */
@@ -51,14 +61,22 @@ export function assistantLaunchEnvironment(
     showConnecting: () =>
       showThreadActionNotice({
         phase: "running",
-        label: "Connecting to start a thread",
+        label: m(msg("Connecting to start live voice")),
         description: null,
       }),
     startNoProjectThread,
-    draftsLoaded,
-    dictationReady: () => dictationRouteSettled(DICTATION_READY_WAIT_MS),
-    createDraft: (project) =>
-      createNewTaskDraft({ environmentId: project.environmentId, projectId: project.id }),
-    dictate: (draftKey) => talkMode.start(draftKey),
+    createThread: createAssistantThread,
+    deleteUnusedThread: deleteUnusedLiveVoiceThread,
+    startLiveVoice: (environmentId, threadId) => {
+      talkMode.stop();
+      stopReadAloud();
+      armPendingLiveVoiceStart({
+        environmentId,
+        threadId,
+        view: "focus",
+        source: "assistant",
+      });
+      startOpeningEnvironmentThread(environmentId, threadId);
+    },
   };
 }

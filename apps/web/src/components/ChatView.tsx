@@ -470,6 +470,8 @@ import { ThreadVisitWatermark } from "./chat/ThreadVisitWatermark";
 import { ChatTerminalDrawers } from "./chat/ChatTerminalDrawers";
 import { RightPanelTerminalReconciler } from "./PersistentThreadTerminals";
 import { ChatRightPanel } from "./chat/ChatRightPanel";
+import { LiveVoiceSession } from "./live-voice/LiveVoiceSession";
+import { deriveLiveVoiceTaskStatus } from "./live-voice/liveVoicePresentation";
 import type { RightPanelTabsHandle } from "./RightPanelTabs";
 import { useDraftEnvironmentRouting } from "./chat/useDraftEnvironmentRouting";
 import { branchMismatchBannerItem, extensionStatusBannerItem } from "./chat/ThreadActivityBanners";
@@ -2787,6 +2789,8 @@ export default function ChatView(props: ChatViewProps) {
       })
     : null;
   const [nextPromptChipsSlot, setNextPromptChipsSlot] = useState<HTMLDivElement | null>(null);
+  const [liveVoiceDockSlot, setLiveVoiceDockSlot] = useState<HTMLElement | null>(null);
+  const [liveVoiceButtonSlot, setLiveVoiceButtonSlot] = useState<HTMLElement | null>(null);
   const publishComposerOverlayHeight = (height: number) => {
     const nextHeight = Math.ceil(height);
     if (nextHeight <= 0) return;
@@ -4248,6 +4252,17 @@ export default function ChatView(props: ChatViewProps) {
     worktreePath: detailsWorktreePath,
   } = activeThread;
   const detailsTaskList = embedded ? null : findLatestTaskList(serverProjection);
+  const liveVoiceThreadId =
+    isServerThread && !embedded && !backgroundThread ? activeThreadId : null;
+  const liveVoiceTaskStatus = deriveLiveVoiceTaskStatus({
+    taskList: detailsTaskList,
+    isWorking,
+    awaitingApproval: activePendingApproval !== null,
+    awaitingInput:
+      activePendingUserInput !== null || activeThreadShell?.hasPendingUserInput === true,
+    threadTitle: activeThread.title ?? null,
+    resolve: messages,
+  });
 
   const content = (
     <div
@@ -4621,6 +4636,12 @@ export default function ChatView(props: ChatViewProps) {
                             {!composerMounted ? null : (
                               <ChatComposer
                                 nextPromptChipsSlot={nextPromptChipsSlot}
+                                onLiveVoiceDockSlotChange={
+                                  embedded ? undefined : setLiveVoiceDockSlot
+                                }
+                                onLiveVoiceButtonSlotChange={
+                                  embedded ? undefined : setLiveVoiceButtonSlot
+                                }
                                 canOperateThread={canOperateThread}
                                 reportedModelSelection={reportedModelSelection}
                                 multipleModelSelections={multipleModelSelections}
@@ -5010,6 +5031,17 @@ export default function ChatView(props: ChatViewProps) {
           <RightPanelTerminalReconciler threadRef={activeThreadRef} />
         ) : null}
       </div>
+
+      {embedded ? null : (
+        <LiveVoiceSession
+          environmentId={environmentId}
+          threadId={liveVoiceThreadId}
+          disabled={activeEnvironmentUnavailable}
+          dockSlot={liveVoiceDockSlot}
+          buttonSlot={liveVoiceButtonSlot}
+          taskStatus={liveVoiceTaskStatus}
+        />
+      )}
 
       {rightPanelPresent && activeThreadRef && !embedded ? (
         <ChatRightPanel

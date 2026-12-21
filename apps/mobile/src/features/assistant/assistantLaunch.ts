@@ -1,5 +1,5 @@
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 
 import type { AssistantModule } from "./assistantModule";
 
@@ -29,23 +29,21 @@ export interface AssistantLaunchEnvironment {
     environmentId: EnvironmentId,
     open: (project: EnvironmentProject) => void,
   ) => Promise<void>;
-  /** False after reporting that saved drafts could not be read. */
-  readonly draftsLoaded: () => Promise<boolean>;
-  /** Resolves once a dictation can start and stay started, which a cold launch can beat. */
-  readonly dictationReady: () => Promise<void>;
-  readonly createDraft: (project: EnvironmentProject) => string;
-  readonly dictate: (draftKey: string) => void;
+  /** Persists a real thread in the No project folder before live voice starts; null on failure. */
+  readonly createThread: (project: EnvironmentProject) => Promise<ThreadId | null>;
+  /** Cleans up an empty thread if the user left the app while it was being created. */
+  readonly deleteUnusedThread: (environmentId: EnvironmentId, threadId: ThreadId) => void;
+  /** Arms Focus live voice for the persisted thread before navigating to it. */
+  readonly startLiveVoice: (environmentId: EnvironmentId, threadId: ThreadId) => void;
 }
 
-function draftHref(draftKey: string, title: string): string {
-  return `/new/draft?draftId=${encodeURIComponent(draftKey)}&title=${encodeURIComponent(title)}`;
+function threadHref(environmentId: EnvironmentId, threadId: ThreadId): string {
+  return `/threads/${encodeURIComponent(environmentId)}/${encodeURIComponent(threadId)}`;
 }
 
 /**
- * The assistant gesture (this app chosen as the digital assistant app) opens a new thread without
- * a project and dictates into it, or opens the new-thread screen when no environment offers one.
- * One launch runs at a time. After each wait it stops if the user left the app, so a gesture can
- * never turn the microphone on later, when the user comes back; or if a transcript is on its way.
+ * Opens a fresh persisted No project thread in Focus live voice on Android's assistant gesture,
+ * or falls back to `/new`. Stops after any wait if the user left the app or dictation is transcribing.
  */
 export function createAssistantLauncher(
   environment: Omit<AssistantLaunchEnvironment, "whenNavigationReady">,
@@ -75,13 +73,16 @@ export function createAssistantLauncher(
       const timer = setTimeout(finish, SCRATCH_ENVIRONMENT_WAIT_MS);
     });
 
-  const openDictatedDraft = async (project: EnvironmentProject) => {
-    const loaded = await environment.draftsLoaded();
-    await environment.dictationReady();
-    if (!loaded || !wanted()) return;
-    const draftKey = environment.createDraft(project);
-    environment.linkTo(draftHref(draftKey, project.title));
-    environment.dictate(draftKey);
+  const openLiveVoiceThread = async (project: EnvironmentProject) => {
+    if (!wanted()) return;
+    const threadId = await environment.createThread(project);
+    if (threadId === null) return;
+    if (!wanted()) {
+      environment.deleteUnusedThread(project.environmentId, threadId);
+      return;
+    }
+    environment.startLiveVoice(project.environmentId, threadId);
+    environment.linkTo(threadHref(project.environmentId, threadId));
   };
 
   const launch = async () => {
@@ -93,7 +94,7 @@ export function createAssistantLauncher(
     }
     let opened: Promise<void> | undefined;
     await environment.startNoProjectThread(environmentId, (project) => {
-      opened = openDictatedDraft(project);
+      opened = openLiveVoiceThread(project);
     });
     await opened;
   };

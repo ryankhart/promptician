@@ -250,6 +250,12 @@ import { useThreadScheduledTasksLine } from "./ThreadScheduledTasksSheet";
 import { ThreadGuestShareBar } from "./ThreadGuestShareBar";
 import { ThreadSideChatsRow } from "./ThreadSideChatsRow";
 import { ReadAloudBar } from "../read-aloud/ReadAloudBar";
+import {
+  LiveVoiceThreadSession,
+  type LiveVoiceStartRequest,
+} from "../live-voice/LiveVoiceThreadSession";
+import { resolveLiveVoiceTaskStatus } from "../live-voice/liveVoicePresentation";
+import { serverEnvironment } from "../../state/server";
 import type { ThreadContentPresentation } from "./threadContentPresentation";
 import { resolveThreadFeedSubmissionAnchor } from "./thread-feed-scroll-position";
 import { useOpenLinkedThread } from "./useOpenLinkedThread";
@@ -271,6 +277,8 @@ export interface ThreadDetailScreenProps {
     readonly sendDetached: () => void;
     readonly sendBlockedReason: string | null;
     readonly interactionLocked: boolean;
+    readonly onStartLiveVoice?: () => void;
+    readonly liveVoiceStarting?: boolean;
   };
   readonly worktreeSetup?: WorktreeSetupCardProps | null;
   readonly canOperateThread: boolean;
@@ -1073,6 +1081,40 @@ function ThreadDetailBody(
     }
     return null;
   })();
+  const [liveVoiceActive, setLiveVoiceActive] = useState(false);
+  const canUseLiveVoice = useAtomValue(
+    serverEnvironment.codexVoiceSession.permissionAtom(props.environmentId),
+  );
+  const [liveVoiceStartRequest, setLiveVoiceStartRequest] = useState<LiveVoiceStartRequest | null>(
+    null,
+  );
+  const persistedLiveVoiceThreadId =
+    !props.draftMode && props.selectedThreadDetailRef !== null
+      ? props.selectedThreadDetailRef.threadId
+      : null;
+  const liveVoiceTaskStatus = resolveLiveVoiceTaskStatus(
+    {
+      threadTitle: props.selectedThread.title,
+      activeThreadBusy: props.activeThreadBusy,
+      isCompacting: props.isCompacting,
+      hasPendingApproval: props.activePendingApproval !== null,
+      hasPendingUserInput: props.activePendingUserInput !== null,
+      pendingBackgroundTaskCount: props.selectedThread.pendingBackgroundTasks.length,
+      queuedCount,
+    },
+    messages,
+  );
+  const handleStartLiveVoice = () => {
+    if (props.draftMode) {
+      props.draftMode.onStartLiveVoice?.();
+      return;
+    }
+    if (persistedLiveVoiceThreadId === null) return;
+    setLiveVoiceStartRequest((current) => ({
+      id: (current?.id ?? 0) + 1,
+      view: "dock",
+    }));
+  };
   const showWorkingControl = floatingStatus !== null;
   const showFloatingStatus =
     showWorkingControl ||
@@ -2167,6 +2209,15 @@ function ThreadDetailBody(
                       environmentId={props.environmentId}
                       threadId={props.selectedThread.id}
                     />
+                    {!isProviderSubagent && !props.draftMode ? (
+                      <LiveVoiceThreadSession
+                        environmentId={props.environmentId}
+                        threadId={persistedLiveVoiceThreadId}
+                        taskStatus={liveVoiceTaskStatus}
+                        startRequest={liveVoiceStartRequest}
+                        onActiveChange={setLiveVoiceActive}
+                      />
+                    ) : null}
                     {props.activePendingApproval ||
                     (!inlineQuestion && props.activePendingUserInput) ? (
                       <Animated.View
@@ -2336,6 +2387,16 @@ function ThreadDetailBody(
                         onSendMessage={handleSendMessage}
                         onShowUsageLimits={showUsageLimits}
                         canSwitchProvider={props.canSwitchThreadProvider}
+                        liveVoiceAvailable={
+                          canUseLiveVoice &&
+                          props.canOperateThread &&
+                          (props.draftMode
+                            ? props.draftMode.onStartLiveVoice !== undefined
+                            : persistedLiveVoiceThreadId !== null)
+                        }
+                        liveVoiceActive={liveVoiceActive}
+                        liveVoiceStarting={props.draftMode?.liveVoiceStarting}
+                        onStartLiveVoice={handleStartLiveVoice}
                         onHeightChange={handleComposerHeightChange}
                         onEditorFocusChange={handleOwnedInputFocusChange}
                       />

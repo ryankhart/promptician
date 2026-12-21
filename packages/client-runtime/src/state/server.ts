@@ -2004,6 +2004,10 @@ export function createServerEnvironmentAtoms<R, E>(
 
   return {
     configValueAtom,
+    codexVoiceSession: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:voice:codex-session",
+      tag: WS_METHODS.voiceCodexSession,
+    }),
     runStorageCleanup: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:server:run-storage-cleanup",
       tag: WS_METHODS.serverRunStorageCleanup,
@@ -2430,11 +2434,7 @@ export function createServerEnvironmentAtoms<R, E>(
           ]),
       },
     }),
-    // Interactive account sign-in: the command stays in flight for the whole
-    // browser/code exchange, forwarding each server event to the caller and
-    // tearing the server-side flow down when `abortSignal` fires (the race
-    // interrupts the stream, which cancels the RPC and closes the CLI
-    // process behind it).
+    // Keep the stream open through sign-in so aborting cancels the RPC and closes the CLI.
     loginProviderAccount: createRuntimeCommand(runtime, {
       label: "environment-data:server:login-provider-account",
       concurrency: {

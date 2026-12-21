@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import Constants from "expo-constants";
+import { useGT } from "gt-react-native";
 
 import { ListActionRow } from "../../components/ui/ListActionRow";
 import * as Dialog from "../../components/ui/Dialog";
@@ -24,27 +25,30 @@ export function AssistantSection() {
 function AndroidAssistantSection(props: {
   readonly assistant: NonNullable<typeof assistantModule>;
 }) {
+  const gt = useGT();
   const isDefault = useAtomValue(defaultAssistantAtom);
   // The installed app's own name ("Promptician"), because that is what Android's list shows.
   const appName = Constants.expoConfig?.name ?? getProductName();
   return (
     <SettingsSection
-      title="Digital assistant"
-      footer={`As your phone's digital assistant, ${appName} opens a new thread without a project and starts dictating when you use the assistant gesture, such as holding the side button.`}
+      title={gt`Digital assistant`}
+      footer={gt`As your phone's digital assistant, ${{ appName }} opens GPT-Live in Focus in a new thread without a project when you use the assistant gesture, such as holding the side button.`}
     >
       <ListActionRow
         icon="mic"
-        label={isDefault ? `${appName} is your digital assistant` : "Set as digital assistant"}
+        label={
+          isDefault ? gt`${{ appName }} is your digital assistant` : gt`Set as digital assistant`
+        }
         description={
           isDefault
-            ? "Change it in Android settings"
-            : `Choose ${appName} under Digital assistant app in Android settings`
+            ? gt`Change it in Android settings`
+            : gt`Choose ${{ appName }} under Digital assistant app in Android settings`
         }
         onPress={() => {
           if (props.assistant.openAssistantSettings()) return;
           Dialog.alert(
-            "Could not open Android settings",
-            "Open Settings > Apps > Default apps > Digital assistant app.",
+            gt`Could not open Android settings`,
+            gt`Open Settings > Apps > Default apps > Digital assistant app.`,
           );
         }}
       />

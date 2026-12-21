@@ -9,7 +9,7 @@ import { submittedThreadParams } from "./thread-route-state";
 import { ThreadScreenBinding, ThreadScreenFallback } from "./ThreadScreenHost";
 import { draftThreadShell } from "./draft-thread-shell";
 import { useRememberThreadProject } from "./useRememberThreadProject";
-import { scopedProjectKey } from "../../lib/scopedEntities";
+import { scopedProjectKey, scopedThreadKey } from "../../lib/scopedEntities";
 import { connectionTone } from "../connection/connectionTone";
 import { runtimeConnectionErrorText } from "../connection/environmentStatusText";
 import { AppBar } from "../../components/ui/AppBar";
@@ -61,6 +61,7 @@ import { makeTurnCommandMetadata } from "../../lib/commandMetadata";
 import {
   clearComposerDraftContent,
   getComposerDraftSnapshot,
+  mergeComposerDraftContent,
   updateComposerDraftSettings,
   scheduleUnusedComposerAttachmentCleanup,
 } from "../../state/use-composer-drafts";
@@ -92,6 +93,12 @@ import {
   resolveNewTaskScratchOption,
 } from "./new-task-project-selection";
 import { startNoProjectThread } from "./startNoProjectThread";
+import {
+  createPersistedLiveVoiceThread,
+  deleteUnusedLiveVoiceThread,
+} from "../live-voice/createLiveVoiceThread";
+import { armPendingLiveVoiceStart } from "../live-voice/liveVoiceLaunch";
+import { startOpeningEnvironmentThread } from "../../state/threads";
 import {
   resolveNewTaskBranchLabel,
   resolveNewTaskWorkspaceLabel,
@@ -412,10 +419,11 @@ export function NewTaskDraftScreen(props: {
     !isIncomingShareAwaitingProject &&
     shareImportPhase !== "failed" &&
     shareImportPhase !== "cancelling";
+  const [startingLiveVoice, setStartingLiveVoice] = useState(false);
   const contextImports = useAtomValue(composerContextImportsAtom);
   const isImportingContext = flow.draftKey ? contextImports[flow.draftKey] === true : false;
   const isComposerInteractionLocked =
-    isIncomingShareTransferPending || flow.submitting || isImportingContext;
+    isIncomingShareTransferPending || flow.submitting || isImportingContext || startingLiveVoice;
   const isProjectChoiceLocked =
     (isComposerInteractionLocked || isImportingShare) && !isIncomingShareAwaitingProject;
   const { environments, selectedEnvironmentId, switchEnvironment, switchingToEnvironmentId } = flow;
@@ -428,7 +436,9 @@ export function NewTaskDraftScreen(props: {
   const cycleEnvironmentCommands = environments.length > 1 ? (["cycleHost"] as const) : [];
   useHardwareKeyboardCommand(cycleEnvironmentCommands, cycleEnvironment);
   const preventRemove =
-    (isIncomingShareHoldingRoute && !isProjectPickerReturnActive) || flow.submitting;
+    (isIncomingShareHoldingRoute && !isProjectPickerReturnActive) ||
+    flow.submitting ||
+    startingLiveVoice;
   usePreventRemove(preventRemove, () => undefined);
   const isIncomingShareReady =
     !props.incomingShareId ||
@@ -777,6 +787,93 @@ export function NewTaskDraftScreen(props: {
     return message.messageId;
   }
 
+  async function handleStartLiveVoice(): Promise<void> {
+    const selectedProject = flow.selectedProject;
+    const draftKey = flow.draftKey;
+    if (
+      startingLiveVoice ||
+      !selectedProject ||
+      !draftKey ||
+      !environmentConnected ||
+      !canOperate ||
+      cloneBlocksStart ||
+      !isIncomingShareReady ||
+      isImportingShare ||
+      isComposerInteractionLocked ||
+      !selectedEnvironmentServerConfig
+    ) {
+      return;
+    }
+    const draft = getComposerDraftSnapshot(draftKey);
+    const modelSelection =
+      resolveSelectableModelSelection(
+        selectedEnvironmentServerConfig,
+        draft.modelSelection ?? null,
+        selectedProject.id,
+      ) ?? flow.selectedModel;
+    if (!modelSelection) return;
+    const workspaceSelection = flow.resolveWorkspaceSelection(draft.workspaceSelection);
+    if (workspaceSelection.mode !== "local") return;
+    setStartingLiveVoice(true);
+    const created = await createPersistedLiveVoiceThread({
+      environmentId: selectedProject.environmentId,
+      project: selectedProject,
+      threadId: ThreadId.make(creationMetadata.threadId),
+      modelSelection,
+      runtimeMode: flow.runtimeMode,
+      branch: workspaceSelection.branch ?? null,
+      worktreePath: workspaceSelection.worktreePath ?? null,
+    });
+    if (!created.ok) {
+      setStartingLiveVoice(false);
+      if (!created.interrupted) {
+        Dialog.alert(gt`Could not start live voice`, created.message);
+      }
+      return;
+    }
+    if (!navigation.isFocused()) {
+      setStartingLiveVoice(false);
+      deleteUnusedLiveVoiceThread(selectedProject.environmentId, created.threadId);
+      return;
+    }
+    const targetKey = scopedThreadKey(selectedProject.environmentId, created.threadId);
+    if (draft.text.length > 0 || draft.attachments.length > 0 || draft.context !== undefined) {
+      try {
+        await mergeComposerDraftContent(targetKey, {
+          text: draft.text,
+          context: draft.context,
+          attachments: draft.attachments,
+        });
+      } catch {
+        setStartingLiveVoice(false);
+        deleteUnusedLiveVoiceThread(selectedProject.environmentId, created.threadId);
+        Dialog.alert(gt`Could not start live voice`, gt`Your draft could not be transferred.`);
+        return;
+      }
+    }
+    setStartingLiveVoice(false);
+    abortComposerDraftOperations(draftKey);
+    clearComposerDraftContent(draftKey, {
+      clearModelSelection: true,
+      clearRuntimeMode: true,
+      clearWorkspaceSelection: true,
+      deferAttachmentCleanup: draft.attachments.length > 0,
+    });
+    armPendingLiveVoiceStart({
+      environmentId: selectedProject.environmentId,
+      threadId: created.threadId,
+      view: "dock",
+      source: "composer",
+    });
+    startOpeningEnvironmentThread(selectedProject.environmentId, created.threadId);
+    promptInputRef.current?.blur();
+    navigation.dispatch(
+      CommonActions.setParams(
+        submittedThreadParams(String(selectedProject.environmentId), String(created.threadId)),
+      ),
+    );
+  }
+
   // Keep the current surface until the local draft selection is ready. Publishing
   // an empty loading surface here flashes between two already-cached threads.
   if (!selectedProject) return null;
@@ -901,7 +998,7 @@ export function NewTaskDraftScreen(props: {
         </View>
         {scratchOption?.ready === true ? (
           <Pressable
-            accessibilityHint="Starts this thread in a folder of its own instead of a project"
+            accessibilityHint={gt`Starts this thread in a folder of its own instead of a project`}
             accessibilityRole="button"
             disabled={isComposerInteractionLocked}
             hitSlop={8}
@@ -909,7 +1006,9 @@ export function NewTaskDraftScreen(props: {
             className="active:opacity-65"
             testID="new-task-start-without-project"
           >
-            <Text className="text-base text-foreground-muted">or start without a project</Text>
+            <Text className="text-base text-foreground-muted">
+              <T>or start without a project</T>
+            </Text>
           </Pressable>
         ) : null}
       </View>
@@ -1169,6 +1268,15 @@ export function NewTaskDraftScreen(props: {
           sendDetached: () => void handleStart(false),
           sendBlockedReason: setupBlockReason,
           interactionLocked: isComposerInteractionLocked,
+          ...(!startsNewWorktree &&
+          canOperate &&
+          environmentConnected &&
+          !cloneBlocksStart &&
+          isIncomingShareReady &&
+          !isImportingShare
+            ? { onStartLiveVoice: () => void handleStartLiveVoice() }
+            : {}),
+          liveVoiceStarting: startingLiveVoice,
         }}
         canOperateThread={canOperate}
         selectedThread={thread}

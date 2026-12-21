@@ -1,3 +1,4 @@
+import { CodexVoiceSessionInput, CodexVoiceSessionResult, VoiceApiError } from "./voice.ts";
 import {
   OrchestrationV2SearchThreadError,
   OrchestrationV2SearchThreadInput,
@@ -691,6 +692,7 @@ export const WS_METHODS = {
   serverUpsertKeybinding: "server.upsertKeybinding",
   serverRemoveKeybinding: "server.removeKeybinding",
   serverRunStorageCleanup: "server.runStorageCleanup",
+  voiceCodexSession: "voice.codexSession",
   serverGetStorageCleanupReport: "server.getStorageCleanupReport",
   serverGetDatabaseStorage: "server.getDatabaseStorage",
   serverReclaimDatabaseSpace: "server.reclaimDatabaseSpace",
@@ -1109,6 +1111,11 @@ const WsToolsAgentMcpServersRpc = Rpc.make(WS_METHODS.toolsAgentMcpServers, {
   error: EnvironmentAuthorizationError,
 });
 
+const WsVoiceCodexSessionRpc = Rpc.make(WS_METHODS.voiceCodexSession, {
+  payload: CodexVoiceSessionInput,
+  success: CodexVoiceSessionResult,
+  error: Schema.Union([VoiceApiError, EnvironmentAuthorizationError]),
+});
 const WsServerRunStorageCleanupRpc = Rpc.make(WS_METHODS.serverRunStorageCleanup, {
   payload: Schema.Struct({}),
   success: StorageCleanupReport,
@@ -3011,6 +3018,7 @@ export const WsRpcGroupFirst = RpcGroup.make(
   WsServerUpsertKeybindingRpc,
   WsServerRemoveKeybindingRpc,
   WsServerRunStorageCleanupRpc,
+  WsVoiceCodexSessionRpc,
   WsServerGetStorageCleanupReportRpc,
   WsServerGetDatabaseStorageRpc,
   WsServerGetSettingsRpc,

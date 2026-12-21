@@ -151,6 +151,7 @@ import { warmSpeech } from "../read-aloud/readAloudServer";
 import { TalkModeBar } from "../talk-mode/TalkModeBar";
 import type { TalkAnswer } from "../talk-mode/talkAnswer";
 import { useTalkModeSeat } from "../talk-mode/talkModeRuntime";
+import { ComposerLiveVoiceButton } from "../live-voice/ComposerLiveVoiceButton";
 import { resolveVoiceComposerPresentation } from "../voice-input/voiceInputPresentation";
 import type { ExistingThreadSettingsRouteParams } from "./ThreadSettingsSheet";
 import { perfProbe } from "../development/perf-probe-hooks";
@@ -225,6 +226,10 @@ export interface ThreadComposerProps {
   ) => Promise<MessageId | null>;
   readonly onShowUsageLimits: (report: UsageLimitsReport | null) => void;
   readonly canSwitchProvider: boolean;
+  readonly liveVoiceAvailable?: boolean;
+  readonly liveVoiceActive?: boolean;
+  readonly liveVoiceStarting?: boolean;
+  readonly onStartLiveVoice?: () => void;
   readonly onHeightChange?: (height: number) => void;
   readonly onEditorFocusChange?: (focused: boolean) => void;
 }
@@ -775,7 +780,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
   const readAloudServerUrl = useReadAloudServerUrl(props.environmentId);
   const readAloudVoice = useReadAloudVoice();
   useTalkModeSeat(
-    screenFocused && !props.hidden
+    screenFocused && !props.hidden && props.liveVoiceActive !== true
       ? {
           key: composerOwnerKey,
           threadId: props.selectedThread.id,
@@ -1267,10 +1272,29 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                   size={usesLargeControls ? "large" : "regular"}
                   state={voiceInput.state}
                   isAvailable={voiceInput.isAvailable}
-                  disabled={isSubmissionLocked}
-                  onStart={voiceInput.start}
+                  disabled={isSubmissionLocked || props.liveVoiceActive === true}
+                  onStart={props.liveVoiceActive ? () => {} : voiceInput.start}
                   onCancel={voiceInput.cancel}
                 />
+                {props.liveVoiceAvailable === true &&
+                queuedEdit === null &&
+                props.onStartLiveVoice !== undefined ? (
+                  <ComposerLiveVoiceButton
+                    size={usesLargeControls ? "large" : "regular"}
+                    active={props.liveVoiceActive}
+                    loading={props.liveVoiceStarting}
+                    disabled={
+                      isSubmissionLocked ||
+                      voiceInput.isBusy ||
+                      props.connectionState !== "connected" ||
+                      !props.canOperateThread ||
+                      (props.isDraft === true &&
+                        props.liveVoiceActive !== true &&
+                        sendBlockedReason !== null)
+                    }
+                    onPress={props.onStartLiveVoice}
+                  />
+                ) : null}
                 {showStopAction ? (
                   <ComposerActionButton
                     size={usesLargeControls ? "large" : "regular"}

@@ -1,5 +1,22 @@
 # Voice input
 
+## Live conversations
+
+Start **GPT-Live** in an existing thread to talk while you follow the work. Sign in
+to Codex with ChatGPT on the connected computer first. The call uses your plan's
+voice access and stops if it isn't available. It won't switch to an API key.
+Work you ask the thread's agent to do still uses that agent's provider and permissions.
+
+Use **Focus** for a hands-free conversation, **Dock** to see the thread, or
+**Transcript** to follow what was said. Switching views keeps the same call.
+**Mute** turns off the microphone. **Interrupt** silences the current reply.
+Ending the call leaves work already started in the thread running.
+
+On Android, set Promptician as your digital assistant to start in Focus with
+the assistant gesture. Stay in the app during a call.
+
+## Dictation
+
 Dictate into the composer, citation comments, diff/file annotations, PR comments, and desktop browser annotations. Transcripts land in your draft for review—nothing is sent to an agent until you submit.
 
 ## Choose where audio goes

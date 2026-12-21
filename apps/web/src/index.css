@@ -153,6 +153,25 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   --workspace-gutter: 0.75rem;
   --workspace-gutter-start: calc(env(safe-area-inset-left) + var(--workspace-gutter));
   --workspace-gutter-end: calc(env(safe-area-inset-right) + var(--workspace-gutter));
+  --voice-navy: #060b18;
+  --voice-navy-foreground: #f8fafc;
+  --voice-navy-muted: #cbd5e1;
+  --voice-mint: #059669;
+  --voice-mint-ink: #064e3b;
+  --voice-mint-glow: #6ee7b7;
+  --voice-cyan: #22d3ee;
+  --voice-cyan-ink: #cffafe;
+  --voice-violet: #a78bfa;
+  --voice-amber: #fbbf24;
+  --voice-end: #ef4444;
+  --voice-end-hover: #dc2626;
+  --voice-end-ink: #fecaca;
+  --voice-wave-blue: #5999ff;
+  --voice-wave-cyan: #59bfff;
+  --voice-wave-mint: #72ffde;
+  --voice-wave-periwinkle: #789cff;
+  --voice-wave-violet: #bc84ff;
+  --voice-wave-indigo: #9551ff;
 
   @variant sm {
     --workspace-gutter: 1.25rem;
@@ -160,6 +179,8 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   }
 
   @variant dark {
+    --voice-mint: #34d399;
+    --voice-mint-ink: #a7f3d0;
     --appearance-contrast-target: white;
     /* Keeps the idle thumb above 3:1 (WCAG 1.4.11) on #000; 35% renders as gray 89, just under. */
     --app-scrollbar-thumb: rgb(255 255 255 / 36%);
@@ -272,6 +293,25 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   --color-guest: var(--guest);
   --color-guest-foreground: var(--guest-foreground);
   --color-guest-surface: var(--guest-surface);
+  --color-voice-navy: var(--voice-navy);
+  --color-voice-navy-foreground: var(--voice-navy-foreground);
+  --color-voice-navy-muted: var(--voice-navy-muted);
+  --color-voice-mint: var(--voice-mint);
+  --color-voice-mint-ink: var(--voice-mint-ink);
+  --color-voice-mint-glow: var(--voice-mint-glow);
+  --color-voice-cyan: var(--voice-cyan);
+  --color-voice-cyan-ink: var(--voice-cyan-ink);
+  --color-voice-violet: var(--voice-violet);
+  --color-voice-amber: var(--voice-amber);
+  --color-voice-end: var(--voice-end);
+  --color-voice-end-hover: var(--voice-end-hover);
+  --color-voice-end-ink: var(--voice-end-ink);
+  --color-voice-wave-blue: var(--voice-wave-blue);
+  --color-voice-wave-cyan: var(--voice-wave-cyan);
+  --color-voice-wave-mint: var(--voice-wave-mint);
+  --color-voice-wave-periwinkle: var(--voice-wave-periwinkle);
+  --color-voice-wave-violet: var(--voice-wave-violet);
+  --color-voice-wave-indigo: var(--voice-wave-indigo);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-ring: var(--contrast-ring);
   --color-input: var(--contrast-input);
@@ -755,6 +795,47 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
 @utility live-activity-focus-aligned {
   width: calc(100% - var(--live-activity-focus-width) - var(--live-activity-focus-width));
   margin-inline-start: var(--live-activity-focus-width);
+}
+
+@utility live-voice-focus-backdrop {
+  background:
+    radial-gradient(ellipse 70% 50% at 50% 42%, rgb(34 211 238 / 14%), transparent 68%),
+    radial-gradient(ellipse 55% 45% at 30% 36%, rgb(139 92 246 / 14%), transparent 70%),
+    radial-gradient(ellipse 50% 40% at 72% 48%, rgb(52 211 153 / 11%), transparent 72%);
+}
+
+@utility live-voice-focus-header {
+  padding-top: calc(env(safe-area-inset-top) + 1rem);
+
+  @variant sm {
+    padding-top: 1.5rem;
+  }
+
+  @variant wco {
+    padding-top: calc(var(--workspace-topbar-height) + 0.5rem);
+  }
+}
+
+@utility live-voice-focus-footer {
+  padding-bottom: calc(env(safe-area-inset-bottom) + 1.75rem);
+
+  @variant sm {
+    padding-bottom: 2.5rem;
+  }
+}
+
+@utility live-voice-transcript-footer {
+  padding-bottom: calc(env(safe-area-inset-bottom) + 0.75rem);
+}
+
+@utility live-voice-dock-surface {
+  --chat-composer-attached-outline: color-mix(in srgb, var(--voice-mint) 28%, transparent);
+  --chat-composer-attached-tint: color-mix(in srgb, var(--voice-mint) 9%, transparent);
+
+  @variant dark {
+    --chat-composer-attached-outline: color-mix(in srgb, var(--voice-mint) 26%, transparent);
+    --chat-composer-attached-tint: color-mix(in srgb, #064e3b 42%, transparent);
+  }
 }
 
 @property --assistant-citation-highlight-opacity {
