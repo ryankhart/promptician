@@ -19,7 +19,7 @@ export interface DictationStyle {
 }
 
 export const DEFAULT_DICTATION_STYLE: DictationStyle = {
-  timing: "end",
+  timing: process.env.EXPO_OS === "android" ? "live" : "end",
   joinPauseBreaks: true,
   realQuestionsOnly: true,
   removeFillers: true,

@@ -501,11 +501,11 @@ export function ComposerDictationStatus(props: {
           style={waveformStyle}
         >
           {showsLiveText ? (
-            // The head is cut off so the newest words stay in view.
+            // Android only supports head ellipsis on a single line. Keep the newest words visible.
             <Text
               className="min-w-0 flex-1 text-sm leading-[18px] text-foreground"
               ellipsizeMode="head"
-              numberOfLines={2}
+              numberOfLines={Platform.OS === "android" ? 1 : 2}
             >
               {liveText}
             </Text>
