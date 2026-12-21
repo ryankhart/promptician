@@ -1,5 +1,6 @@
 import {
   createLiveVoice,
+  liveVoiceReadyChime,
   type LiveVoiceCall,
   type VoiceEvents,
   type VoicePeer,
@@ -17,6 +18,9 @@ function connect(events: VoiceEvents): VoicePeer {
   const controller = new AbortController();
   const pc = new RTCPeerConnection();
   const output = new Audio();
+  // Electron allows local blob media but blocks data URLs.
+  const chimeUrl = URL.createObjectURL(new Blob([liveVoiceReadyChime()], { type: "audio/wav" }));
+  const chime = new Audio(chimeUrl);
   const channel = pc.createDataChannel("oai-events");
   let track: MediaStreamTrack | undefined;
   let muted = false;
@@ -52,6 +56,9 @@ function connect(events: VoiceEvents): VoicePeer {
   }
   void open().catch(events.failed);
   return {
+    playReadyChime: () => {
+      void chime.play().catch(() => undefined);
+    },
     mute: (value) => {
       muted = value;
       if (track) track.enabled = !muted;
@@ -64,6 +71,8 @@ function connect(events: VoiceEvents): VoicePeer {
       track?.stop();
       channel.close();
       pc.close();
+      chime.pause();
+      URL.revokeObjectURL(chimeUrl);
       output.pause();
       output.srcObject = null;
     },

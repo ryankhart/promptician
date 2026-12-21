@@ -1,11 +1,13 @@
 import {
   createLiveVoice,
+  liveVoiceReadyChime,
   type LiveVoiceCall,
   type VoiceEvents,
   type VoicePeer,
 } from "@t3tools/client-runtime/live-voice";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { encode as encodeBase64 } from "effect/encoding/Base64";
 import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -21,11 +23,13 @@ import {
 } from "../../lib/audioSession";
 
 // Android WebView needs a secure origin for getUserMedia. No document or script is fetched.
-const source = {
-  baseUrl: "https://voice.promptician.invalid/",
-  html: `<!doctype html><meta name="viewport" content="width=device-width">
+function createVoiceSource() {
+  return {
+    baseUrl: "https://voice.promptician.invalid/",
+    html: `<!doctype html><meta name="viewport" content="width=device-width">
   <audio autoplay playsinline></audio><script>
   const player=document.querySelector("audio");
+  const chime=new Audio("data:audio/wav;base64,${encodeBase64(liveVoiceReadyChime())}");
   const pc=new RTCPeerConnection();
   const send=(type,data)=>window.ReactNativeWebView.postMessage(JSON.stringify({type,data}));
   const fail=e=>send("error",String(e));
@@ -42,6 +46,7 @@ const source = {
   };
   let stream, muted=false, closed=false;
   window.control=(type,value)=>{
+    if(type==="ready"&&!closed&&!muted)chime.play().catch(()=>{});
     if(type==="answer")pc.setRemoteDescription({type:"answer",sdp:value}).catch(fail);
     if(type==="silence")player.muted=value;
     if(type==="mute"){
@@ -50,6 +55,7 @@ const source = {
     }
     if(type==="close"){
       closed=true;
+      chime.pause();
       stream?.getTracks().forEach(t=>t.stop());
       player.srcObject=null;
       pc.close();
@@ -66,7 +72,8 @@ const source = {
     send("offer",pc.localDescription.sdp);
   })().catch(fail);
   </script>`,
-};
+  };
+}
 
 function createBridge(events: VoiceEvents) {
   let web: WebView<object> | null = null;
@@ -84,6 +91,7 @@ function createBridge(events: VoiceEvents) {
     events.failed(new Error("Microphone is now in use.")),
   );
   const peer: VoicePeer = {
+    playReadyChime: () => send("ready"),
     mute: (value) => {
       muted = value;
       send("mute", value);
@@ -98,6 +106,7 @@ function createBridge(events: VoiceEvents) {
   };
   return {
     peer,
+    source: createVoiceSource(),
     permission,
     owner,
     attach: (node: WebView<object> | null) => {
@@ -177,9 +186,11 @@ export function useLiveVoice(environmentId: EnvironmentId, threadId: ThreadId | 
     >
       <WebView
         ref={(node) => bridge.attach(node)}
-        source={source}
+        source={bridge.source}
         originWhitelist={["https://voice.promptician.invalid"]}
-        onShouldStartLoadWithRequest={({ url }) => url === source.baseUrl || url === "about:blank"}
+        onShouldStartLoadWithRequest={({ url }) =>
+          url === bridge.source.baseUrl || url === "about:blank"
+        }
         mediaPlaybackRequiresUserAction={false}
         allowsInlineMediaPlayback
         onMessage={(event) => {

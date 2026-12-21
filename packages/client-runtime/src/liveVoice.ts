@@ -3,6 +3,7 @@
 import type { CodexVoiceSessionInput, CodexVoiceSessionResult, ThreadId } from "@t3tools/contracts";
 import { mFallback, msg, type M } from "gt-i18n";
 export { voiceWave } from "./liveVoiceWave.ts";
+export { liveVoiceReadyChime } from "./liveVoiceChime.ts";
 
 type View = "focus" | "dock" | "transcript";
 interface Caption {
@@ -27,6 +28,7 @@ export interface LiveVoiceCall {
 }
 
 export interface VoicePeer {
+  playReadyChime: () => void;
   mute: (muted: boolean) => void;
   silence: (silent: boolean) => void;
   close: () => void;
@@ -156,6 +158,7 @@ export function createLiveVoice(threadId: ThreadId | null, m: M = mFallback) {
           clearTimeout(deadline);
           since = Date.now();
           update({ phase: "listening" });
+          if (active === session && !state.muted) session.peer?.playReadyChime();
         },
         message: (data) => {
           if (active !== session) return;

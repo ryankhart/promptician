@@ -5,12 +5,13 @@ import { createLiveVoice, type VoiceEvents } from "./liveVoice.ts";
 it("keeps a single peer across view changes and releases a late answer after hangup", async () => {
   const call = createLiveVoice(ThreadId.make("voice-thread"));
   const close = vi.fn();
+  const playReadyChime = vi.fn();
   const start = Promise.withResolvers<{ sessionId: string; sdp: string }>();
   let events!: VoiceEvents;
   const request = vi.fn(() => start.promise);
   call.start("focus", request, (handlers) => {
     events = handlers;
-    return { close, mute: vi.fn(), silence: vi.fn() };
+    return { close, playReadyChime, mute: vi.fn(), silence: vi.fn() };
   });
   const offer = events.offer("offer");
   call.snapshot().setView("dock");
@@ -22,7 +23,53 @@ it("keeps a single peer across view changes and releases a late answer after han
   expect(request).toHaveBeenLastCalledWith({ action: "stop", sessionId: "first" });
   expect(close).toHaveBeenCalledOnce();
   events.connected();
+  expect(playReadyChime).not.toHaveBeenCalled();
   expect(call.snapshot().phase).toBe("idle");
+});
+
+it("chimes once on first listening readiness per unmuted call, never on the answer alone", async () => {
+  const call = createLiveVoice(ThreadId.make("voice-thread"));
+  const chime = vi.fn(() => call.snapshot().phase);
+  let events!: VoiceEvents;
+  function start() {
+    call.start(
+      "focus",
+      async () => ({ sessionId: "voice", sdp: "answer" }),
+      (handlers) => {
+        events = handlers;
+        return { close: vi.fn(), mute: vi.fn(), silence: vi.fn(), playReadyChime: chime };
+      },
+    );
+    return events.offer("offer");
+  }
+  try {
+    await start();
+    expect(chime).not.toHaveBeenCalled();
+    events.failed(new Error("Connection failed"));
+    const stale = events;
+    await start();
+    stale.connected();
+    expect(chime).not.toHaveBeenCalled();
+    events.connected();
+    expect(chime).toHaveReturnedWith("listening");
+    events.connected();
+    call.snapshot().setView("dock");
+    events.message(JSON.stringify({ type: "output_transcript.added", item: { text: "Hi" } }));
+    call.snapshot().interrupt();
+    expect(chime).toHaveBeenCalledOnce();
+    call.end();
+    await start();
+    call.snapshot().toggleMute();
+    events.connected();
+    call.snapshot().toggleMute();
+    expect(chime).toHaveBeenCalledOnce();
+    call.end();
+    await start();
+    events.connected();
+    expect(chime).toHaveBeenCalledTimes(2);
+  } finally {
+    call.end();
+  }
 });
 
 it("assembles GPT-Live v3 word captions and silences only the interrupted answer", () => {
@@ -31,7 +78,7 @@ it("assembles GPT-Live v3 word captions and silences only the interrupted answer
   let events!: VoiceEvents;
   call.start("dock", vi.fn(), (handlers) => {
     events = handlers;
-    return { close: vi.fn(), mute: vi.fn(), silence };
+    return { close: vi.fn(), mute: vi.fn(), silence, playReadyChime: vi.fn() };
   });
   try {
     events.connected();
