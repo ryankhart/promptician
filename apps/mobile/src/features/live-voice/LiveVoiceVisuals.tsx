@@ -16,10 +16,10 @@ const Ribbon = memo(function Ribbon() {
       <Defs>
         <LinearGradient id="voiceRibbon" x1="0%" x2="100%" y1="0%" y2="0%">
           <Stop offset="0" stopColor="#5999ff" stopOpacity="0" />
-          <Stop offset=".23" stopColor="#59bfff" />
-          <Stop offset=".43" stopColor="#72ffde" />
-          <Stop offset=".6" stopColor="#789cff" />
-          <Stop offset=".77" stopColor="#bc84ff" />
+          <Stop offset="23%" stopColor="#59bfff" />
+          <Stop offset="43%" stopColor="#72ffde" />
+          <Stop offset="60%" stopColor="#789cff" />
+          <Stop offset="77%" stopColor="#bc84ff" />
           <Stop offset="1" stopColor="#9551ff" stopOpacity="0" />
         </LinearGradient>
       </Defs>
