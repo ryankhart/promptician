@@ -8,6 +8,7 @@ import {
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { encode as encodeBase64 } from "effect/encoding/Base64";
+import { requireOptionalNativeModule } from "expo";
 import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -21,6 +22,14 @@ import {
   activateAudioSession,
   releaseAudioSession,
 } from "../../lib/audioSession";
+
+const controls = requireOptionalNativeModule<{
+  liveVoiceVolume?: () => number;
+  addListener(
+    event: "onLiveVoiceVolume",
+    listener: (event: { level: number }) => void,
+  ): { remove(): void };
+}>("T3NativeControls");
 
 // Android WebView needs a secure origin for getUserMedia. No document or script is fetched.
 function createVoiceSource() {
@@ -44,11 +53,21 @@ function createVoiceSource() {
     player.srcObject=e.streams[0]||new MediaStream([e.track]);
     player.play().catch(fail);
   };
-  let stream, muted=false, closed=false;
+  let stream, muted=false, closed=false, silenced=false;
+  function volume(level){
+    player.volume=chime.volume=level;
+    player.muted=silenced||level===0;
+    chime.muted=level===0;
+  }
+  volume(${controls?.liveVoiceVolume ? 0 : 1});
   window.control=(type,value)=>{
     if(type==="ready"&&!closed&&!muted)chime.play().catch(()=>{});
     if(type==="answer")pc.setRemoteDescription({type:"answer",sdp:value}).catch(fail);
-    if(type==="silence")player.muted=value;
+    if(type==="volume")volume(value);
+    if(type==="silence"){
+      silenced=value;
+      player.muted=silenced||player.volume===0;
+    }
     if(type==="mute"){
       muted=value;
       stream?.getTracks().forEach(t=>t.enabled=!muted);
@@ -79,7 +98,8 @@ function createBridge(events: VoiceEvents) {
   let web: WebView<object> | null = null;
   let closed = false;
   let muted = false;
-  const send = (type: string, value?: string | boolean) => {
+  let volumeSubscription: { remove(): void } | undefined;
+  const send = (type: string, value?: string | boolean | number) => {
     web?.injectJavaScript(
       `window.control?.(${JSON.stringify(type)},${JSON.stringify(value)});true;`,
     );
@@ -99,6 +119,7 @@ function createBridge(events: VoiceEvents) {
     silence: (value) => send("silence", value),
     close: () => {
       closed = true;
+      volumeSubscription?.remove();
       permission.dispose();
       send("close");
       void releaseAudioSession(owner).catch(() => undefined);
@@ -117,6 +138,12 @@ function createBridge(events: VoiceEvents) {
       if (closed) return;
       const { type, data } = JSON.parse(raw);
       if (type === "offer") {
+        if (controls?.liveVoiceVolume && !volumeSubscription) {
+          volumeSubscription = controls.addListener("onLiveVoiceVolume", ({ level }) =>
+            send("volume", level),
+          );
+          send("volume", controls.liveVoiceVolume());
+        }
         send("mute", muted);
         const answer = await events.offer(data);
         if (!closed) send("answer", answer);

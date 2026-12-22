@@ -3,9 +3,12 @@ package expo.modules.t3nativecontrols
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
+import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
+import android.os.Handler
+import android.os.Looper
 import android.provider.MediaStore
 import android.text.format.DateFormat
 import androidx.annotation.RequiresApi
@@ -23,10 +26,34 @@ import kotlinx.coroutines.withContext
 
 class T3NativeControlsModule : Module() {
   private var filePreviewPromise: Promise? = null
+  private val main = Handler(Looper.getMainLooper())
+  private var liveVolume: LiveVoiceVolume? = null
+
+  private fun stopLiveVolume() {
+    main.post {
+      liveVolume?.close()
+      liveVolume = null
+    }
+  }
 
   @Suppress("TooGenericExceptionCaught") // Clear the pending promise before rethrowing.
   override fun definition() = ModuleDefinition {
     Name("T3NativeControls")
+
+    Events("onLiveVoiceVolume")
+    Function("liveVoiceVolume") {
+      val audio = requireNotNull(appContext.reactContext).getSystemService(AudioManager::class.java)
+      mediaLevel(requireNotNull(audio))
+    }
+    OnStartObserving("onLiveVoiceVolume") {
+      main.post {
+        val activity = appContext.currentActivity ?: return@post
+        liveVolume?.close()
+        liveVolume = LiveVoiceVolume(activity) { sendEvent("onLiveVoiceVolume", mapOf("level" to it)) }
+      }
+    }
+    OnStopObserving("onLiveVoiceVolume") { stopLiveVolume() }
+    OnDestroy { stopLiveVolume() }
 
     // React Native sets this once, at launch, from the system theme rather than the app's.
     AsyncFunction("setNavigationBarStyle") { light: Boolean ->
