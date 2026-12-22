@@ -24,7 +24,6 @@ import { type AppSymbolName, SymbolView } from "../../components/ui/AppSymbol";
 import type { LegendListRef } from "@legendapp/list/react-native";
 import { AnimatedLegendList } from "@legendapp/list/reanimated";
 import {
-  useId,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -40,7 +39,7 @@ import {
   Text as RNText,
   View,
 } from "react-native";
-import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
+import { EdgeFade } from "./EdgeFade";
 import {
   ORCHESTRATION_V2_WORKSPACE_PREPARATION_FAILURE_CODE,
   type EnvironmentId,
@@ -730,28 +729,6 @@ function ThreadWorkGroupList(props: {
 }
 
 /** A screen-colored gradient painted over the list edge that still has content past it. */
-function EdgeFade(props: { readonly color: string; readonly direction: "up" | "down" }) {
-  const gradientId = `work-group-fade-${useId().replaceAll(":", "")}`;
-  return (
-    <Svg width="100%" height="100%">
-      <Defs>
-        <LinearGradient id={gradientId} x1="0%" x2="0%" y1="0%" y2="100%">
-          <Stop
-            offset={0}
-            stopColor={props.color}
-            stopOpacity={props.direction === "down" ? 1 : 0}
-          />
-          <Stop
-            offset={1}
-            stopColor={props.color}
-            stopOpacity={props.direction === "down" ? 0 : 1}
-          />
-        </LinearGradient>
-      </Defs>
-      <Rect width="100%" height="100%" fill={`url(#${gradientId})`} />
-    </Svg>
-  );
-}
 
 function workLogRowKey(row: ThreadFeedActivity): string {
   return row.id;

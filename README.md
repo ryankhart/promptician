@@ -114,6 +114,8 @@ For agent authors: an `html_render` page calls `t3Compose(text)`, which only add
 
 ### Jump between your prompts
 
+On Android, chat text fades out above the buttons as you scroll. The buttons stay clear of suggested replies and the message box.
+
 Two round arrow buttons sit at the right edge of a chat, level with **Scroll to end**. **↑ Previous prompt** first goes back to the message that started the reply you're reading, then one message earlier per click. **↓ Next prompt** goes one message later. Long replies no longer mean scrolling to find where you were.
 
 <p align="center">
