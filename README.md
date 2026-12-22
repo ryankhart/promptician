@@ -72,6 +72,8 @@ On Windows, the Device panel can use Emulator Turns to queue a local Android emu
 
 On desktop and Android, the agent's question scrolls with the chat. Once it's out of view, tap **Answer** to open it where you're reading. Scroll the conversation again to minimize it. Your choices and draft answer stay with the question.
 
+On Android, scroll to the end of a long question to see the full **Submit answers** button below the custom answer field.
+
 ### Next-prompt buttons
 
 After a run, up to four buttons float above the message box with likely next messages. Click one to add it to your message, click another to add that too, and click again to take one back out. Nothing is sent until you press Send.
