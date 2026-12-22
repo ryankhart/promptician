@@ -2,7 +2,13 @@ import type { SubagentPillSegment } from "@t3tools/client-runtime/state/thread-s
 import { GlassContainer, GlassView } from "expo-glass-effect";
 import { useGT, plural, part } from "gt-react-native";
 import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
-import { type LayoutChangeEvent, Pressable, useWindowDimensions, View } from "react-native";
+import {
+  type LayoutChangeEvent,
+  Platform,
+  Pressable,
+  useWindowDimensions,
+  View,
+} from "react-native";
 import Animated, {
   Easing,
   FadeIn,
@@ -26,7 +32,7 @@ import { DevicePreviewButton } from "../devices/device-preview-button";
 import type { FloatingStatusAction, FloatingWorkingStatus } from "./floating-working-status";
 import { ShimmeringWorkContent } from "./thread-work-log";
 
-const CONTROL_HEIGHT = 38.5;
+export const PROMPT_JUMP_BUTTON_SIZE = 44;
 const CONTROL_GAP = 8;
 const COMPOSER_CAPSULE_INSET = 6;
 const GLASS_MERGE_SPACING = 12;
@@ -58,13 +64,15 @@ function settleWidth(next: number) {
   return (current: number) => (Math.abs(current - next) < 1 ? current : next);
 }
 
-const CONTROL_OVERLAY_OFFSET = CONTROL_HEIGHT + CONTROL_GAP - COMPOSER_CAPSULE_INSET;
+const CONTROL_OVERLAY_OFFSET =
+  Platform.OS === "android"
+    ? PROMPT_JUMP_BUTTON_SIZE + CONTROL_GAP
+    : 38.5 + CONTROL_GAP - COMPOSER_CAPSULE_INSET;
 export const FLOATING_WORKING_CONTROL_COVERAGE = CONTROL_OVERLAY_OFFSET + CONTROL_GAP;
 /** Custom build: where this row sits, for the prompt jump buttons beside it. */
 export const FLOATING_WORKING_CONTROL_ROW_TOP = -CONTROL_OVERLAY_OFFSET;
 /** Custom build: the prompt jump buttons line up with the message box's right edge. */
 export const PROMPT_JUMP_EDGE_INSET = 12;
-export const PROMPT_JUMP_BUTTON_SIZE = 44;
 export const PROMPT_JUMP_GAP = 8;
 // Room the two jump buttons take at the right edge, plus a gap before the centered row.
 const PROMPT_JUMP_CLUSTER =

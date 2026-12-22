@@ -173,6 +173,7 @@ import { environmentCatalog } from "../../connection/catalog";
 import { useThreadDevicePreviewCount } from "../../state/device";
 import { ThreadBrowserFloat } from "../browser/ThreadBrowserFloat";
 import { previewEnvironment, useThreadServerBrowserTabCount } from "../../state/preview";
+import { EdgeFade } from "./EdgeFade";
 import { useHtmlRenderTheme } from "./HtmlRenderWebView";
 import type { QueuedThreadMessage } from "../../state/thread-outbox-model";
 import { scopedThreadKey } from "../../lib/scopedEntities";
@@ -413,6 +414,9 @@ function ColumnWidth(props: { readonly width: number | null; readonly children: 
 }
 const USAGE_LIMITS_PANEL_GAP = 12;
 const FEED_END_GAP = 12;
+const COMPOSER_FADE_HEIGHT = 40;
+const COMPOSER_HOST_PADDING =
+  FLOATING_WORKING_CONTROL_COVERAGE + (Platform.OS === "android" ? COMPOSER_FADE_HEIGHT : 0);
 const USAGE_LIMITS_PANEL_MIN_HEIGHT = 44;
 
 const USER_INPUT_TOGGLE_TIMING = {
@@ -1107,8 +1111,14 @@ function ThreadDetailBody(
       view: "dock",
     }));
   };
+  const showScrollToEndButton = !props.draftMode && contentPresentationKind === "ready" && !isAtEnd;
+  const showPromptJumpButtons =
+    !props.draftMode &&
+    contentPresentationKind === "ready" &&
+    (canGoToPreviousPrompt || canGoToNextPrompt);
   const showWorkingControl = floatingStatus !== null;
   const showFloatingStatus =
+    (Platform.OS === "android" && showPromptJumpButtons) ||
     showWorkingControl ||
     queuedCount > 0 ||
     agentsSegment !== null ||
@@ -1713,11 +1723,6 @@ function ThreadDetailBody(
       onDismiss={props.onDismissUserInput}
     />
   ) : null;
-  const showScrollToEndButton = !props.draftMode && contentPresentationKind === "ready" && !isAtEnd;
-  const showPromptJumpButtons =
-    !props.draftMode &&
-    contentPresentationKind === "ready" &&
-    (canGoToPreviousPrompt || canGoToNextPrompt);
   const promptJumpScroll = { animated: !reduceMotion, viewOffset: 12 };
   const refreshPromptJumps = () => {
     setCanGoToPreviousPrompt(promptNavigator.canGoBack(listRef.current));
@@ -1734,8 +1739,17 @@ function ThreadDetailBody(
     void Haptics.selectionAsync();
     void promptNavigator.goForward(listRef.current, promptJumpScroll).then(refreshPromptJumps);
   };
-  const { themeAppearance } = useAppearancePreferences();
+  const { themeAppearance, themeVariables } = useAppearancePreferences();
   const isDarkMode = themeAppearance === "dark";
+
+  const canvasColor = themeVariables["--color-thread-canvas"];
+  const showBottomButton = !questionExpanded && (questionBelow || showScrollToEndButton);
+  const composerBackdropStyle = useAnimatedStyle(() => ({
+    top:
+      FLOATING_WORKING_CONTROL_COVERAGE -
+      (showBottomButton ? FLOATING_WORKING_CONTROL_COVERAGE : floatingControlCoverage.value) -
+      floatingControlLift.value,
+  }));
 
   const clearFeedLongPress = () => {
     if (feedLongPressTimerRef.current !== null) clearTimeout(feedLongPressTimerRef.current);
@@ -1997,7 +2011,7 @@ function ThreadDetailBody(
                         position: "absolute",
                         bottom: controlInsets.bottom,
                         left: controlInsets.left,
-                        paddingTop: FLOATING_WORKING_CONTROL_COVERAGE,
+                        paddingTop: COMPOSER_HOST_PADDING,
                       },
                       columnComposerWidthStyle,
                     ]
@@ -2007,12 +2021,31 @@ function ThreadDetailBody(
                         bottom: controlInsets.bottom,
                         left: controlInsets.left,
                         right: controlInsets.right,
-                        paddingTop: FLOATING_WORKING_CONTROL_COVERAGE,
+                        paddingTop: COMPOSER_HOST_PADDING,
                       },
                       composerWidthStyle,
                     ]
               }
             >
+              {Platform.OS === "android" ? (
+                <Animated.View
+                  pointerEvents="none"
+                  style={[
+                    {
+                      position: "absolute",
+                      left: -controlInsets.left,
+                      right: -controlInsets.right,
+                      bottom: -controlInsets.bottom,
+                    },
+                    composerBackdropStyle,
+                  ]}
+                >
+                  <View style={{ height: COMPOSER_FADE_HEIGHT }}>
+                    {!isAtEnd ? <EdgeFade color={canvasColor} direction="up" /> : null}
+                  </View>
+                  <View style={{ flex: 1, backgroundColor: canvasColor }} />
+                </Animated.View>
+              ) : null}
               {/* Android clips accessibility bounds to the parent, so the floating control's
                 space stays inside this host, or TalkBack cannot reach the pill. */}
               {/* No paddingTop here: the overlay's measured height becomes the
@@ -2047,7 +2080,7 @@ function ThreadDetailBody(
                         ? { count: browserTabCount, onPress: () => openBrowserPreview() }
                         : null
                     }
-                    showScrollToEnd={!questionExpanded && (questionBelow || showScrollToEndButton)}
+                    showScrollToEnd={showBottomButton}
                     answer={questionBelow}
                     onScrollToEnd={
                       questionBelow
