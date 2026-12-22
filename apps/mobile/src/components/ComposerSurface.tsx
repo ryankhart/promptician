@@ -44,6 +44,7 @@ function collapsedEditorInset(text: ScaledTextRole): number {
 const EXPANDED_EDITOR_INSET = 14;
 // Room under the expanded editor for the toolbar row.
 const EXPANDED_EDITOR_BOTTOM = 52;
+export const COMPOSER_MAX_LINES = 4;
 
 /** `hasContent`: a draft, or a placeholder that wraps (`placeholderHint`), so it may need the row. */
 export function useCompactComposerEditor(
@@ -63,7 +64,7 @@ export function useCompactComposerEditor(
   const minimum = Math.max(INLINE_EDITOR_HEIGHT, Math.ceil(text.lineHeight) + 2 * inset);
   const height = Math.max(
     minimum,
-    Math.min(text.lineHeight * 4 + 2 * inset, contentHeight + 2 * inset),
+    Math.min(text.lineHeight * COMPOSER_MAX_LINES + 2 * inset, contentHeight + 2 * inset),
   );
   // A line that fits the expanded editor may still overflow its compact slot.
   // Compare its measured width too so widening cannot trigger a collapse loop.
@@ -152,7 +153,8 @@ export function useCompactComposerEditor(
     },
     editorProps: {
       singleLineCentered: !isExpanded,
-      scrollEnabled: Platform.OS === "android" || contentHeight >= text.lineHeight * 4,
+      scrollEnabled:
+        Platform.OS === "android" || contentHeight >= text.lineHeight * COMPOSER_MAX_LINES,
       contentInsetVertical: inset,
       onContentSizeChange: (size: { width: number; height: number }) => {
         setContentSize(size);

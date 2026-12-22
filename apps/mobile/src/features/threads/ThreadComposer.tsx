@@ -175,6 +175,7 @@ import {
   ComposerDictationCancelAction,
   ComposerDictationDraftContent,
   ComposerDictationError,
+  ComposerDictationPreview,
   ComposerDictationPrimaryAction,
   ComposerDictationStartAction,
   ComposerDictationStatus,
@@ -714,6 +715,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
   // Custom build: dictation flips the draft row to the labelled Review / Skip cleanup / Send bar.
   const isVoiceInputPresented = voicePresentation.statusKind === "active";
   const hideAndroidEditor = Platform.OS === "android" && isVoiceInputPresented;
+  const previewAbove = hideAndroidEditor && voiceInput.state.phase === "recording";
   const isToolbarVisible = isVoiceInputPresented;
   const {
     startRef: dictationStartRef,
@@ -1363,11 +1365,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                   props.onDraftModelChange?.(option.key, selection.options);
                   return;
                 }
-                rememberModelOptions(
-                  selection.instanceId,
-                  selection.model,
-                  selection.options ?? [],
-                );
+                rememberModelOptions(selection);
                 selectThreadModel(
                   {
                     environmentId: props.environmentId,
@@ -1409,6 +1407,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
               </Text>
             </View>
           ) : null}
+          {previewAbove ? <ComposerDictationPreview /> : null}
           <View
             onLayout={(event) => {
               compactEditor.onRowLayout(event);
@@ -1758,6 +1757,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                   onCancel={voiceInput.cancel}
                 />
                 <ComposerDictationStatus
+                  previewAbove={previewAbove}
                   audioLevels={voiceInput.audioLevels}
                   elapsedSeconds={voiceInput.elapsedSeconds}
                   phase={voiceInput.state.phase}

@@ -21,9 +21,12 @@ import {
   Linking,
   Platform,
   Pressable,
+  ScrollView,
   Text as SystemText,
+  useWindowDimensions,
   View,
   type LayoutChangeEvent,
+  type ScrollViewInstance,
   type ViewInstance,
 } from "react-native";
 import Animated, {
@@ -39,8 +42,9 @@ import Animated, {
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 
-import { ComposerSurface } from "../../components/ComposerSurface";
+import { COMPOSER_MAX_LINES, ComposerSurface } from "../../components/ComposerSurface";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
+import { useComposerTextRole } from "../settings/appearance/useScaledTextRole";
 import { AppText as Text } from "../../components/ui/AppText";
 import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
 import { useAndroidControlSizing } from "../../components/ui/useAndroidControlSizing";
@@ -396,11 +400,10 @@ function VoiceActionButton({
   readonly accessibilityLabel: string;
   readonly disabled?: boolean;
   readonly icon: AppSymbolName;
-  readonly variant?: "ghost" | "secondary";
   readonly loading?: boolean;
   readonly onPress: () => void;
   readonly onCancel?: (() => void) | undefined;
-  readonly variant?: "plain" | "primary";
+  readonly variant?: "plain" | "primary" | "ghost" | "secondary";
 }) {
   const { scale } = useAndroidControlSizing();
   const gt = useGT();
@@ -582,7 +585,28 @@ export function ComposerDictationError(props: {
   );
 }
 
+export function ComposerDictationPreview() {
+  const liveText = useLiveDictationText();
+  const { timing } = useDictationStyle();
+  const text = useComposerTextRole();
+  const { fontScale } = useWindowDimensions();
+  const scroll = useRef<ScrollViewInstance>(null);
+  if (timing !== "live" || !liveText) return null;
+
+  return (
+    <ScrollView
+      ref={scroll}
+      className="mx-3.5 my-1.5 grow-0"
+      style={{ maxHeight: Math.ceil(text.lineHeight * fontScale) * COMPOSER_MAX_LINES }}
+      onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: false })}
+    >
+      <Text style={{ ...text, includeFontPadding: false }}>{liveText}</Text>
+    </ScrollView>
+  );
+}
+
 export function ComposerDictationStatus(props: {
+  readonly previewAbove?: boolean;
   readonly audioLevels: SharedValue<ReadonlyArray<number>>;
   readonly elapsedSeconds: number;
   readonly phase: VoiceInputPhase;
@@ -591,7 +615,8 @@ export function ComposerDictationStatus(props: {
   const recording = props.phase === "recording";
   const liveText = useLiveDictationText();
   const { timing } = useDictationStyle();
-  const showsLiveText = recording && timing === "live" && liveText.length > 0;
+  const showsLiveText =
+    !props.previewAbove && recording && timing === "live" && liveText.length > 0;
   const waveformStyle = useAnimatedStyle(() => ({
     opacity: withTiming(recording ? 1 : 0, DICTATION_TIMING),
   }));
