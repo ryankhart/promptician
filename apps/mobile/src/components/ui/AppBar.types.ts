@@ -35,6 +35,7 @@ export type AppBarMenuItem =
       readonly disabled?: boolean;
       readonly selected?: boolean;
       readonly destructive?: boolean;
+      readonly renderIcon?: () => ReactNode;
       readonly onPress: () => void;
     }
   | {
@@ -53,8 +54,7 @@ export interface AppBarMenu {
   readonly status?: string;
   readonly separateBackground?: boolean;
   readonly items: ReadonlyArray<AppBarMenuItem>;
-  /** Android workspace bar: holding the menu's button clears its filters. */
-  readonly onClear?: () => void;
+  readonly renderWideRoot?: (select: (action: MenuAction) => void, close: () => void) => ReactNode;
 }
 
 export interface AppBarConfirm {

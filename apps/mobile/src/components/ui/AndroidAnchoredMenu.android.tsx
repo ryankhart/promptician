@@ -17,6 +17,7 @@ import {
   deriveMenuVerticalPlacement,
 } from "../../lib/menu-placement";
 import { WindowHingeContext } from "../../native/window-hinge-context";
+import type { AppBarMenu } from "./AppBar.types";
 import { OverlayPortal } from "./OverlayPortal";
 import { useAndroidControlSizing } from "./useAndroidControlSizing";
 import { MenuPopup } from "./MenuPopup";
@@ -42,6 +43,7 @@ type OverlayFrame = {
 
 export type AndroidAnchoredMenuProps = {
   readonly actions: readonly MenuAction[];
+  readonly renderWideRoot?: AppBarMenu["renderWideRoot"];
   readonly title?: string;
   readonly onPressAction?: MenuComponentProps["onPressAction"];
   readonly accessibilityLabel?: AccessibilityProps["accessibilityLabel"];
@@ -187,9 +189,9 @@ export function AndroidAnchoredMenu(props: AndroidAnchoredMenuProps) {
     });
   };
 
-  // Only the in-window (keyboard) presentation needs this; the native popup
-  // handles back itself.
-  useHardwareBack(anchor?.keyboardWasVisible === true, () => {
+  const wide = props.renderWideRoot !== undefined;
+  const inline = wide || anchor?.keyboardWasVisible === true;
+  useHardwareBack(anchor !== null && inline, () => {
     if (path.length > 0) {
       setPath((current) => current.slice(0, -1));
     } else {
@@ -219,14 +221,15 @@ export function AndroidAnchoredMenu(props: AndroidAnchoredMenuProps) {
           anchorX: local.x,
           anchorWidth: local.width,
           overlayWidth: overlay.width,
-          desiredWidth: desiredMenuWidth,
-          margin: SCREEN_MARGIN,
+          desiredWidth: wide ? Math.min(480, overlay.width) : desiredMenuWidth,
+          margin: wide ? 4 : SCREEN_MARGIN,
           hinge: windowHinge && { x: windowHinge.x - overlay.x, width: windowHinge.width },
         });
   const verticalPlacement =
     local === null || overlay === null
       ? null
       : deriveMenuVerticalPlacement({
+          alignWithTrigger: wide,
           anchorY: local.y,
           anchorHeight: local.height,
           overlayHeight: overlay.height,
@@ -253,7 +256,7 @@ export function AndroidAnchoredMenu(props: AndroidAnchoredMenuProps) {
   // The native popup is hosted on the trigger, so Compose re-places it whenever the trigger moves,
   // as a composer does when the keyboard rises or hides just after opening.
   const nativePopup =
-    local === null || anchor === null || anchor.keyboardWasVisible ? null : (
+    local === null || anchor === null || inline ? null : (
       <MenuPopup
         // Compose aligns to the trigger's start if it fits; hinge-safe triggers keep menus on their side.
         anchor={{
@@ -325,14 +328,14 @@ export function AndroidAnchoredMenu(props: AndroidAnchoredMenuProps) {
             onLayout={measureOverlay}
           >
             <Pressable accessible={false} className="absolute inset-0" onPress={close} />
-            {local === null || !anchor.keyboardWasVisible ? null : (
+            {local === null || !inline ? null : (
               <View
                 // No entering animation: it freezes this frame before the Compose host reports its size.
                 className="absolute overflow-hidden bg-card-alt shadow-md"
                 style={{
                   left,
                   width: menuWidth,
-                  borderRadius: 4 * scale,
+                  borderRadius: wide ? 14 : 4 * scale,
                   ...verticalPlacement,
                 }}
               >
@@ -340,22 +343,26 @@ export function AndroidAnchoredMenu(props: AndroidAnchoredMenuProps) {
 
                 {/* The first item tap must act while the keyboard is open. */}
                 <ScrollView
-                  contentContainerStyle={{ paddingVertical: 7 * scale }}
+                  contentContainerStyle={{ paddingVertical: wide ? 0 : 7 * scale }}
                   bounces={false}
                   keyboardShouldPersistTaps="always"
                   showsVerticalScrollIndicator={false}
                 >
-                  <MenuPopup
-                    inline
-                    anchor={local}
-                    menuWidth={menuWidth}
-                    actions={levelActions}
-                    title={props.title}
-                    parent={parent}
-                    onPress={onPressItem}
-                    onBack={() => setPath((current) => current.slice(0, -1))}
-                    onClose={close}
-                  />
+                  {props.renderWideRoot && !parent ? (
+                    props.renderWideRoot(onPressItem, close)
+                  ) : (
+                    <MenuPopup
+                      inline
+                      anchor={local}
+                      menuWidth={menuWidth}
+                      actions={levelActions}
+                      title={props.title}
+                      parent={parent}
+                      onPress={onPressItem}
+                      onBack={() => setPath((current) => current.slice(0, -1))}
+                      onClose={close}
+                    />
+                  )}
                 </ScrollView>
               </View>
             )}

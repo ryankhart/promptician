@@ -1,3 +1,5 @@
+import { groupIconFallbacks } from "@t3tools/client-runtime/state/project-grouping";
+import { ProjectFavicon } from "../../components/ProjectFavicon";
 import { uuidv4 } from "../../lib/uuid";
 import { use } from "react";
 import { NativePrimaryColumnContext } from "../../native/v5-workspace-context";
@@ -193,6 +195,20 @@ export function HomeRouteScreen() {
       ).map((scope) => ({
         key: scope.key,
         label: scope.title,
+        renderIcon: () => {
+          const project = scope.representative;
+          return (
+            <ProjectFavicon
+              environmentId={project.environmentId}
+              faviconPath={project.faviconPath}
+              projectIcon={project.projectIcon}
+              size={22}
+              projectTitle={project.title}
+              workspaceRoot={project.workspaceRoot}
+              fallbackProjects={groupIconFallbacks(scope.projects, project)}
+            />
+          );
+        },
       })),
     [projectScopes, threads],
   );

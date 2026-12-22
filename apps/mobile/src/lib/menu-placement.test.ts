@@ -7,6 +7,17 @@ const base = { gap: 6, margin: 12, minHeight: 110 };
 describe("deriveMenuVerticalPlacement", () => {
   it.each([
     {
+      name: "thread filter starts at the funnel and scrolls above the keyboard",
+      input: {
+        anchorY: 32,
+        anchorHeight: 48,
+        overlayHeight: 800,
+        keyboardInset: 300,
+        alignWithTrigger: true,
+      },
+      expected: { maxHeight: 456, top: 32 },
+    },
+    {
       name: "room below opens down",
       input: { anchorY: 100, anchorHeight: 40, overlayHeight: 800, keyboardInset: 300 },
       expected: { maxHeight: 342, top: 146 },

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigation, useNavigationState } from "@react-navigation/native";
 import { BackHandler, Keyboard, type TextInputInstance } from "react-native";
 
+import { ThreadFilterRows } from "./ThreadFilterRows.android";
 import { AppBar } from "../../../components/ui/AppBar";
 import { useWorkspaceConnectionState } from "../../../state/workspace";
 import { useHardwareKeyboardCommand } from "../../keyboard/hardwareKeyboardCommands";
@@ -68,6 +69,18 @@ export function WorkspaceListHeader(props: WorkspaceListHeaderProps) {
     return () => subscription.remove();
   }, [closeSearch, searching, listFocused, navigation, isTabActive]);
 
+  const items = [
+    ...props.filter.items,
+    ...(searchHistory.menu
+      ? [
+          {
+            id: "search-history",
+            title: searchHistory.menu.title,
+            items: searchHistory.menu.items,
+          },
+        ]
+      : []),
+  ];
   return (
     <AppBar
       title="T3 Code"
@@ -97,19 +110,21 @@ export function WorkspaceListHeader(props: WorkspaceListHeaderProps) {
               {
                 title: gt`Filter threads`,
                 icon: workspaceListFilterIcon(props.filter.customized),
-                items: [
-                  ...props.filter.items,
-                  ...(searchHistory.menu
-                    ? [
-                        {
-                          id: "search-history",
-                          title: searchHistory.menu.title,
-                          items: searchHistory.menu.items,
-                        },
-                      ]
-                    : []),
-                ],
-                onClear: props.filter.onClear,
+                items,
+                renderWideRoot: (select, close) => (
+                  <ThreadFilterRows
+                    items={items}
+                    onSelect={select}
+                    onClear={
+                      props.filter.onClear
+                        ? () => {
+                            close();
+                            props.filter.onClear?.();
+                          }
+                        : undefined
+                    }
+                  />
+                ),
               },
             ]
           : undefined

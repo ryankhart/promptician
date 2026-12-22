@@ -15,7 +15,6 @@ export interface WorkspaceListHeaderProps {
   readonly filter: {
     readonly customized: boolean;
     readonly items: ReadonlyArray<AppBarMenuItem>;
-    /** Android: holding the filter button runs this to show every thread again. */
     readonly onClear?: () => void;
   };
   /** Android phone layout: the pin button before the brand that opens the pinned threads. */

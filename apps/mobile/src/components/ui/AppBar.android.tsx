@@ -146,7 +146,7 @@ function AppBarView(props: AppBarProps & { readonly searchState?: SearchState })
                 customized: icon?.endsWith(".fill") === true,
                 actions: menuActionsFromAppBarItems(menu.items),
                 onSelect: (id) => selectMenuItem(menu.items, id),
-                onClear: menu.onClear,
+                renderWideRoot: menu.renderWideRoot,
               }
             : undefined
         }
@@ -157,6 +157,7 @@ function AppBarView(props: AppBarProps & { readonly searchState?: SearchState })
   const menuView = props.menus?.map((menu) => (
     <AndroidAnchoredMenu
       key={menu.title}
+      renderWideRoot={menu.renderWideRoot}
       actions={menuActionsFromAppBarItems(menu.items)}
       title={menu.status ?? menu.title}
       onPressAction={({ nativeEvent }) => selectMenuItem(menu.items, nativeEvent.event)}

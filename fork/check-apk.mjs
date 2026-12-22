@@ -57,6 +57,7 @@ if (Number(versionCode) !== expectedCode) {
 if (!/^application-label:'Promptician'\r?$/m.test(badging)) fail("the label is not Promptician");
 
 const bundle = unzip("assets/index.android.bundle");
+if (!bundle.includes("Show all threads")) fail("the Android thread filter reset is missing");
 if (!bundle.includes("quote-comment:")) fail("quote comment dictation is missing");
 if (!bundle.includes("Update Promptician on")) fail("the app's text was not renamed");
 if (bundle.includes("Update T3 Code on")) fail("the app's text still says T3 Code");

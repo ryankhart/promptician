@@ -33,8 +33,13 @@ export function deriveMenuVerticalPlacement(input: {
   readonly gap: number;
   readonly margin: number;
   readonly minHeight: number;
+  readonly alignWithTrigger?: boolean;
 }) {
   const usableBottom = input.overlayHeight - input.keyboardInset;
+  if (input.alignWithTrigger) {
+    const top = Math.max(0, input.anchorY);
+    return { top, maxHeight: Math.max(0, usableBottom - top - input.margin) };
+  }
   const spaceBelow = usableBottom - (input.anchorY + input.anchorHeight) - input.gap - input.margin;
   const spaceAbove = input.anchorY - input.gap - input.margin;
   const opensDown = spaceBelow >= 280 || spaceBelow >= spaceAbove;
