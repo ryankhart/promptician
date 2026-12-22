@@ -63,7 +63,7 @@ export interface WorkspaceAppBarProps {
     readonly customized: boolean;
     readonly actions: MenuAction[];
     readonly onSelect: (id: string) => void;
-    readonly renderWideRoot?: AppBarMenu["renderWideRoot"];
+    readonly wideMenu?: AppBarMenu["wideMenu"];
   };
 }
 
@@ -174,7 +174,7 @@ function WorkspaceAppBarView(props: WorkspaceAppBarProps) {
   const filterMenu = filter ? (
     <AndroidAnchoredMenu
       actions={filter.actions}
-      renderWideRoot={filter.renderWideRoot}
+      wideMenu={filter.wideMenu}
       onPressAction={({ nativeEvent }) => filter.onSelect(nativeEvent.event)}
     >
       {(open) =>

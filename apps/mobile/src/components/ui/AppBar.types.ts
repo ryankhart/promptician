@@ -54,7 +54,10 @@ export interface AppBarMenu {
   readonly status?: string;
   readonly separateBackground?: boolean;
   readonly items: ReadonlyArray<AppBarMenuItem>;
-  readonly renderWideRoot?: (select: (action: MenuAction) => void, close: () => void) => ReactNode;
+  readonly wideMenu?: {
+    readonly onRepeatPress?: () => void;
+    readonly render: (select: (action: MenuAction) => void, close: () => void) => ReactNode;
+  };
 }
 
 export interface AppBarConfirm {

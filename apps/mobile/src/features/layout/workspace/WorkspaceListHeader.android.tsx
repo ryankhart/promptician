@@ -111,20 +111,23 @@ export function WorkspaceListHeader(props: WorkspaceListHeaderProps) {
                 title: gt`Filter threads`,
                 icon: workspaceListFilterIcon(props.filter.customized),
                 items,
-                renderWideRoot: (select, close) => (
-                  <ThreadFilterRows
-                    items={items}
-                    onSelect={select}
-                    onClear={
-                      props.filter.onClear
-                        ? () => {
-                            close();
-                            props.filter.onClear?.();
-                          }
-                        : undefined
-                    }
-                  />
-                ),
+                wideMenu: {
+                  onRepeatPress: props.filter.onClear,
+                  render: (select, close) => (
+                    <ThreadFilterRows
+                      items={items}
+                      onSelect={select}
+                      onClear={
+                        props.filter.onClear
+                          ? () => {
+                              close();
+                              props.filter.onClear?.();
+                            }
+                          : undefined
+                      }
+                    />
+                  ),
+                },
               },
             ]
           : undefined

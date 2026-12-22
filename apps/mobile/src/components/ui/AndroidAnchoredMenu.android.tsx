@@ -15,6 +15,7 @@ import { useHardwareBack } from "../../lib/backHandler";
 import {
   deriveMenuHorizontalPlacement,
   deriveMenuVerticalPlacement,
+  hitsMenuTrigger,
 } from "../../lib/menu-placement";
 import { WindowHingeContext } from "../../native/window-hinge-context";
 import type { AppBarMenu } from "./AppBar.types";
@@ -43,7 +44,7 @@ type OverlayFrame = {
 
 export type AndroidAnchoredMenuProps = {
   readonly actions: readonly MenuAction[];
-  readonly renderWideRoot?: AppBarMenu["renderWideRoot"];
+  readonly wideMenu?: AppBarMenu["wideMenu"];
   readonly title?: string;
   readonly onPressAction?: MenuComponentProps["onPressAction"];
   readonly accessibilityLabel?: AccessibilityProps["accessibilityLabel"];
@@ -156,7 +157,8 @@ function extractTriggerAccessibility(
 
 export function AndroidAnchoredMenu(props: AndroidAnchoredMenuProps) {
   const { scale, menuWidth: desiredMenuWidth, menuItemHeight } = useAndroidControlSizing();
-  const [anchor, setAnchor] = useState<AnchorSnapshot | null>(null);
+  const [position, setAnchor] = useState<AnchorSnapshot | "measuring" | null>(null);
+  const anchor = position === "measuring" ? null : position;
   const [path, setPath] = useState<readonly MenuAction[]>([]);
   const [overlay, setOverlay] = useState<OverlayFrame | null>(null);
   const windowHinge = use(WindowHingeContext);
@@ -178,8 +180,17 @@ export function AndroidAnchoredMenu(props: AndroidAnchoredMenuProps) {
   }
 
   const open = () => {
-    anchorNode?.measureInWindow((x, y, width, height) => {
-      setAnchor({ x, y, width, height, keyboardWasVisible: keyboardVisible });
+    if (!anchorNode) return;
+    const repeat = props.wideMenu?.onRepeatPress;
+    if (repeat && position !== null) {
+      close();
+      repeat();
+      return;
+    }
+    if (repeat) setAnchor("measuring");
+    anchorNode.measureInWindow((x, y, width, height) => {
+      const measured = { x, y, width, height, keyboardWasVisible: keyboardVisible };
+      setAnchor((current) => (repeat && current !== "measuring" ? current : measured));
     });
   };
 
@@ -189,7 +200,7 @@ export function AndroidAnchoredMenu(props: AndroidAnchoredMenuProps) {
     });
   };
 
-  const wide = props.renderWideRoot !== undefined;
+  const wide = props.wideMenu !== undefined;
   const inline = wide || anchor?.keyboardWasVisible === true;
   useHardwareBack(anchor !== null && inline, () => {
     if (path.length > 0) {
@@ -327,7 +338,21 @@ export function AndroidAnchoredMenu(props: AndroidAnchoredMenuProps) {
             className="absolute inset-0"
             onLayout={measureOverlay}
           >
-            <Pressable accessible={false} className="absolute inset-0" onPress={close} />
+            <Pressable
+              accessible={false}
+              className="absolute inset-0"
+              onPress={({ nativeEvent }) => {
+                close();
+                // The portal can intercept a second tap before the first row mounts.
+                if (
+                  !parent &&
+                  props.wideMenu?.onRepeatPress &&
+                  hitsMenuTrigger(anchor, nativeEvent.pageX, nativeEvent.pageY)
+                ) {
+                  props.wideMenu.onRepeatPress();
+                }
+              }}
+            />
             {local === null || !inline ? null : (
               <View
                 // No entering animation: it freezes this frame before the Compose host reports its size.
@@ -348,8 +373,8 @@ export function AndroidAnchoredMenu(props: AndroidAnchoredMenuProps) {
                   keyboardShouldPersistTaps="always"
                   showsVerticalScrollIndicator={false}
                 >
-                  {props.renderWideRoot && !parent ? (
-                    props.renderWideRoot(onPressItem, close)
+                  {props.wideMenu && !parent ? (
+                    props.wideMenu.render(onPressItem, close)
                   ) : (
                     <MenuPopup
                       inline

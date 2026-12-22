@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { deriveMenuVerticalPlacement } from "./menu-placement";
+import { deriveMenuVerticalPlacement, hitsMenuTrigger } from "./menu-placement";
 
 const base = { gap: 6, margin: 12, minHeight: 110 };
 
@@ -30,4 +30,11 @@ describe("deriveMenuVerticalPlacement", () => {
   ])("$name", ({ input, expected }) => {
     expect(deriveMenuVerticalPlacement({ ...base, ...input })).toEqual(expected);
   });
+});
+
+it("accepts a repeat tap only inside the original filter button while opening", () => {
+  const anchor = { x: 338, y: 32, width: 48, height: 48 };
+  expect(hitsMenuTrigger(anchor, 362, 56)).toBe(true);
+  expect(hitsMenuTrigger(anchor, 337, 56)).toBe(false);
+  expect(hitsMenuTrigger(anchor, 362, 80)).toBe(false);
 });

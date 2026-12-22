@@ -1,5 +1,23 @@
 import type { VerticalHinge } from "./layout";
 
+export function hitsMenuTrigger(
+  anchor: {
+    readonly x: number;
+    readonly y: number;
+    readonly width: number;
+    readonly height: number;
+  },
+  pageX: number,
+  pageY: number,
+) {
+  return (
+    pageX >= anchor.x &&
+    pageX < anchor.x + anchor.width &&
+    pageY >= anchor.y &&
+    pageY < anchor.y + anchor.height
+  );
+}
+
 /** Keep menus on their anchor's side of a creased hinge. */
 export function deriveMenuHorizontalPlacement(input: {
   readonly anchorX: number;
