@@ -49,6 +49,13 @@ You get everything T3 Code and MT Code do, plus the extras here. The app goes by
 
 ## What's new in this fork
 
+### Adjust reasoning on Android
+
+Tap **−** or **+** beside the model name to move one level at a time. The
+choices come from the selected model, including Max and Persistent when
+available. Tap the name for favorites and full settings. Swipe the shortcuts
+to the left of the model for usage and attachment actions.
+
 ### Take turns with local Android emulators
 
 On Windows, the Device panel can use Emulator Turns to queue a local Android emulator before starting or attaching to it. Install the queue at `~/Projects/emulator-turns`, create the empty file `~/.emulator-turns/promptician.enabled`, and restart the server. Shutting down the device returns the turn. Closing the panel alone leaves it running.

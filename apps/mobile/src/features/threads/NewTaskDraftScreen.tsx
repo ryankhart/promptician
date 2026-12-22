@@ -1282,6 +1282,7 @@ export function NewTaskDraftScreen(props: {
         }
         draftMode={{
           content: heroViewport,
+          onModelChange: flow.setSelectedModelKey,
           controls: draftControls,
           editorRef: promptInputRef,
           sendDetached: () => void handleStart(false),
