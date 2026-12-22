@@ -1,11 +1,20 @@
 import { ASSISTANT_CITATION_MAX_COMMENT_LENGTH, type AssistantCitation } from "@t3tools/contracts";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
-import { useState } from "react";
-import { T, useGT } from "gt-react-native";
+import { useEffect, useId, useRef, useState } from "react";
+import { T, useGT, useMessages } from "gt-react-native";
 import { Platform, ScrollView, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useOpenLinkedThread } from "../features/threads/useOpenLinkedThread";
 import { requestThreadMessageJump } from "../features/threads/threadMessageJump";
+import {
+  ComposerDictationCancelAction,
+  ComposerDictationError,
+  ComposerDictationPrimaryAction,
+  ComposerDictationStatus,
+} from "../features/voice-input/ComposerDictationControl";
+import { cancelDictation } from "../features/voice-input/VoiceInputProvider";
+import { useVoiceInputController } from "../features/voice-input/useVoiceInputController";
+import { resolveVoiceComposerPresentation } from "../features/voice-input/voiceInputPresentation";
 import { copyTextWithHaptic } from "../lib/copyTextWithHaptic";
 import { AppText as Text } from "./ui/AppText";
 import { ListActionRow } from "./ui/ListActionRow";
@@ -40,10 +49,42 @@ export function AssistantCitationSheet(props: {
   const insets = useSafeAreaInsets();
   const citation = props.citation;
   const [comment, setComment] = useState(citation.comment ?? "");
+  const draft = useRef(comment);
+  function updateComment(text: string) {
+    draft.current = text;
+    setComment(text);
+  }
+  const [selection, setSelection] = useState({ start: comment.length, end: comment.length });
+  const id = useId();
+  const ownerKey = props.onCommentChange ? `quote-comment:${id}` : null;
+  const label = gt`Comment on quote`;
+  const voice = useVoiceInputController({
+    ownerKey,
+    label,
+    selection,
+    readDraftMessage: () => draft.current,
+    onChangeDraftMessage: updateComment,
+    onChangeSelection: setSelection,
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- A dismissed quote has no persistent draft to receive a pending transcript.
+  useEffect(
+    () => () => {
+      if (ownerKey) cancelDictation(ownerKey);
+    },
+    [ownerKey],
+  );
+  const presentation = resolveVoiceComposerPresentation(
+    voice.state,
+    voice.elapsedSeconds,
+    useMessages(),
+  );
   const commentChanged = comment.trim() !== (citation.comment ?? "");
-  const commentTooLong = commentChanged && props.canChangeComment?.(comment) === false;
+  const overLimit = comment.length > ASSISTANT_CITATION_MAX_COMMENT_LENGTH;
+  const commentTooLong =
+    overLimit || (commentChanged && props.canChangeComment?.(comment) === false);
+  const cannotClose = commentTooLong || voice.isBusy;
   const close = () => {
-    if (commentTooLong) return;
+    if (cannotClose) return;
     if (props.onCommentChange && commentChanged) {
       props.onCommentChange(comment);
     }
@@ -53,11 +94,12 @@ export function AssistantCitationSheet(props: {
     <Sheet
       title={gt({ context: "noun, a quoted passage" })`Quote`}
       onClose={close}
-      dismissDisabled={commentTooLong}
+      dismissDisabled={cannotClose}
     >
       <ScrollView
         contentInsetAdjustmentBehavior={Platform.OS === "ios" ? "automatic" : "never"}
         automaticallyAdjustKeyboardInsets
+        keyboardShouldPersistTaps="handled"
         contentContainerStyle={{
           paddingHorizontal: 20,
           paddingTop: 12,
@@ -76,15 +118,46 @@ export function AssistantCitationSheet(props: {
         {props.onCommentChange ? (
           <ListSection title={gt({ context: "noun" })`Comment`}>
             <TextInput
-              accessibilityLabel={gt`Comment on quote`}
+              accessibilityLabel={label}
               placeholder={gt`Add an optional comment…`}
               placeholderTextColorClassName="accent-foreground-muted"
               multiline
-              maxLength={ASSISTANT_CITATION_MAX_COMMENT_LENGTH}
+              maxLength={overLimit ? undefined : ASSISTANT_CITATION_MAX_COMMENT_LENGTH}
+              selection={selection}
+              onSelectionChange={({ nativeEvent }) => setSelection(nativeEvent.selection)}
+              readOnly={voice.freezesEditor}
               value={comment}
-              onChangeText={setComment}
-              className="min-h-24 px-4 py-3 text-base text-foreground"
+              onChangeText={updateComment}
+              className="min-h-12 px-4 pt-3 text-base text-foreground"
               style={{ textAlignVertical: "top" }}
+            />
+            <View className="h-12 flex-row items-center justify-end px-1 pb-1">
+              {voice.isBusy ? (
+                <>
+                  <ComposerDictationCancelAction
+                    presentation={presentation}
+                    onCancel={voice.cancel}
+                  />
+                  <ComposerDictationStatus
+                    audioLevels={voice.audioLevels}
+                    elapsedSeconds={voice.elapsedSeconds}
+                    phase={voice.state.phase}
+                    presentation={presentation}
+                  />
+                </>
+              ) : null}
+              <ComposerDictationPrimaryAction
+                state={voice.state}
+                presentation={presentation}
+                isAvailable={voice.isAvailable}
+                onStart={voice.start}
+                onConfirm={voice.stop}
+                onCancel={voice.cancel}
+              />
+            </View>
+            <ComposerDictationError
+              error={voice.state.phase === "error" ? voice.state.error : null}
+              onDismiss={voice.cancel}
             />
             {commentTooLong ? (
               <Text textRole="body" className="px-4 pb-3 text-foreground-muted">
@@ -105,8 +178,9 @@ export function AssistantCitationSheet(props: {
           <ListActionRow
             icon="arrow.up.right"
             label={gt`Go to message`}
+            disabled={cannotClose}
             onPress={() => {
-              if (commentTooLong) return;
+              if (cannotClose) return;
               close();
               requestThreadMessageJump(scopedThreadKey(citation), citation.messageId);
               openLinkedThread(citation);
@@ -121,6 +195,7 @@ export function AssistantCitationSheet(props: {
             <ListActionRow
               icon="trash"
               label={gt`Remove from draft`}
+              disabled={voice.isBusy}
               tone="danger"
               onPress={props.onRemove}
             />

@@ -1,13 +1,9 @@
-// Proves the phone APK is this fork's and can replace the installed app, before it is attached
-// to a release: package, signing key, version code, label, a sentence the name swap rewrites,
-// the widget's first-run text, and every size of the launcher, themed and notification
-// icons, compared as pictures because the build re-encodes them. Needs `unzip` and the SDK.
-//
+// Compare decoded icons because Android re-encodes them during the build.
 // Usage: node fork/check-apk.mjs <apk> <path to aapt2> <path to apksigner>
-import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
-import { createRequire } from "node:module";
-import { fileURLToPath } from "node:url";
+import * as NodeChildProcess from "node:child_process";
+import * as NodeFS from "node:fs";
+import * as NodeModule from "node:module";
+import * as NodeURL from "node:url";
 
 const [apk, aapt2, apksigner] = process.argv.slice(2);
 if (!apk || !aapt2 || !apksigner) throw new Error("usage: check-apk.mjs <apk> <aapt2> <apksigner>");
@@ -18,13 +14,18 @@ const SIGNER_SHA256 = "5fd028aae7e7a832e956382a1b268705f3386e4cf2597c269a20ae261
 // Of 255. A correct picture measures up to 1.6 (the 24px notification icon, after scaling);
 // the mark shifted on its tile, the smallest real difference seen, measures 3.2.
 const TOLERANCE = 2.4;
-const sharp = createRequire(new URL("../scripts/package.json", import.meta.url))("sharp");
+const sharp = NodeModule.createRequire(new URL("../scripts/package.json", import.meta.url))(
+  "sharp",
+);
 const fail = (message) => {
   throw new Error(`${apk}: ${message}`);
 };
 function run(command, args, okStatuses = [0]) {
   // On Windows the SDK's apksigner is a .bat, which only a shell can start.
-  const r = spawnSync(command, args, { maxBuffer: 1 << 30, shell: command.endsWith(".bat") });
+  const r = NodeChildProcess.spawnSync(command, args, {
+    maxBuffer: 1 << 30,
+    shell: command.endsWith(".bat"),
+  });
   if (!okStatuses.includes(r.status)) {
     throw new Error(`${command} ${args.join(" ")} failed: ${r.error ?? r.stderr}`);
   }
@@ -56,6 +57,7 @@ if (Number(versionCode) !== expectedCode) {
 if (!/^application-label:'Promptician'\r?$/m.test(badging)) fail("the label is not Promptician");
 
 const bundle = unzip("assets/index.android.bundle");
+if (!bundle.includes("quote-comment:")) fail("quote comment dictation is missing");
 if (!bundle.includes("Update Promptician on")) fail("the app's text was not renamed");
 if (bundle.includes("Update T3 Code on")) fail("the app's text still says T3 Code");
 // "resource … <type>/<name>" followed by one "(density) (file) path" line per density.
@@ -75,7 +77,7 @@ async function distance(actual, expectedPath) {
   const { width, height } = await sharp(actual).metadata();
   const pixels = (image) =>
     sharp(image).ensureAlpha().resize(width, height, { fit: "fill" }).raw().toBuffer();
-  const [a, b] = await Promise.all([pixels(actual), pixels(readFileSync(expectedPath))]);
+  const [a, b] = await Promise.all([pixels(actual), pixels(NodeFS.readFileSync(expectedPath))]);
   let sum = 0;
   for (let i = 0; i < a.length; i += 4) {
     const [opacityA, opacityB] = [a[i + 3], b[i + 3]];
@@ -84,7 +86,7 @@ async function distance(actual, expectedPath) {
   }
   return sum / a.length;
 }
-const assets = fileURLToPath(new URL("../apps/mobile/assets/", import.meta.url));
+const assets = NodeURL.fileURLToPath(new URL("../apps/mobile/assets/", import.meta.url));
 const wrongIcons = [];
 for (const [name, asset] of [
   ["mipmap/ic_launcher_foreground", "promptician-android-icon-foreground.png"],
