@@ -10,7 +10,7 @@ const threadId = ThreadId.make("thread-1");
 const projectId = ProjectId.make("project-1");
 const at = (iso: string) => DateTime.makeUnsafe(iso);
 
-function harness(options: { enabled?: boolean } = {}) {
+function harness(options: { enabled?: boolean; withoutSummary?: boolean } = {}) {
   const calls: Array<CatchUpBriefInput> = [];
   const services = {
     briefs: {
@@ -23,6 +23,28 @@ function harness(options: { enabled?: boolean } = {}) {
       getThreadRecords: () =>
         Effect.succeed({
           thread: { projectId, worktreePath: "/worktree", title: "Fix login" },
+          turnItems: options.withoutSummary
+            ? []
+            : [
+                {
+                  type: "compaction",
+                  status: "completed",
+                  summary: "Old plan",
+                  updatedAt: at("2026-12-11T09:00:00Z"),
+                },
+                {
+                  type: "compaction",
+                  status: "completed",
+                  summary: "Keep SSO",
+                  updatedAt: at("2026-12-11T11:06:00Z"),
+                },
+                {
+                  type: "compaction",
+                  status: "failed",
+                  summary: "Ignore",
+                  updatedAt: at("2026-12-11T11:07:00Z"),
+                },
+              ],
           messages: [
             {
               role: "user",
@@ -90,6 +112,36 @@ function harness(options: { enabled?: boolean } = {}) {
 }
 
 describe("briefForThread", () => {
+  it.effect(
+    "uses the latest completed summary and settled messages after it regardless of the visit",
+    () =>
+      Effect.gen(function* () {
+        const { calls, services } = harness();
+        yield* briefForThread(
+          { threadId, since: "1970-01-01T00:00:00.000Z", until: "2026-12-11T11:10:00.000Z" },
+          services,
+        );
+        assert.strictEqual(calls[0]?.summary, "Keep SSO");
+        assert.deepStrictEqual(
+          calls[0]?.messages.map((message) => message.text),
+          ["Started while away, finished after reopening.", "Sent after reopening."],
+        );
+      }),
+  );
+
+  it.effect("keeps the original goal when the provider supplies no summary", () =>
+    Effect.gen(function* () {
+      const { calls, services } = harness({ withoutSummary: true });
+      yield* briefForThread(
+        { threadId, since: "1970-01-01T00:00:00.000Z", until: "2026-12-11T12:00:00.000Z" },
+        services,
+      );
+      assert.strictEqual(calls[0]?.summary, undefined);
+      assert.strictEqual(calls[0]?.messages[0]?.text, "Fix login.");
+      assert.strictEqual(calls[0]?.messages.at(-1)?.text, "Sent after reopening.");
+    }),
+  );
+
   it.effect("briefs only the settled messages the marker covers, notices labelled", () =>
     Effect.gen(function* () {
       const { calls, services } = harness();

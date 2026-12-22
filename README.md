@@ -49,6 +49,14 @@ You get everything T3 Code and MT Code do, plus the extras here. The app goes by
 
 ## What's new in this fork
 
+### Check where a push goes
+
+Open the thread’s Details panel on desktop or tap **•••** on your phone.
+The Git section shows the default push remote and, for GitHub.com, the
+owner, repository and visibility. **Unknown** means visibility could not
+be verified. Multiple push URLs also show Unknown. The host uses its
+GitHub CLI account and caches a successful lookup for one minute.
+
 ### Adjust reasoning on Android
 
 Tap **−** or **+** beside the model name to move one level at a time. The
@@ -85,14 +93,10 @@ Pause while typing a message and grey text after the cursor suggests how to fini
 
 ### Catch me up
 
-Come back to a chat and a blue **Since your last visit** line shows where you left off. Its **Catch me up** button asks the small model that names your threads for a few bullet points on everything after the line: what the agent did, what's finished, and what it's waiting on.
+Tap **Catch me up** at the bottom of a chat, even when you've read everything. The thread title model recaps the current goal, decisions that still matter, where you left off and anything waiting on you.
 
-<p align="center">
-  <img alt="A Since your last visit line in a chat, with a Catch me up brief of four bullet points below it" src="./.github/readme/fork/catch-me-up.png" width="760">
-</p>
-
-- The brief is a note on your screen only. It doesn't start a turn, isn't sent to the agent, and doesn't change the chat; the **×** closes it.
-- The line goes where the chat was when you last looked: when you open the thread, or when you bring the window back after something new arrived. Messages that arrive while you watch never move it.
+- It uses the latest available compaction summary and subsequent messages, or saved messages when the provider supplies no summary. Very long chats may only fit in part.
+- Only you see the brief. It doesn't start a turn or change the conversation. Close it with **×**.
 - If the small model can't answer (a provider that's signed out, say), the brief says so in plain words instead, with a **Try again** link.
 - Switch it off in **Settings > Labs > Catch me up**. It's on the phone too.
 
@@ -192,7 +196,7 @@ The `---` properties block at the top of a Markdown file shows as a neat table i
 
 ### On your phone (Android)
 
-The same features come to the Android app: next-prompt buttons (tap to add, tap again to remove), `options` blocks as buttons, ballots filling the message box (swipe back to the top of a long page and keep going to scroll the chat), Previous / Next prompt buttons, the New thread button setting, step counts, shimmering titles, frontmatter tables, changed words in diffs (one-line edits for Markdown files), folded For agents sections, the Since your last visit line with its Catch me up brief, and Edge voices for read aloud. Tap a ballot screenshot to zoom in the full-screen viewer. Returning to the ballot keeps the screenshot fitted to its frame. Plus these phone-only additions:
+The same features come to the Android app: next-prompt buttons (tap to add, tap again to remove), `options` blocks as buttons, ballots filling the message box (swipe back to the top of a long page and keep going to scroll the chat), Previous / Next prompt buttons, the New thread button setting, step counts, shimmering titles, frontmatter tables, changed words in diffs (one-line edits for Markdown files), folded For agents sections, the Catch me up button, and Edge voices for read aloud. Tap a ballot screenshot to zoom in the full-screen viewer. Returning to the ballot keeps the screenshot fitted to its frame. Plus these phone-only additions:
 
 | Feature                           | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

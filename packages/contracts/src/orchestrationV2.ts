@@ -4548,7 +4548,7 @@ export const ORCHESTRATION_V2_WS_METHODS = {
   suggestNextPrompts: "orchestration.suggestNextPrompts",
   // Custom build: ghost-text completion of the draft in the composer.
   completePrompt: "orchestration.completePrompt",
-  // Custom build: "Catch me up" brief of a thread since the last visit.
+  // Custom build: "Catch me up" brief of a thread.
   catchUpBrief: "orchestration.catchUpBrief",
 } as const;
 
@@ -4636,12 +4636,12 @@ export type OrchestrationV2CompletePromptInput = typeof OrchestrationV2CompleteP
 export const OrchestrationV2PromptCompletion = Schema.Struct({ completion: Schema.String });
 export type OrchestrationV2PromptCompletion = typeof OrchestrationV2PromptCompletion.Type;
 
-// Custom build: "Catch me up" brief of a thread since the last visit.
+// Custom build: "Catch me up" brief of a thread.
 export const OrchestrationV2CatchUpBriefInput = Schema.Struct({
   threadId: ThreadId,
-  /** Where the "since your last visit" marker sits; the brief covers messages after it. */
+  /** The Unix epoch requests a whole-thread recap. Older clients send a visit timestamp. */
   since: IsoDateTime,
-  /** When the person opened the thread; messages written later were seen as they came. */
+  /** Request timestamp for whole-thread recaps, or the end of a legacy visit range. */
   until: IsoDateTime,
 });
 export type OrchestrationV2CatchUpBriefInput = typeof OrchestrationV2CatchUpBriefInput.Type;

@@ -156,28 +156,51 @@ export function ThreadHeader(props: {
   const actions = collapseTools
     ? [...settleAction, ...devinActions, resourceStatsAction]
     : [...settleAction, ...fileActions, ...devinActions, resourceStatsAction];
+  const status = props.gitControls.gitStatus;
+  const push = status?.pushDestination;
+  const destination: AppBarMenuItem[] = [];
+  if (push && push.branch === status?.refName) {
+    const label =
+      push.visibility === "public"
+        ? gt`Public`
+        : push.visibility === "private"
+          ? gt`Private`
+          : push.visibility === "internal"
+            ? gt`Internal`
+            : gt`Unknown`;
+    destination.push({
+      id: "push-destination",
+      title: label + " · " + (push.repository ?? push.remote),
+      subtitle: gt`Push to ${{ remote: push.remote }}`,
+      disabled: true,
+      onPress: () => {},
+    });
+  }
   const menus = collapseTools
     ? overflowMenu(
-        fileActions.map((action) => ({
-          id: "open-files",
-          title: action.accessibilityLabel === "Close files" ? "Close files" : "Files",
-          icon: menuIcon(action.icon),
-          selected: action.selected,
-          disabled: action.disabled,
-          onPress: action.onPress,
-        })),
+        [
+          ...destination,
+          ...fileActions.map((action) => ({
+            id: "open-files",
+            title: action.accessibilityLabel === "Close files" ? "Close files" : "Files",
+            icon: menuIcon(action.icon),
+            selected: action.selected,
+            disabled: action.disabled,
+            onPress: action.onPress,
+          })),
+        ],
         toolMenus,
         threadMenuItems,
       )
     : [
         ...toolMenus,
-        ...(threadMenuItems.length > 0
+        ...(destination.length > 0 || threadMenuItems.length > 0
           ? [
               {
                 title: "Thread actions",
                 icon: { ios: "ellipsis.circle", android: "more_vert" } as const,
                 separateBackground: false,
-                items: threadMenuItems,
+                items: [...destination, ...threadMenuItems],
               },
             ]
           : []),

@@ -27,7 +27,6 @@ import { MarkdownFindContext } from "./markdownFindContext";
 import { ChatCanvasTimelineContext } from "./ChatCanvasContext";
 import { WorkLogBlock } from "./WorkLog";
 import { CatchUpMarkerRow, type TimelineCatchUp } from "./CatchUp";
-import { catchUpMarkerIndex } from "@t3tools/client-runtime/catch-up";
 import { TimelinePendingApprovalRow } from "./TimelinePendingApprovalRow";
 import type { WorktreeSetupSnapshot } from "@t3tools/contracts";
 import { deriveTimelineMinimapItems } from "./timelineMinimapItems";
@@ -380,7 +379,6 @@ interface MessagesTimelineProps {
   historyControls?: MessagesTimelineHistoryControls | undefined;
   /** Custom build: the Previous prompt button's distance from the bottom; null hides it. */
   previousPromptBottom?: number | null;
-  /** Custom build: the "since your last visit" marker and its brief; null shows none. */
   catchUp?: TimelineCatchUp | null;
   findExpanded?: boolean;
   findQuery?: string;
@@ -1708,20 +1706,9 @@ const ConversationTimeline = memo(function ConversationTimeline({
             />
           ))
       : null;
-  const catchUpRowId =
-    catchUp === null
-      ? null
-      : (rows[catchUpMarkerIndex(rows, timelineRowCreatedAt, catchUp.marker)]?.id ?? null);
   const renderItem = ({ item }: { item: MessagesTimelineRow }) => (
     <TimelineRowCtx value={sharedState}>
       {gapControls(item.id)}
-      {catchUp !== null && item.id === catchUpRowId ? (
-        <div className="messages-timeline-row-frame">
-          <div className="chat-content-lane overflow-x-clip">
-            <CatchUpMarkerRow catchUp={catchUp} />
-          </div>
-        </div>
-      ) : null}
       <div
         className="messages-timeline-row-frame"
         onPlayCapture={(event) => onAudioPlaybackChange(item.id, event)}
@@ -1747,8 +1734,6 @@ const ConversationTimeline = memo(function ConversationTimeline({
     sharedState,
     gapRowsKey,
     gapLoading: gapSeamsByRow.size > 0 && historyLoading,
-    catchUpRowId,
-    catchUpBriefOpen: catchUp?.briefOpen ?? false,
   };
   const timelineListFooter = (
     <TimelineListFooter
@@ -1757,6 +1742,13 @@ const ConversationTimeline = memo(function ConversationTimeline({
       status={footerStatus}
     >
       {gapControls(null)}
+      {catchUp !== null && rows.length > 0 ? (
+        <div className="messages-timeline-row-frame">
+          <div className="chat-content-lane overflow-x-clip">
+            <CatchUpMarkerRow catchUp={catchUp} />
+          </div>
+        </div>
+      ) : null}
       {footer}
       {unmatchedPendingApprovals.length > 0 ? (
         <TimelineRowCtx value={sharedState}>
@@ -2072,8 +2064,6 @@ function getItemType(item: MessagesTimelineRow) {
     ? `message:${item.message.role}:${lengthBucket}`
     : `message:${item.message.id}`;
 }
-
-const timelineRowCreatedAt = (row: MessagesTimelineRow) => row.createdAt;
 
 const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: TimelineRow }) {
   const { searchMessageId } = use(TimelineRowCtx);

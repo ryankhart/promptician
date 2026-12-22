@@ -5484,7 +5484,12 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
     cwd: string,
     branch: string,
     hasUpstream: boolean,
+    branchRemote?: string | null,
   ) {
+    const configuredRemoteName =
+      branchRemote === undefined
+        ? yield* readConfigValue(cwd, `branch.${branch}.remote`)
+        : branchRemote;
     if (!hasUpstream) {
       // A deleted upstream keeps its config: republish to it when it was this branch's own,
       // otherwise it was the base, so keep that before publishing.
@@ -5495,7 +5500,6 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
       const mergeBranch = mergeRef?.startsWith("refs/heads/")
         ? mergeRef.slice("refs/heads/".length)
         : null;
-      const configuredRemoteName = yield* readConfigValue(cwd, `branch.${branch}.remote`);
       if (mergeBranch && configuredRemoteName && configuredRemoteName !== ".") {
         if (isAliasOfUpstreamHead(branch, mergeBranch, `${configuredRemoteName}/${mergeBranch}`)) {
           goneUpstream = { remoteName: configuredRemoteName, branchName: mergeBranch };
@@ -5522,7 +5526,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
       };
     }
 
-    if ((yield* readConfigValue(cwd, `branch.${branch}.remote`)) === ".") {
+    if (configuredRemoteName === ".") {
       const localUpstream = yield* readCurrentUpstreamRef(cwd, branch).pipe(
         Effect.orElseSucceed(() => null),
       );
@@ -5583,7 +5587,12 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
   const resolvePushTarget: GitVcsDriver.GitVcsDriver["Service"]["resolvePushTarget"] = Effect.fn(
     "resolvePushTarget",
   )(function* (cwd, current) {
-    const destination = yield* resolvePushDestination(cwd, current.branch, current.hasUpstream);
+    const destination = yield* resolvePushDestination(
+      cwd,
+      current.branch,
+      current.hasUpstream,
+      current.branchRemote,
+    );
     return destination
       ? {
           remoteName: destination.remoteName,

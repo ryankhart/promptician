@@ -2743,3 +2743,21 @@ describe("MessagesTimeline prompt jump buttons", () => {
     );
   });
 });
+
+it("offers a whole-thread recap below an already read conversation", async () => {
+  const setBriefOpen = vi.fn();
+  await using screen = await renderTimeline([message("Keep the phone layout")], {
+    catchUp: {
+      environmentId: EnvironmentId.make("local"),
+      threadId: ThreadId.make("already-read"),
+      until: null,
+      setBriefOpen,
+    },
+  });
+  expect(screen.text()).not.toContain("Since your last visit");
+  expect(screen.text().indexOf("Catch me up")).toBeGreaterThan(
+    screen.text().indexOf("Keep the phone layout"),
+  );
+  await click(screen.buttons("Catch me up")[0]!);
+  expect(setBriefOpen).toHaveBeenCalledWith(true);
+});

@@ -1,6 +1,6 @@
 import { CollapsibleUserMessageBody } from "./CollapsibleUserMessageBody";
-import { CatchUpMarkerRow, type FeedCatchUp } from "./CatchUp";
-import { catchUpMarkerIndex } from "@t3tools/client-runtime/catch-up";
+import { CatchUpMarkerRow } from "./CatchUp";
+import type { FeedCatchUp } from "@t3tools/client-runtime/catch-up";
 import { msg, T, useGT, useLocale, useMessages } from "gt-react-native";
 import { m } from "../../i18n/messages";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
@@ -410,7 +410,7 @@ import {
 import { useMessageTimeFormatter } from "./useMessageTimeFormatter";
 import { perfProbe, type PerfProbe } from "../development/perf-probe-hooks";
 
-const QUESTION_END_FOLLOW = {
+const FOOTER_END_FOLLOW = {
   ...THREAD_FEED_MAINTAIN_SCROLL_AT_END,
   on: { ...THREAD_FEED_MAINTAIN_SCROLL_AT_END.on, footerLayout: true },
 } as const;
@@ -476,7 +476,6 @@ export interface ThreadFeedProps {
   readonly threadTitle: string;
   readonly workspaceRoot?: string | null;
   readonly feed: ReadonlyArray<ThreadFeedEntry>;
-  /** Custom build: the "since your last visit" marker and its brief; null shows none. */
   readonly catchUp?: FeedCatchUp | null;
   readonly pendingHandoff?: HandoffEndpoints | null;
   /** Thread states that close the feed: background work, then snooze or settle. */
@@ -3405,8 +3404,6 @@ const keyboardSettledOpen = () =>
 const keyboardSettledClosed = () =>
   !KeyboardController.isVisible() && !keyboardOpening && !keyboardClosing;
 
-const feedRowCreatedAt = (row: GroupedThreadFeedRow) => row.createdAt;
-
 export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   const gt = useGT();
   const locale = useLocale();
@@ -4162,8 +4159,6 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   const listAppearanceData = {
     // Rows hold translated text, so a language switch has to invalidate them.
     locale,
-    catchUpSince: props.catchUp == null ? null : props.catchUp.marker.since,
-    catchUpBriefOpen: props.catchUp?.briefOpen ?? false,
     setupDetailsOpen,
     disclosureLayout,
     reduceMotion,
@@ -4334,17 +4329,11 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   );
   const gapRowsKey = gapSeamsByRow.size === 0 ? "" : JSON.stringify([...gapSeamsByRow]);
   const catchUp = props.catchUp ?? null;
-  const catchUpRowId =
-    catchUp === null
-      ? null
-      : (groupedFeed[catchUpMarkerIndex(groupedFeed, feedRowCreatedAt, catchUp.marker)]?.id ??
-        null);
   const historyLoading = props.historyControls?.loading ?? false;
   const listExtraData = {
     appearance: listAppearanceData,
     gapRowsKey,
     gapLoading: gapSeamsByRow.size > 0 && historyLoading,
-    catchUpRowId,
   };
   const onLoadGap = props.historyControls?.onLoadGap;
   const gapControls = (rowId: string | null) =>
@@ -5041,7 +5030,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   // estimatedItemSize tall, and scrolling up through unmeasured content
   // corrects each row's height as it mounts — the feed visibly jumps.
   const getFixedItemSize = (entry: ThreadFeedRow) => {
-    if (gapSeamsByRow.has(entry.id) || entry.id === catchUpRowId) return undefined;
+    if (gapSeamsByRow.has(entry.id)) return undefined;
     if (entry.type === "guest-pending") return undefined;
     if (entry.type === "pending-fold") {
       return workRowSizing.fixedRowHeight === undefined
@@ -5174,9 +5163,6 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
       >
         <ThreadMediaVisibility rowId={info.item.id} setRetainedRowId={setRetainedMediaRowId}>
           {gapControls(info.item.id)}
-          {catchUp != null && info.item.id === catchUpRowId ? (
-            <CatchUpMarkerRow catchUp={catchUp} iconColor={iconSubtleColor} />
-          ) : null}
           {info.item.type === "message" &&
           info.item.message.projectedItem?.item.type === "user_message" &&
           info.item.message.projectedItem.item.freshContext ? (
@@ -5315,8 +5301,8 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             maintainScrollAtEnd={
               jumpReady || openingReady || holdingSentPrompt
                 ? false
-                : props.onQuestionBelowChange
-                  ? QUESTION_END_FOLLOW
+                : props.onQuestionBelowChange || catchUp
+                  ? FOOTER_END_FOLLOW
                   : THREAD_FEED_MAINTAIN_SCROLL_AT_END
             }
             maintainScrollAtEndThreshold={THREAD_FEED_MAINTAIN_SCROLL_AT_END_THRESHOLD}
@@ -5456,6 +5442,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
               </>
             }
             ListFooterComponent={
+              catchUp ||
               props.pendingHandoff ||
               props.statusLines?.length ||
               gapSeamsByRow.has(null) ||
@@ -5474,6 +5461,13 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
                   {props.statusLines?.map((line) => (
                     <ThreadStatusLine key={line.key} line={line} iconColor={iconSubtleColor} />
                   ))}
+                  {catchUp && groupedFeed.length > 0 ? (
+                    <CatchUpMarkerRow
+                      key={JSON.stringify([catchUp.environmentId, catchUp.threadId])}
+                      catchUp={catchUp}
+                      iconColor={iconSubtleColor}
+                    />
+                  ) : null}
                   {props.footer}
                 </>
               ) : null
