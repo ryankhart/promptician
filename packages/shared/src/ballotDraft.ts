@@ -198,6 +198,10 @@ export const ballotDraftScript = String.raw`
     save(value) { if (!restoring) { customPending = !ready; custom = value; save(); } }
   };
   function start() {
+    // Saved pages can use nearly identical theme colors for idle and pressed buttons.
+    const style = document.createElement('style');
+    style.textContent = ':where(button,[role="button"])[aria-pressed="true"]{box-shadow:inset 0 0 0 2px currentColor}';
+    document.head.appendChild(style);
     document.addEventListener('input',edit,true);
     document.addEventListener('change',edit,true);
     const hello = {method:'t3/ballot-ready'};

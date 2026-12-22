@@ -105,7 +105,7 @@ Tap **Catch me up** at the bottom of a chat, even when you've read everything. T
 
 ### Ballots: pick from a page, straight into your message
 
-When an agent shows you choices as an inline page, its **Done** button drops your picks into that thread's message box. It never sends anything: you review the text and press Send yourself.
+When an agent shows you choices as an inline page, selected toggle buttons have an inner outline. Tap **Done** to put your picks into that thread's message box. Review the text and press **Send** yourself.
 
 <p align="center">
   <img alt="Ticking choices on an inline page and pressing Done fills the message box with the picked items as a list" src="./.github/readme/fork/ballot.gif" width="755">
