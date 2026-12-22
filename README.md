@@ -61,8 +61,9 @@ GitHub CLI account and caches a successful lookup for one minute.
 
 Tap **−** or **+** beside the model name to move one level at a time. The
 choices come from the selected model, including Max and Persistent when
-available. Tap the name for favorites and full settings. Swipe the shortcuts
-to the left of the model for usage and attachment actions.
+available. Tap the name for favorites and full settings. **Usage limits**
+appears beside the model when available. Use **+** beside the text field
+to attach files or photos.
 
 ### Take turns with local Android emulators
 

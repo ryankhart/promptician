@@ -1047,43 +1047,6 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                   />
                 </View>
               ) : null}
-              {props.serverConfig ? (
-                <View className="rounded-full bg-subtle">
-                  <ComposerInlineControl
-                    icon="folder"
-                    label={messages(msg("Choose Files"))}
-                    showChevron={false}
-                    disabled={isSubmissionLocked}
-                    onPress={() => void props.onPickDraftFiles()}
-                  />
-                </View>
-              ) : null}
-              <View className="rounded-full bg-subtle">
-                <ComposerInlineControl
-                  icon="photo"
-                  label={messages(msg("Photo Library"))}
-                  showChevron={false}
-                  disabled={isSubmissionLocked}
-                  onPress={() => void props.onPickDraftMedia("library")}
-                />
-              </View>
-              <View className="rounded-full bg-subtle">
-                <ComposerInlineControl
-                  icon="camera"
-                  label={messages(msg("Take Photo"))}
-                  showChevron={false}
-                  disabled={isSubmissionLocked}
-                  onPress={() => void props.onPickDraftMedia("camera")}
-                />
-              </View>
-              <View className="rounded-full bg-subtle">
-                <ComposerInlineControl
-                  icon="gearshape"
-                  label={gt`Settings`}
-                  showChevron={false}
-                  onPress={openSettings}
-                />
-              </View>
             </ComposerToolbarScroller>
             <AndroidModelStepper
               config={catalog}
