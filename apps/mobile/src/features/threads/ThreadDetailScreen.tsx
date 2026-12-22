@@ -2060,7 +2060,8 @@ function ThreadDetailBody(
                   <View style={{ height: COMPOSER_FADE_HEIGHT }}>
                     {!isAtEnd ? <EdgeFade color={canvasColor} direction="up" /> : null}
                   </View>
-                  <View style={{ flex: 1, backgroundColor: canvasColor }} />
+                  {/* Overlap the SVG so Android pixel rounding can't expose the feed at the seam. */}
+                  <View style={{ flex: 1, marginTop: -1, backgroundColor: canvasColor }} />
                 </Animated.View>
               ) : null}
               {/* Android clips accessibility bounds to the parent, so the floating control's
