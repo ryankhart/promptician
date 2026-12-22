@@ -9,7 +9,7 @@ import {
 } from "@t3tools/shared/textDirection";
 import { useNavigation } from "@react-navigation/native";
 import { Plural, T, useGT, Var, plural, part } from "gt-react-native";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { Platform, Pressable, ScrollView, View, type LayoutChangeEvent } from "react-native";
 import Animated, {
   useAnimatedStyle,
@@ -234,6 +234,36 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
   );
   const inline = props.presentation === "inline";
   const Body = inline ? View : ScrollView;
+  const [inlineMinHeight, setInlineMinHeight] = useState(0);
+  const measureActions = (event: LayoutChangeEvent) => {
+    const { x, y, height } = event.nativeEvent.layout;
+    // Android can undermeasure the feed footer. The card has equal insets on all sides.
+    setInlineMinHeight(y + height + x);
+  };
+  const actions = (
+    <>
+      <Button
+        label={gt`Submit answers`}
+        fullWidth
+        tone={props.answers ? "primary" : "secondary"}
+        disabled={!props.canOperateThread || responseDisabled || props.answers === null}
+        onPress={() => void props.onSubmit()}
+      />
+      {props.pendingUserInput.dismissible ? (
+        <Button
+          label={gt`Dismiss without answering`}
+          tone="text"
+          disabled={isResponding}
+          onPress={() => void props.onDismiss()}
+        />
+      ) : null}
+      {!props.canOperateThread ? (
+        <Text className="font-sans text-xs text-foreground-tertiary">
+          <T>This connection cannot submit answers.</T>
+        </Text>
+      ) : null}
+    </>
+  );
   const card = (
     <Animated.View
       onLayout={inline ? undefined : handleCardLayout}
@@ -241,7 +271,7 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
       accessibilityElementsHidden={props.collapsed}
       importantForAccessibility={props.collapsed ? "no-hide-descendants" : "auto"}
       className="overflow-hidden gap-2.5 rounded-[20px] border border-border bg-card-alt p-4"
-      style={inline ? undefined : cardAnimatedStyle}
+      style={inline ? { minHeight: inlineMinHeight } : cardAnimatedStyle}
     >
       <View className="flex-row items-start gap-2">
         <Pressable
@@ -268,7 +298,7 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
                 type="monochrome"
               />
             </View>
-          )}{" "}
+          )}
         </Pressable>
         {stopButton}
       </View>
@@ -335,7 +365,7 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
                           )
                         }
                       >
-                        <View className="min-w-0 flex-1 gap-0.5">
+                        <View className="min-w-0 gap-0.5">
                           <Text
                             className={cn(
                               "font-t3-bold text-sm",
@@ -389,26 +419,13 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
           );
         })}
       </Body>
-      <Button
-        label={gt`Submit answers`}
-        fullWidth
-        tone={props.answers ? "primary" : "secondary"}
-        disabled={!props.canOperateThread || responseDisabled || props.answers === null}
-        onPress={() => void props.onSubmit()}
-      />
-      {props.pendingUserInput.dismissible ? (
-        <Button
-          label={gt`Dismiss without answering`}
-          tone="text"
-          disabled={isResponding}
-          onPress={() => void props.onDismiss()}
-        />
-      ) : null}
-      {!props.canOperateThread ? (
-        <Text className="font-sans text-xs text-foreground-tertiary">
-          <T>This connection cannot submit answers.</T>
-        </Text>
-      ) : null}
+      {inline ? (
+        <View className="gap-2.5" onLayout={measureActions}>
+          {actions}
+        </View>
+      ) : (
+        actions
+      )}
     </Animated.View>
   );
   if (props.presentation) return card;
