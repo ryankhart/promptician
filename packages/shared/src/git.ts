@@ -400,6 +400,7 @@ export function mergeGitStatusParts(
 
 function toRemoteStatusPart(status: VcsStatusResult): VcsStatusRemoteResult {
   return {
+    ...(status.pushDestination ? { pushDestination: status.pushDestination } : {}),
     hasUpstream: status.hasUpstream,
     aheadCount: status.aheadCount,
     behindCount: status.behindCount,

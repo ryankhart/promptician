@@ -49,6 +49,14 @@ You get everything T3 Code and MT Code do, plus the extras here. The app goes by
 
 ## What's new in this fork
 
+### Check where a push goes
+
+Open the thread’s Details panel on desktop or tap **•••** on your phone.
+The Git section shows the default push remote and, for GitHub.com, the
+owner, repository and visibility. **Unknown** means visibility could not
+be verified. Multiple push URLs also show Unknown. The host uses its
+GitHub CLI account and caches a successful lookup for one minute.
+
 ### Adjust reasoning on Android
 
 Tap **−** or **+** beside the model name to move one level at a time. The

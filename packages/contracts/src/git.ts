@@ -265,6 +265,14 @@ const VcsStatusLocalShape = {
 };
 
 const VcsStatusRemoteShape = {
+  pushDestination: Schema.optional(
+    Schema.Struct({
+      branch: Schema.String,
+      remote: Schema.String,
+      repository: Schema.NullOr(Schema.String),
+      visibility: Schema.Literals(["public", "private", "internal", "unknown"]),
+    }),
+  ),
   hasUpstream: Schema.Boolean,
   aheadCount: NonNegativeInt,
   behindCount: NonNegativeInt,

@@ -891,6 +891,33 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
     }),
   );
 
+  it.effect("reports the branch push remote without claiming privacy across two push URLs", () =>
+    Effect.gen(function* () {
+      const cwd = yield* makeTempDir("t3code-git-manager-");
+      yield* initRepo(cwd);
+      yield* runGit(cwd, ["checkout", "-b", "topic"]);
+      yield* runGit(cwd, ["remote", "add", "origin", yield* createBareRemote()]);
+      yield* runGit(cwd, ["remote", "add", "fork", yield* createBareRemote()]);
+      yield* runGit(cwd, ["config", "branch.topic.pushRemote", "fork"]);
+      for (const owner of ["first", "second"]) {
+        yield* runGit(cwd, [
+          "config",
+          "--add",
+          "remote.fork.pushurl",
+          `git@github.com:${owner}/sample.git`,
+        ]);
+      }
+      const { manager } = yield* makeManager();
+      const status = yield* manager.remoteStatus({ cwd }, { refreshUpstream: false });
+      expect(status?.pushDestination).toEqual({
+        branch: "topic",
+        remote: "fork",
+        repository: null,
+        visibility: "unknown",
+      });
+    }),
+  );
+
   it.effect("a turn-end status refresh reads the branch remote and remote URL once", () =>
     Effect.gen(function* () {
       const repoDir = yield* makeTempDir("t3code-git-manager-");

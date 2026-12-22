@@ -17,7 +17,9 @@ import { type EnvMode, type EnvironmentOption } from "../BranchToolbar.logic";
 import { BranchToolbar } from "../BranchToolbar";
 import GitActionsControl from "../GitActionsControl";
 import ProjectScriptsControl, { type ProjectScriptActionResult } from "../ProjectScriptsControl";
-import { T } from "gt-react";
+import { T, useGT } from "gt-react";
+import { vcsEnvironment } from "~/state/vcs";
+
 import { useState, type ComponentProps, type ReactNode } from "react";
 import { ThreadDetailsCard } from "./ThreadDetailsCard";
 import { OpenInPicker } from "./OpenInPicker";
@@ -54,6 +56,32 @@ import {
   THREAD_DETAILS_PANEL_LABEL_CLASS,
 } from "./threadDetailsPanelStyles";
 import { Menu, MenuPopup } from "../ui/menu";
+
+function PushDestination({ environmentId, cwd }: { environmentId: EnvironmentId; cwd: string }) {
+  const gt = useGT();
+  const { data } = useEnvironmentQuery(vcsEnvironment.status({ environmentId, input: { cwd } }));
+  const push = data?.pushDestination;
+  if (!push || push.branch !== data?.refName) return null;
+  const label =
+    push.visibility === "public"
+      ? gt`Public`
+      : push.visibility === "private"
+        ? gt`Private`
+        : push.visibility === "internal"
+          ? gt`Internal`
+          : gt`Unknown`;
+  return (
+    <div data-push-destination="" className="min-w-0 px-2 py-1 text-xs">
+      <div className="flex items-center justify-between gap-2">
+        <span className="truncate text-muted-foreground">{gt`Push to ${{ remote: push.remote }}`}</span>
+        <strong className={push.visibility === "public" ? "text-warning" : "text-foreground"}>
+          {label}
+        </strong>
+      </div>
+      {push.repository && <div className="break-all">{push.repository}</div>}
+    </div>
+  );
+}
 
 interface ThreadDetailsPanelProps extends Pick<
   ComponentProps<typeof ThreadDetailsCard>,
@@ -264,17 +292,20 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
             ) : null,
           git:
             show.git && props.gitCwd ? (
-              <GitActionsControl
-                compact={density !== "full"}
-                showActions={visible.gitActions}
-                showChanges={visible.changes}
-                gitCwd={props.gitCwd}
-                name={props.activeProjectName ?? ""}
-                workspaceMutationId={props.workspaceMutationId}
-                activeThreadRef={activeThreadRef}
-                {...(props.draftId ? { draftId: props.draftId } : {})}
-                {...(props.onOpenChanges ? { onOpenChanges: props.onOpenChanges } : {})}
-              />
+              <>
+                <PushDestination environmentId={props.environmentId} cwd={props.gitCwd} />
+                <GitActionsControl
+                  compact={density !== "full"}
+                  showActions={visible.gitActions}
+                  showChanges={visible.changes}
+                  gitCwd={props.gitCwd}
+                  name={props.activeProjectName ?? ""}
+                  workspaceMutationId={props.workspaceMutationId}
+                  activeThreadRef={activeThreadRef}
+                  {...(props.draftId ? { draftId: props.draftId } : {})}
+                  {...(props.onOpenChanges ? { onOpenChanges: props.onOpenChanges } : {})}
+                />
+              </>
             ) : null,
           repositories: show.repositories ? (
             <ThreadRepositorySections

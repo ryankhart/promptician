@@ -1,3 +1,4 @@
+import * as VcsProcess from "../vcs/VcsProcess.ts";
 import * as Arr from "effect/Array";
 import * as Cache from "effect/Cache";
 import * as Clock from "effect/Clock";
@@ -1947,6 +1948,66 @@ export const make = Effect.gen(function* () {
       }),
     );
   });
+  const vcsProcess = yield* VcsProcess.VcsProcess;
+  const visibilityCache = yield* Cache.makeWith(
+    (repository: string) =>
+      vcsProcess
+        .run({
+          operation: "GitManager.repositoryVisibility",
+          command: "gh",
+          args: ["api", "--hostname", "github.com", "repos/" + repository, "--jq", ".visibility"],
+          cwd: path.resolve("."),
+          timeoutMs: 4000,
+        })
+        .pipe(
+          Effect.map(
+            ({ stdout }): NonNullable<VcsStatusRemoteResult["pushDestination"]>["visibility"] => {
+              const value = stdout.trim();
+              return value === "public" || value === "private" || value === "internal"
+                ? value
+                : "unknown";
+            },
+          ),
+        ),
+    {
+      capacity: STATUS_RESULT_CACHE_CAPACITY,
+      timeToLive: (exit) => (Exit.isSuccess(exit) ? Duration.minutes(1) : Duration.seconds(15)),
+    },
+  );
+
+  const readPushDestination = Effect.fn("GitManager.readPushDestination")(
+    function* (cwd: string, branch: string, hasUpstream: boolean) {
+      const recent = yield* recentLocalStatusGitReads(cwd);
+      const branchRemote = recent?.configValues.get(`branch.${branch}.remote`)?.value;
+      const target = yield* gitCore.resolvePushTarget(cwd, {
+        branch,
+        hasUpstream,
+        ...(branchRemote !== undefined ? { branchRemote } : {}),
+      });
+      if (!target) return null;
+      const remote = target.remoteName;
+      const result = yield* gitCore.execute({
+        operation: "GitManager.pushUrls",
+        cwd,
+        args: ["remote", "get-url", "--push", "--all", "--", remote],
+        timeoutMs: 5000,
+      });
+      // Never send a raw URL to a client. Multiple push URLs cannot share one privacy label.
+      const repository =
+        /^(?:https:\/\/(?:[^/@\s]+@)?github\.com\/|git@github\.com:|ssh:\/\/git@github\.com\/)([\w-]+\/[\w.-]+?)(?:\.git)?\/?$/i.exec(
+          result.stdout.trim(),
+        )?.[1] ?? null;
+      const visibility =
+        repository && !repository.endsWith("/.") && !repository.endsWith("/..")
+          ? yield* Cache.get(visibilityCache, repository).pipe(
+              Effect.orElseSucceed(() => "unknown" as const),
+            )
+          : ("unknown" as const);
+      return { branch, remote, repository, visibility };
+    },
+    Effect.orElseSucceed(() => null),
+  );
+
   const readRemoteStatus = Effect.fn("readRemoteStatus")(function* (
     cwd: string,
     options?: GitRemoteStatusOptions,
@@ -1960,19 +2021,25 @@ export const make = Effect.gen(function* () {
       return null;
     }
 
-    const { pr, headSha } =
+    const [{ pr, headSha }, pushDestination] =
       details.branch !== null && details.hasPrimaryRemote
-        ? yield* lookupStatusPr(
-            cwd,
-            {
-              branch: details.branch,
-              upstreamRef: details.upstreamRef,
-              defaultBranch: details.defaultBranch,
-              isDefaultBranch: details.isDefaultBranch,
-            },
-            options?.refreshMissingPullRequest,
+        ? yield* Effect.all(
+            [
+              lookupStatusPr(
+                cwd,
+                {
+                  branch: details.branch,
+                  upstreamRef: details.upstreamRef,
+                  defaultBranch: details.defaultBranch,
+                  isDefaultBranch: details.isDefaultBranch,
+                },
+                options?.refreshMissingPullRequest,
+              ),
+              readPushDestination(cwd, details.branch, details.hasUpstream),
+            ],
+            { concurrency: "unbounded" },
           )
-        : { pr: null, headSha: null };
+        : ([{ pr: null, headSha: null }, null] as const);
     // Squash and rebase merges land new commits, so HEAD never becomes reachable from the base.
     const shippedByMergedPr =
       pr?.state === "merged" &&
@@ -1996,6 +2063,7 @@ export const make = Effect.gen(function* () {
       }));
 
     return {
+      ...(pushDestination ? { pushDestination } : {}),
       hasUpstream: details.hasUpstream,
       // A real upstream delta stays; only the no-upstream fallback counts against the base.
       aheadCount: shippedByMergedPr && !details.hasUpstream ? 0 : details.aheadCount,
