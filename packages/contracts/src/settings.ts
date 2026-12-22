@@ -1912,7 +1912,7 @@ export const ServerSettings = Schema.Struct({
   promptSuggestionsEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   /** Custom build: grey text after the caret continues the draft; Tab or a tap accepts it. */
   promptCompletionEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
-  /** Custom build: a "since your last visit" marker in a chat, with a "Catch me up" brief. */
+  /** Custom build: a private "Catch me up" brief at the end of a chat. */
   catchUpEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   /** Beta: agents reach HTTP MCP servers T3 signed in to through T3, which adds the sign-in. */
   mcpGatewayEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),

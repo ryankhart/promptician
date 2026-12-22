@@ -1,4 +1,4 @@
-// Custom build: "Catch me up", a short brief of what happened in a thread since the last visit.
+// Custom build: "Catch me up", a short brief of the current state of a thread.
 import * as NodeOS from "node:os";
 
 import type {
@@ -20,7 +20,7 @@ import type * as ProjectStore from "./ProjectStore.ts";
 import type * as ThreadManagementService from "./ThreadManagementService.ts";
 
 // The newest messages read for one brief; the prompt keeps what fits of them.
-const RECENT_MESSAGE_LIMIT = 200;
+const RECENT_MESSAGE_LIMIT = 2_000;
 
 export class CatchUpBriefService extends Context.Service<
   CatchUpBriefService,
@@ -67,10 +67,10 @@ export const layer = Layer.effect(CatchUpBriefService, make);
 export function messagesBetween(
   messages: ReadonlyArray<OrchestrationV2ConversationMessage>,
   since: string,
-  until: string,
+  until?: string,
 ): CatchUpBriefInput["messages"] {
   const sinceMs = Date.parse(since);
-  const untilMs = Date.parse(until);
+  const untilMs = until === undefined ? Infinity : Date.parse(until);
   return messages.flatMap((message) =>
     message.role !== "system" &&
     !message.streaming &&
@@ -90,10 +90,6 @@ export function messagesBetween(
   );
 }
 
-/**
- * Answer the RPC: read the thread's recent messages, keep those the marker covers, and ask the
- * thread title model for a brief. Nothing here starts a run or writes to the thread.
- */
 export const briefForThread = Effect.fn("CatchUpBrief.briefForThread")(
   function* (
     input: OrchestrationV2CatchUpBriefInput,
@@ -108,12 +104,44 @@ export const briefForThread = Effect.fn("CatchUpBrief.briefForThread")(
     if (!settings.catchUpEnabled) {
       return { unavailable: "Catch me up is turned off in Settings → Labs." };
     }
-    const records = yield* services.threads.getThreadRecords(input.threadId, ["messages"], {
-      messageRoles: ["user", "assistant"],
-      recentMessageLimit: RECENT_MESSAGE_LIMIT,
-    });
-    const messages = messagesBetween(records.messages, input.since, input.until);
-    if (messages.length === 0) return { unavailable: "No new messages since your last visit yet." };
+    const fullThread = Date.parse(input.since) === 0;
+    const records = yield* services.threads.getThreadRecords(
+      input.threadId,
+      ["messages", "turnItems"],
+      {
+        turnItemTypes: ["compaction"],
+        messageRoles: ["user", "assistant"],
+        recentMessageLimit: fullThread ? RECENT_MESSAGE_LIMIT + 1 : 200,
+      },
+    );
+    // Older clients still ask for the slice after their last visit.
+    const until = fullThread ? undefined : input.until;
+    let since = input.since;
+    let summary: string | undefined;
+    if (fullThread) {
+      for (const item of records.turnItems) {
+        if (
+          item.type !== "compaction" ||
+          item.status !== "completed" ||
+          !item.summary?.trim() ||
+          item.parentItemId != null
+        )
+          continue;
+        const end = item.completedAt ?? item.updatedAt;
+        if (DateTime.toEpochMillis(end) > Date.parse(since)) {
+          since = DateTime.formatIso(end);
+          summary = item.summary.trim();
+        }
+      }
+    }
+    const settled = messagesBetween(records.messages, since, until);
+    const messages = settled.slice(-RECENT_MESSAGE_LIMIT);
+    if (!summary && messages.length === 0)
+      return {
+        unavailable: fullThread
+          ? "No completed messages to recap yet."
+          : "No new messages since your last visit yet.",
+      };
     const project = yield* services.projects.get(records.thread.projectId);
     const cwd =
       records.thread.worktreePath ??
@@ -122,6 +150,8 @@ export const briefForThread = Effect.fn("CatchUpBrief.briefForThread")(
       cwd,
       threadTitle: records.thread.title,
       messages,
+      ...(summary ? { summary } : {}),
+      ...(settled.length > messages.length ? { truncated: true } : {}),
       modelSelection: resolveProjectSettings(settings, records.thread.projectId).settings
         .textGenerationModelSelection,
       projectId: records.thread.projectId,

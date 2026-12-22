@@ -55,3 +55,4 @@ showFoldedSkills
 data-settings-tab
 Promptician session: current frontend
 Emulator Turns could not confirm this turn.
+Get a private recap of the current goal

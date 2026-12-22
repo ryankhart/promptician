@@ -366,7 +366,7 @@ function CatchUpRow() {
       serverScoped
       {...searchableSetting("catch-me-up-beta")}
       settingKeys={["catchUpEnabled"]}
-      description={gt`Coming back to a chat shows a "Since your last visit" line where you left off. Its Catch me up button asks the text generation model for a short brief of what happened after it, shown only to you; it never starts a turn or changes the chat.`}
+      description={gt`Show a Catch me up button at the end of a chat. Get a private recap of the current goal, key decisions and what still needs your attention without starting a turn.`}
       control={
         <ScopedSwitch
           settingKeys={["catchUpEnabled"]}
