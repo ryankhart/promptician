@@ -427,7 +427,7 @@ describe("chooseHelper", () => {
     ];
 
     for (const role of ["design", "research", "test"]) {
-      expect(chooseHelper(providers, role, NOW)).toEqual({
+      expect(chooseHelper(providers, role, NOW, 0.5)).toEqual({
         target: {
           providerInstanceId: "antigravity",
           model: "gemini-4-neon",
@@ -437,7 +437,7 @@ describe("chooseHelper", () => {
     }
 
     for (const role of ["implementation", "review"]) {
-      expect(chooseHelper(providers, role, NOW)).toEqual({
+      expect(chooseHelper(providers, role, NOW, 0.5)).toEqual({
         target: {
           providerInstanceId: "claudeAgent",
           model: "claude-opus-5-5",
@@ -445,6 +445,82 @@ describe("chooseHelper", () => {
         reason: `Opus for ${role} (70% left)`,
       });
     }
+  });
+
+  it("paces each subscription against its own week without relaxing session limits", () => {
+    const helper = (
+      id: "antigravity" | "claudeAgent",
+      usedPercent: number,
+      minutesLeft = 5040,
+      session = 0,
+    ) =>
+      makeProvider(id, {
+        usageLimits: makeUsageLimits({
+          windows: [
+            makeWindow({
+              id: "weekly",
+              kind: "weekly",
+              label: "Gemini weekly",
+              windowDurationMins: 10080,
+              resetsAt: isoOffset(minutesLeft * MINUTE_MS),
+              usedPercent,
+            }),
+            makeWindow({ label: "Gemini session", usedPercent: session }),
+          ],
+        }),
+      });
+    const neon = helper("antigravity", 74);
+    const opus = helper("claudeAgent", 55);
+    expect(chooseHelper([neon, opus], "research", NOW, 0).target?.providerInstanceId).toBe(
+      "claudeAgent",
+    );
+    expect(chooseHelper([neon, helper("claudeAgent", 61)], "research", NOW, 0).target).toBeNull();
+    expect(
+      chooseHelper([helper("antigravity", 50), helper("claudeAgent", 40)], "research", NOW, 0.5)
+        .target?.providerInstanceId,
+    ).toBe("claudeAgent");
+    expect(chooseHelper([neon], "research", NOW, 0.5).reason).toContain(
+      "24 points ahead of weekly pace",
+    );
+    const slowed = helper("antigravity", 60);
+    expect(chooseHelper([slowed], "research", NOW, 0.249).target).toBeTruthy();
+    expect(chooseHelper([slowed], "research", NOW, 0.25).target).toBeNull();
+    expect(chooseHelper([helper("antigravity", 99, 60)], "research", NOW, 0.5).target).toBeTruthy();
+    expect(
+      chooseHelper([helper("antigravity", 99, 60, 80)], "research", NOW, 0.5).target,
+    ).toBeNull();
+    expect(chooseHelper([helper("antigravity", 100, 60)], "research", NOW, 0.5).target).toBeNull();
+  });
+
+  it("ignores unrelated Claude limits and preserves the reserve without a weekly clock", () => {
+    const opus = makeProvider("claudeAgent", {
+      usageLimits: makeUsageLimits({
+        windows: [
+          makeWindow({
+            id: "seven_day_fable",
+            kind: "weekly",
+            usedPercent: 100,
+            resetsAt: isoOffset(-1),
+          }),
+          makeWindow({ id: "seven_day", kind: "weekly", usedPercent: 20, resetsAt: undefined }),
+        ],
+      }),
+    });
+    expect(chooseHelper([opus], "review", NOW, 0.5).target?.providerInstanceId).toBe("claudeAgent");
+    const neon = makeProvider("antigravity", {
+      usageLimits: makeUsageLimits({
+        windows: [
+          makeWindow({
+            label: "Gemini weekly",
+            kind: "weekly",
+            usedPercent: 90,
+            resetsAt: undefined,
+            windowDurationMins: 10080,
+          }),
+        ],
+      }),
+    });
+    expect(chooseHelper([neon], "research", NOW, 0.5).target).toBeNull();
   });
 
   it("falls back when the preferred helper is at or below the 20% reserve threshold and accepts 21%", () => {
@@ -459,7 +535,7 @@ describe("chooseHelper", () => {
       }),
     });
 
-    expect(chooseHelper([neonAtReserve, opusHealthy], "test", NOW)).toEqual({
+    expect(chooseHelper([neonAtReserve, opusHealthy], "test", NOW, 0.5)).toEqual({
       target: {
         providerInstanceId: "claudeAgent",
         model: "claude-opus-5-5",
@@ -473,7 +549,7 @@ describe("chooseHelper", () => {
       }),
     });
 
-    expect(chooseHelper([neonAboveReserve, opusHealthy], "test", NOW)).toEqual({
+    expect(chooseHelper([neonAboveReserve, opusHealthy], "test", NOW, 0.5)).toEqual({
       target: {
         providerInstanceId: "antigravity",
         model: "gemini-4-neon",
@@ -495,7 +571,7 @@ describe("chooseHelper", () => {
       }),
     });
 
-    expect(chooseHelper([opusStale, neonHealthy], "implementation", NOW)).toEqual({
+    expect(chooseHelper([opusStale, neonHealthy], "implementation", NOW, 0.5)).toEqual({
       target: {
         providerInstanceId: "antigravity",
         model: "gemini-4-neon",
@@ -512,7 +588,7 @@ describe("chooseHelper", () => {
       }),
     });
 
-    expect(chooseHelper([neonApiKey, opusHealthy], "research", NOW)).toEqual({
+    expect(chooseHelper([neonApiKey, opusHealthy], "research", NOW, 0.5)).toEqual({
       target: {
         providerInstanceId: "claudeAgent",
         model: "claude-opus-5-5",
@@ -533,12 +609,12 @@ describe("chooseHelper", () => {
       }),
     });
 
-    expect(chooseHelper([codexFull, opusLow], "review", NOW)).toEqual({
+    expect(chooseHelper([codexFull, opusLow], "review", NOW, 0.5)).toEqual({
       target: null,
       reason: "Opus reserve 15%, Neon unavailable",
     });
 
-    expect(chooseHelper([codexFull], "design", NOW)).toEqual({
+    expect(chooseHelper([codexFull], "design", NOW, 0.5)).toEqual({
       target: null,
       reason: "Neon unavailable, Opus unavailable",
     });

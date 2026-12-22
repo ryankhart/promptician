@@ -88,6 +88,7 @@ import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Random from "effect/Random";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
@@ -3169,6 +3170,7 @@ const make = Effect.gen(function* () {
             candidates,
             input.role ?? "general",
             yield* Clock.currentTimeMillis,
+            yield* Random.next,
           );
           if (!route.target)
             return yield* failure("provider_unavailable", route.reason + ". Continue locally.");
