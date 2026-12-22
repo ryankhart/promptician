@@ -13129,6 +13129,8 @@
   ],
   "355c1fda8a1cc178": "Aufgabe konnte nicht eingereiht werden",
   "5ed58f4bd714f5b2": "Die Aufgabe konnte nicht im Postausgang gespeichert werden.",
+  "86bb25b6579674a2": "Live-Sprachchat im aktuellen Checkout starten?",
+  "58a45596c25e66de": "Dieser Thread und alle angeforderten Arbeiten verwenden den aktuellen Checkout. Sende zuerst eine Nachricht, um einen neuen Worktree zu erstellen.",
   "3c1159b02638d854": "Dein Entwurf konnte nicht übertragen werden.",
   "20068eefb1cc804e": "Choose where to put what you shared.",
   "e5a6480346fec1d3": "Wähle einen Basis-Branch, bevor du einen Worktree erstellst.",

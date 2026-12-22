@@ -186,6 +186,7 @@ export function ThreadHeader(props: {
   return (
     <AppBar
       title={props.title}
+      titleMarqueeKey={props.draft ? undefined : `${environmentId}:${props.gitControls.threadId}`}
       subtitle={props.subtitle}
       onBackToList={goBack}
       onCompose={props.draft ? undefined : startNewTask}

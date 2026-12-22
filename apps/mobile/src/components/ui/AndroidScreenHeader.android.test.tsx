@@ -35,7 +35,18 @@ vi.mock("@expo/ui/jetpack-compose/modifiers", () => ({
 }));
 vi.mock("expo", () => ({ requireOptionalNativeModule: () => ({}) }));
 vi.mock("react-native", () => ({
-  View: (props: { readonly children?: ReactNode }) => <div>{props.children}</div>,
+  View: (props: {
+    readonly children?: ReactNode;
+    readonly onLayout?: (event: { nativeEvent: { layout: { width: number } } }) => void;
+  }) => (
+    <div
+      ref={(node) => {
+        if (node) props.onLayout?.({ nativeEvent: { layout: { width: 360 } } });
+      }}
+    >
+      {props.children}
+    </div>
+  ),
 }));
 vi.mock("./NativeAppBar.android", () => ({
   NativeAppBar: (props: { readonly title: ReactNode }) => <header>{props.title}</header>,
@@ -66,14 +77,22 @@ function marqueeOf(line: Element) {
   );
 }
 
-function mount(title: string, subtitle: string) {
+function mount(title: string, subtitle: string, scrollTitleOnMount = false) {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const container = document.createElement("div");
   document.body.append(container);
   const root = createRoot(container);
   roots.push(root);
   const render = (nextSubtitle: string) =>
-    act(() => root.render(<AndroidScreenHeader title={title} subtitle={nextSubtitle} />));
+    act(() =>
+      root.render(
+        <AndroidScreenHeader
+          title={title}
+          subtitle={nextSubtitle}
+          scrollTitleOnMount={scrollTitleOnMount}
+        />,
+      ),
+    );
   render(subtitle);
   const tap = () => act(() => container.querySelector<HTMLElement>("[role=button]")!.click());
   const lines = () => {
@@ -82,6 +101,18 @@ function mount(title: string, subtitle: string) {
   };
   return { lines, tap, render };
 }
+
+it("scrolls only the thread title on open and leaves replay to a tap", () => {
+  const { lines, render, tap } = mount("A long thread title", "project", true);
+  const first = lines();
+  expect(marqueeOf(first.titleLine)?.run).toBe(0);
+  expect(marqueeOf(first.subtitleLine)).toBeUndefined();
+  render("Reconnecting…");
+  expect(lines().titleLine).toBe(first.titleLine);
+  expect(marqueeOf(lines().titleLine)?.run).toBe(0);
+  tap();
+  expect(marqueeOf(lines().titleLine)?.run).toBe(1);
+});
 
 it("starts one lap of each line per tap", () => {
   const { lines, tap } = mount("A long thread title", "project · branch");

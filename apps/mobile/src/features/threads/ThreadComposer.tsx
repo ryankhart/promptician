@@ -94,8 +94,12 @@ import {
   ComposerActionButton,
   ComposerInlineControl,
   ComposerToolbarRow,
+  ComposerToolbarScroller,
 } from "../../components/ComposerToolbar";
 import { formatTokens } from "@t3tools/shared/usageFormat";
+import { AndroidModelStepper } from "./AndroidModelStepper";
+import { selectThreadModel } from "../../state/thread-model-selection";
+import { rememberModelOptions } from "../../state/use-model-option-memory";
 import { ComposerModelControl } from "../../components/ComposerModelControl";
 import {
   composerStripAttachments,
@@ -168,6 +172,9 @@ const NO_NEXT_PROMPT_CHIPS: ReadonlyArray<NextPromptChip> = [];
 
 export interface ThreadComposerProps {
   readonly isDraft?: boolean;
+  readonly onDraftModelChange?:
+    | ((key: string, options: ModelSelection["options"]) => void)
+    | undefined;
   readonly onDetachedDraftSend?: (() => void) | undefined;
   readonly canOperateThread: boolean;
   readonly placeholder: string;
@@ -815,8 +822,9 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
   const lockedProviderInstanceId = props.canSwitchProvider
     ? undefined
     : currentModelSelection.instanceId;
+  const catalog = serverConfigForCwd(props.serverConfig, props.projectCwd);
   const modelOptions = buildModelOptions(
-    serverConfigForCwd(props.serverConfig, props.projectCwd),
+    catalog,
     currentModelSelection,
     lockedProviderInstanceId,
     props.selectedThread.projectId,
@@ -898,21 +906,22 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     </>
   ) : null;
 
-  const modelControl = (
-    <View className="min-w-0 shrink">
-      <ComposerModelControl
-        size={usesLargeControls ? "large" : "regular"}
-        modelOption={currentModelOption}
-        selection={currentModelSelection}
-        provider={selectedProviderStatus?.driver}
-        reportedSelection={props.reportedModelSelection}
-        prompt={draftMessage}
-        surfaceColor={composerPanel}
-        compact={!compactEditor.isExpanded}
-        onPress={openSettings}
-      />
-    </View>
-  );
+  const modelControl =
+    Platform.OS === "android" ? null : (
+      <View className="min-w-0 shrink">
+        <ComposerModelControl
+          size={usesLargeControls ? "large" : "regular"}
+          modelOption={currentModelOption}
+          selection={currentModelSelection}
+          provider={selectedProviderStatus?.driver}
+          reportedSelection={props.reportedModelSelection}
+          prompt={draftMessage}
+          surfaceColor={composerPanel}
+          compact={!compactEditor.isExpanded}
+          onPress={openSettings}
+        />
+      </View>
+    );
 
   const compactBeforeSend =
     props.compactBeforeSend && !showResumeAction && queuedEdit === null
@@ -1019,6 +1028,102 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
         />
         <TalkModeBar seatKey={composerOwnerKey} draftKey={composerDraftKey} />
 
+        {Platform.OS === "android" && !isVoiceInputPresented ? (
+          <View className="mb-1 flex-row items-center gap-1">
+            <ComposerToolbarScroller
+              fadeOpaque={composerPanel}
+              fadeTransparent={themeColorWithAlpha(composerPanel, 0)}
+            >
+              {compactControl ? (
+                <View className="rounded-full bg-subtle">{compactControl}</View>
+              ) : null}
+              {usageLimitsOffered ? (
+                <View className="rounded-full bg-subtle">
+                  <ComposerInlineControl
+                    icon="chart.bar.xaxis"
+                    label={gt`Usage limits`}
+                    showChevron={false}
+                    onPress={openUsageLimits}
+                  />
+                </View>
+              ) : null}
+              {props.serverConfig ? (
+                <View className="rounded-full bg-subtle">
+                  <ComposerInlineControl
+                    icon="folder"
+                    label={messages(msg("Choose Files"))}
+                    showChevron={false}
+                    disabled={isSubmissionLocked}
+                    onPress={() => void props.onPickDraftFiles()}
+                  />
+                </View>
+              ) : null}
+              <View className="rounded-full bg-subtle">
+                <ComposerInlineControl
+                  icon="photo"
+                  label={messages(msg("Photo Library"))}
+                  showChevron={false}
+                  disabled={isSubmissionLocked}
+                  onPress={() => void props.onPickDraftMedia("library")}
+                />
+              </View>
+              <View className="rounded-full bg-subtle">
+                <ComposerInlineControl
+                  icon="camera"
+                  label={messages(msg("Take Photo"))}
+                  showChevron={false}
+                  disabled={isSubmissionLocked}
+                  onPress={() => void props.onPickDraftMedia("camera")}
+                />
+              </View>
+              <View className="rounded-full bg-subtle">
+                <ComposerInlineControl
+                  icon="gearshape"
+                  label={gt`Settings`}
+                  showChevron={false}
+                  onPress={openSettings}
+                />
+              </View>
+            </ComposerToolbarScroller>
+            <AndroidModelStepper
+              config={catalog}
+              models={modelOptions}
+              current={currentModelOption}
+              selection={currentModelSelection}
+              reported={props.reportedModelSelection}
+              prompt={draftMessage}
+              disabled={isSubmissionLocked || !props.canOperateThread || modelUnavailable}
+              onSettings={openSettings}
+              onSelect={(option, selection) => {
+                if (
+                  option.supportedRuntimeModes &&
+                  !option.supportedRuntimeModes.includes(props.selectedThread.runtimeMode) &&
+                  option !== currentModelOption
+                ) {
+                  openSettings();
+                  return;
+                }
+                if (props.isDraft) {
+                  props.onDraftModelChange?.(option.key, selection.options);
+                  return;
+                }
+                rememberModelOptions(
+                  selection.instanceId,
+                  selection.model,
+                  selection.options ?? [],
+                );
+                selectThreadModel(
+                  {
+                    environmentId: props.environmentId,
+                    threadId: props.selectedThread.id,
+                    draftKey: composerDraftKey,
+                  },
+                  selection,
+                );
+              }}
+            />
+          </View>
+        ) : null}
         <ComposerSurface
           animateLayout={false}
           style={{
@@ -1259,14 +1364,16 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                   compactEditor.isExpanded ? { flex: 1, justifyContent: "flex-end" } : undefined
                 }
               >
-                <Animated.View
-                  key={compactEditor.isExpanded ? "expanded" : "compact"}
-                  className="min-w-0 shrink flex-row items-center"
-                  entering={compactEditor.toolbarControlsEntering}
-                >
-                  {compactControl}
-                  {modelControl}
-                </Animated.View>
+                {Platform.OS !== "android" ? (
+                  <Animated.View
+                    key={compactEditor.isExpanded ? "expanded" : "compact"}
+                    className="min-w-0 shrink flex-row items-center"
+                    entering={compactEditor.toolbarControlsEntering}
+                  >
+                    {compactControl}
+                    {modelControl}
+                  </Animated.View>
+                ) : null}
                 <ComposerDictationStartAction
                   ref={dictationStartRef}
                   size={usesLargeControls ? "large" : "regular"}
@@ -1290,7 +1397,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                       !props.canOperateThread ||
                       (props.isDraft === true &&
                         props.liveVoiceActive !== true &&
-                        sendBlockedReason !== null)
+                        (pendingPastedTextAttachmentCount > 0 || attachmentBlockReason !== null))
                     }
                     onPress={props.onStartLiveVoice}
                   />

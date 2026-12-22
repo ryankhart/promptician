@@ -101,6 +101,7 @@ import { armPendingLiveVoiceStart } from "../live-voice/liveVoiceLaunch";
 import { startOpeningEnvironmentThread } from "../../state/threads";
 import {
   resolveNewTaskBranchLabel,
+  resolveNewTaskLocalWorkspaceSelection,
   resolveNewTaskWorkspaceLabel,
 } from "./new-task-context-presentation";
 import {
@@ -787,10 +788,11 @@ export function NewTaskDraftScreen(props: {
     return message.messageId;
   }
 
-  async function handleStartLiveVoice(): Promise<void> {
+  const handleStartLiveVoice = async (useCurrentCheckout = false): Promise<void> => {
     const selectedProject = flow.selectedProject;
     const draftKey = flow.draftKey;
     if (
+      !navigation.isFocused() ||
       startingLiveVoice ||
       !selectedProject ||
       !draftKey ||
@@ -813,7 +815,24 @@ export function NewTaskDraftScreen(props: {
       ) ?? flow.selectedModel;
     if (!modelSelection) return;
     const workspaceSelection = flow.resolveWorkspaceSelection(draft.workspaceSelection);
-    if (workspaceSelection.mode !== "local") return;
+    // Only a first message can launch a new worktree. Never silently put
+    // spoken work in the current checkout or reuse the requested base ref.
+    if (workspaceSelection.mode === "worktree" && !useCurrentCheckout) {
+      Dialog.confirm({
+        title: gt`Start live voice in the current checkout?`,
+        message: gt`This thread and any work you request will use the current checkout. To create a new worktree, send a message first.`,
+        confirmText: gt`Start live voice`,
+        onConfirm: () => void handleStartLiveVoice(true),
+      });
+      return;
+    }
+    const workspace =
+      workspaceSelection.mode === "worktree"
+        ? resolveNewTaskLocalWorkspaceSelection({
+            branches: flow.availableBranches,
+            projectCwd: selectedProject.workspaceRoot,
+          })
+        : workspaceSelection;
     setStartingLiveVoice(true);
     const created = await createPersistedLiveVoiceThread({
       environmentId: selectedProject.environmentId,
@@ -821,8 +840,8 @@ export function NewTaskDraftScreen(props: {
       threadId: ThreadId.make(creationMetadata.threadId),
       modelSelection,
       runtimeMode: flow.runtimeMode,
-      branch: workspaceSelection.branch ?? null,
-      worktreePath: workspaceSelection.worktreePath ?? null,
+      branch: workspace.branch ?? null,
+      worktreePath: workspace.worktreePath ?? null,
     });
     if (!created.ok) {
       setStartingLiveVoice(false);
@@ -872,7 +891,7 @@ export function NewTaskDraftScreen(props: {
         submittedThreadParams(String(selectedProject.environmentId), String(created.threadId)),
       ),
     );
-  }
+  };
 
   // Keep the current surface until the local draft selection is ready. Publishing
   // an empty loading surface here flashes between two already-cached threads.
@@ -1263,14 +1282,15 @@ export function NewTaskDraftScreen(props: {
         }
         draftMode={{
           content: heroViewport,
+          onModelChange: flow.setSelectedModelKey,
           controls: draftControls,
           editorRef: promptInputRef,
           sendDetached: () => void handleStart(false),
           sendBlockedReason: setupBlockReason,
           interactionLocked: isComposerInteractionLocked,
-          ...(!startsNewWorktree &&
-          canOperate &&
+          ...(canOperate &&
           environmentConnected &&
+          selectedEnvironmentServerConfig &&
           !cloneBlocksStart &&
           isIncomingShareReady &&
           !isImportingShare
