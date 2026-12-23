@@ -86,6 +86,7 @@ import {
 import { useMobileNavigationTheme } from "./lib/useMobileNavigationTheme";
 import { installUiRuntimeMemoryWarningGc } from "./lib/useUiRuntimeMemoryWarningGc";
 import { SubscriptionUsageCoordinator } from "./widgets/SubscriptionUsageCoordinator";
+import { AndroidWidgetData } from "./widgets/AndroidWidgetData";
 import { ForegroundThreadSync } from "./features/threads/ForegroundThreadSync";
 import { ConnectDeviceApprovalCoordinator } from "./features/connection/ConnectDeviceApprovalCoordinator";
 import { installSubscriptionUsageRefresh } from "./widgets/useSubscriptionUsage";
@@ -349,6 +350,7 @@ function AppContent() {
       <QuickActionsLanguage />
       <VoiceBriefingsCoordinator />
       <SubscriptionUsageCoordinator />
+      {Platform.OS === "android" ? <AndroidWidgetData /> : null}
       <ForegroundThreadSync />
       <ConnectDeviceApprovalCoordinator />
       <GestureHandlerRootView

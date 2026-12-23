@@ -65,6 +65,12 @@ available. Tap the name for favorites and full settings. **Usage limits**
 appears beside the model when available. Use **+** beside the text field
 to attach files or photos.
 
+### Android home screen widgets
+
+Long-press the home screen and open **Widgets → Promptician**. **Subscription Limits** lets you select and order the limits your accounts report. **Needs Your Attention** filters requests and unread results by project and environment. **System Monitor** follows one computer, even when you switch computers in the app. Add a second copy to watch another PC.
+
+Open Promptician to refresh the readings. Choose **Settings → Appearance → Widget defaults** to set the theme and layout for all widgets, or override either setting when configuring a widget.
+
 ### Take turns with local Android emulators
 
 On Windows, the Device panel can use Emulator Turns to queue a local Android emulator before starting or attaching to it. Install the queue at `~/Projects/emulator-turns`, create the empty file `~/.emulator-turns/promptician.enabled`, and restart the server. Shutting down the device returns the turn. Closing the panel alone leaves it running.

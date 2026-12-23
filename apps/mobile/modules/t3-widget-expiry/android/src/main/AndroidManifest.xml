@@ -1,6 +1,22 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
   <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
   <application>
+    <activity android:name="expo.modules.t3widgetexpiry.DashboardDefaults" android:exported="false" android:theme="@android:style/Theme.Material.NoActionBar" />
+    <activity android:name="expo.modules.t3widgetexpiry.DashboardConfig" android:exported="true" android:theme="@android:style/Theme.Material.NoActionBar">
+      <intent-filter><action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" /></intent-filter>
+    </activity>
+    <receiver android:name="expo.modules.t3widgetexpiry.LimitsProvider" android:exported="false" android:label="Subscription Limits">
+      <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/dashboard_limits" />
+    </receiver>
+    <receiver android:name="expo.modules.t3widgetexpiry.AttentionProvider" android:exported="false" android:label="Needs Your Attention">
+      <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/dashboard_attention" />
+    </receiver>
+    <receiver android:name="expo.modules.t3widgetexpiry.MonitorProvider" android:exported="false" android:label="System Monitor">
+      <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/dashboard_monitor" />
+    </receiver>
     <receiver android:name="expo.modules.t3widgetexpiry.WidgetExpiryReceiver" android:exported="false">
       <intent-filter>
         <action android:name="android.intent.action.BOOT_COMPLETED" />

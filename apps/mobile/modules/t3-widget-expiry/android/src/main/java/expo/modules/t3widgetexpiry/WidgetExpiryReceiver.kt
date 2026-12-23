@@ -31,6 +31,10 @@ class WidgetExpiryReceiver : BroadcastReceiver() {
   }
 
   private fun refresh(context: Context, name: String) {
+    if (name == "Dashboard") {
+      Dashboard.refresh(context)
+      return
+    }
     val provider = providerComponent(context, name)
     val ids = AppWidgetManager.getInstance(context).getAppWidgetIds(provider)
     if (ids.isNotEmpty()) {

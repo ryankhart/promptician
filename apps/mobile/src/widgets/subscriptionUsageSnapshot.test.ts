@@ -11,6 +11,8 @@ import {
   type UsageLimitSourceSnapshot,
 } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
+import { collectLimitAccounts } from "@t3tools/shared/usageLimits";
+import { dashboardAccounts } from "./dashboardAccounts";
 import { buildSubscriptionUsageSnapshot } from "./subscriptionUsageSnapshot";
 
 const checkedAt = "2026-09-05T12:00:00.000Z";
@@ -51,6 +53,29 @@ function presentations(providers: readonly ServerProvider[] = [provider()]) {
 }
 
 describe("subscription widget snapshots", () => {
+  it("keeps the five-hour bar for Codex Plus only when reported and omits it on Pro", () => {
+    const accounts = collectLimitAccounts(presentations());
+    const weekly = { ...window, id: "weekly", kind: "weekly" } as const;
+    const plans = [
+      "ChatGPT Plus Subscription",
+      "ChatGPT Pro 100 Subscription",
+      "ChatGPT Pro 200 Subscription",
+    ];
+    const filtered = dashboardAccounts(
+      plans.flatMap((plan) =>
+        accounts.map((account) => ({
+          ...account,
+          plan,
+          limits: { ...account.limits, windows: [window, weekly] },
+        })),
+      ),
+    );
+    expect(filtered.map((a) => a.limits.windows.map((w) => w.kind))).toEqual([
+      ["session", "weekly"],
+      ["weekly"],
+      ["weekly"],
+    ]);
+  });
   it("uses provider data and its observation time without exposing account emails", () => {
     const snapshot = buildSubscriptionUsageSnapshot(
       presentations([provider({ displayName: "private@example.com" })]),

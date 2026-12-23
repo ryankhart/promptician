@@ -17,11 +17,13 @@ const EMPTY_UNFINISHED: ReadonlyArray<UnfinishedBallot> = [];
 const unfinishedCache = new Map<string, ReadonlyArray<UnfinishedBallot>>();
 
 const unfinishedListeners = new Map<string, Set<() => void>>();
+const unfinishedIndexListeners = new Set<() => void>();
+const UNFINISHED_PREFIX = "ballot-unfinished-v1:";
 
 const noopUnsubscribe = () => {};
 
 function unfinishedBallotsKey(environmentId: string, threadId: string): string {
-  return "ballot-unfinished-v1:" + JSON.stringify([environmentId, threadId]);
+  return UNFINISHED_PREFIX + JSON.stringify([environmentId, threadId]);
 }
 
 export function ballotTitleFromFileName(name: string): string {
@@ -29,9 +31,38 @@ export function ballotTitleFromFileName(name: string): string {
 }
 
 function notifyUnfinished(listKey: string): void {
+  for (const listener of unfinishedIndexListeners) listener();
   for (const listener of unfinishedListeners.get(listKey) ?? []) {
     listener();
   }
+}
+
+export function subscribeUnfinishedIndex(
+  publish: (value: ReadonlyMap<string, ReadonlyArray<UnfinishedBallot>>) => void,
+) {
+  function update() {
+    const result = new Map<string, ReadonlyArray<UnfinishedBallot>>();
+    for (const [key, ballots] of unfinishedCache) {
+      if (!ballots.length) continue;
+      const [environmentId, threadId] = JSON.parse(key.slice(UNFINISHED_PREFIX.length));
+      result.set(`${environmentId}:${threadId}`, ballots);
+    }
+    publish(result);
+  }
+  unfinishedIndexListeners.add(update);
+  void queue
+    .run(async () => {
+      const { Storage } = await import("expo-sqlite/kv-store");
+      for (const key of await Storage.getAllKeysAsync()) {
+        if (!unfinishedIndexListeners.has(update)) return;
+        if (key.startsWith(UNFINISHED_PREFIX)) await loadUnfinishedLocked(key);
+      }
+      if (unfinishedIndexListeners.has(update)) update();
+    })
+    .catch(() => console.warn("Could not read unfinished ballots for the widget."));
+  return () => {
+    unfinishedIndexListeners.delete(update);
+  };
 }
 
 async function loadUnfinishedLocked(listKey: string): Promise<ReadonlyArray<UnfinishedBallot>> {

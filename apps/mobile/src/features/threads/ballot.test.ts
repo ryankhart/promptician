@@ -31,12 +31,14 @@ import {
   recordBallotDraft,
   resetBallotDraftsMemoryForTest,
   subscribeDraft,
+  subscribeUnfinishedIndex,
   writeDraft,
 } from "./ballotDrafts";
 
 const kvRows = new Map<string, string>();
 vi.mock("expo-sqlite/kv-store", () => ({
   Storage: {
+    getAllKeysAsync: async () => [...kvRows.keys()],
     getItemAsync: async (key: string) => kvRows.get(key) ?? null,
     setItemAsync: async (key: string, value: string) => {
       kvRows.set(key, value);
@@ -68,6 +70,26 @@ it("reads the last edit on immediate remount and keeps other ballot views isolat
 });
 
 describe("unfinished ballot resume list", () => {
+  it("finds persisted widget ballots before their threads are opened and follows edits", async () => {
+    kvRows.clear();
+    resetBallotDraftsMemoryForTest();
+    recordBallotDraft("pc", "older", { attachmentId: "one", title: "Older ballot" });
+    await flushBallotDrafts();
+    resetBallotDraftsMemoryForTest();
+    let ids: string[] = [];
+    const stop = subscribeUnfinishedIndex((index) => {
+      ids = [...index.keys()];
+    });
+    try {
+      await flushBallotDrafts();
+      expect(ids).toEqual(["pc:older"]);
+      recordBallotDraft("pc", "new", { attachmentId: "two", title: "Another ballot" });
+      await flushBallotDrafts();
+      expect(ids).toEqual(["pc:older", "pc:new"]);
+    } finally {
+      stop();
+    }
+  });
   it("persists per-thread entries in SQLite, tracks Done, clears only matching sends, and preserves autosave", async () => {
     kvRows.clear();
     resetBallotDraftsMemoryForTest();

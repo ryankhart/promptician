@@ -1,0 +1,8 @@
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:initialLayout="@layout/dashboard"
+    android:minWidth="250dp" android:minHeight="130dp"
+    android:minResizeWidth="200dp" android:minResizeHeight="80dp"
+    android:targetCellWidth="4" android:targetCellHeight="2"
+    android:updatePeriodMillis="1800000" android:resizeMode="horizontal|vertical"
+    android:configure="expo.modules.t3widgetexpiry.DashboardConfig"
+    android:widgetFeatures="reconfigurable" android:widgetCategory="home_screen" />

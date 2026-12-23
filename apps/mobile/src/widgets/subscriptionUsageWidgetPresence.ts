@@ -9,6 +9,7 @@ import {
 const SUBSCRIPTION_USAGE_WIDGET_NAME = "SubscriptionUsage";
 
 interface AndroidWidgetExpiryNativeModule {
+  readonly dashboardKinds?: () => readonly string[];
   readonly hasInstalledWidget?: (name: string) => boolean;
 }
 
@@ -41,7 +42,8 @@ async function checkSubscriptionUsageWidgetInstalled(): Promise<boolean> {
     ...(hasAndroidCheck && androidModule !== null
       ? {
           checkAndroid: () =>
-            androidModule.hasInstalledWidget?.(SUBSCRIPTION_USAGE_WIDGET_NAME) ?? true,
+            androidModule.dashboardKinds?.().includes("limits") ||
+            (androidModule.hasInstalledWidget?.(SUBSCRIPTION_USAGE_WIDGET_NAME) ?? true),
         }
       : {}),
     ...(hasIosCheck && iosModule !== null

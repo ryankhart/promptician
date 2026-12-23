@@ -1,4 +1,5 @@
 import { useGT } from "gt-react-native";
+import { requireOptionalNativeModule } from "expo";
 import { Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -9,10 +10,16 @@ import { TerminalAppearanceSection } from "./appearance/sections/TerminalAppeara
 import { TextAppearanceSection } from "./appearance/sections/TextAppearanceSection";
 import { ThemeAppearanceSection } from "./appearance/sections/ThemeAppearanceSection";
 import { SettingsScreen } from "./components/SettingsScreen";
+import { SettingsSection } from "./components/SettingsSection";
+import { SettingsRow } from "./components/SettingsRow";
 
 export function SettingsAppearanceRouteScreen() {
   const gt = useGT();
   const insets = useSafeAreaInsets();
+  const widgets =
+    Platform.OS === "android"
+      ? requireOptionalNativeModule<{ openWidgetDefaults?: () => void }>("T3WidgetExpiry")
+      : null;
 
   return (
     <SettingsScreen title={gt`Appearance`}>
@@ -26,6 +33,15 @@ export function SettingsAppearanceRouteScreen() {
         }}
       >
         <ThemeAppearanceSection />
+        {widgets?.openWidgetDefaults ? (
+          <SettingsSection title={gt`Home screen`}>
+            <SettingsRow
+              icon="gearshape"
+              label={gt`Widget defaults`}
+              onPress={() => widgets.openWidgetDefaults?.()}
+            />
+          </SettingsSection>
+        ) : null}
         {Platform.OS === "android" ? <AndroidNavigationAppearanceSection /> : null}
         <TextAppearanceSection />
         <CodeAppearanceSection />
