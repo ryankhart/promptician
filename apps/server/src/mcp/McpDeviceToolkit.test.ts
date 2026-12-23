@@ -613,6 +613,21 @@ describe("device targeting across hosts", () => {
     ),
   );
 
+  it.effect("closes the running serial when given the emulator name", () => {
+    const running = session("local", "emulator-5600", "android");
+    return run(
+      [running],
+      ({ call, closed }) =>
+        Effect.gen(function* () {
+          expect(
+            (yield* call("device_close", { hostId: "local", deviceId: "Pixel_10" })).isError,
+          ).toBe(false);
+          expect(closed).toEqual([{ hostId: "local", deviceId: running.deviceId }]);
+        }),
+      { locateSession: () => Effect.succeedSome(running) },
+    );
+  });
+
   it.effect("closes an open device on its host and treats an unopened one as closed", () =>
     run([session("mac-mini", "MAC-UDID", "ios")], ({ closed, call }) =>
       Effect.gen(function* () {

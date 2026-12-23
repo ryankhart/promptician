@@ -73,7 +73,7 @@ Open Promptician to refresh the readings. Choose **Settings → Appearance → W
 
 ### Take turns with local Android emulators
 
-On Windows, the Device panel can use Emulator Turns to queue a local Android emulator before starting or attaching to it. Install the queue at `~/Projects/emulator-turns`, create the empty file `~/.emulator-turns/promptician.enabled`, and restart the server. Shutting down the device returns the turn. Closing the panel alone leaves it running.
+On Windows, the Device panel can use Emulator Turns to queue a local Android emulator before starting or attaching to it. Install the queue at `~/Projects/emulator-turns`, create the empty file `~/.emulator-turns/promptician.enabled`, and restart the server. Shutting down the device returns the turn. Closing the panel alone leaves it running. Agents can use the same emulator name to open the panel, take screenshots and close the panel, even after Android assigns a serial number.
 
 ### Answer questions while reading earlier messages
 

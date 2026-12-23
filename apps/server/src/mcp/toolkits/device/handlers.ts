@@ -447,17 +447,22 @@ const handlers = {
     Effect.gen(function* () {
       const scope = yield* requireDeviceAccess;
       const devices = yield* DeviceService.DeviceService;
-      const deviceId = input.deviceId;
+      const requestedId = input.deviceId;
       const inputHostId =
         input.hostId === undefined
           ? undefined
           : yield* resolveHostId((yield* devices.state).hosts, input.hostId);
       const open =
-        deviceId === undefined
+        requestedId === undefined
           ? Option.none()
           : yield* devices
-              .locateSession({ threadId: scope.thread.threadId, deviceId, hostId: inputHostId })
+              .locateSession({
+                threadId: scope.thread.threadId,
+                deviceId: requestedId,
+                hostId: inputHostId,
+              })
               .pipe(mapLocateErrors);
+      const deviceId = Option.isSome(open) ? open.value.deviceId : requestedId;
       const hostId = Option.isSome(open) ? open.value.hostId : inputHostId;
       yield* devices.close({
         threadId: scope.thread.threadId,

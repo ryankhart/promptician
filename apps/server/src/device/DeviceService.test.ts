@@ -493,8 +493,18 @@ describe("device setup consent", () => {
         deviceId: "Pixel_API_35",
         platform: "android",
       });
+      const byName = yield* service.locateSession({
+        threadId,
+        hostId: LOCAL_DEVICE_HOST_ID,
+        deviceId: DeviceId.make("Pixel_API_35"),
+      });
+      expect(byName).toEqual(Option.some(session));
       yield* service.open({ threadId, deviceId: session.deviceId, platform: "android" });
-      yield* service.close({ threadId, shutdown: true });
+      yield* service.close({
+        threadId,
+        deviceId: Option.getOrThrow(byName).deviceId,
+        shutdown: true,
+      });
       expect(queueCalls).toEqual([
         "wait Pixel_API_35 thread-1",
         "wait Pixel_API_35 thread-1",
@@ -1690,6 +1700,11 @@ describe("locating a device id across hosts", () => {
             deviceId: DeviceId.make("T3_Agent_Fold_API37"),
             platform: "android",
           });
+          const alias = { hostId: "mac-mini", deviceId: DeviceId.make("T3_Agent_Fold_API37") };
+          expect(yield* service.locateSession({ threadId, ...alias })).toEqual(Option.some(opened));
+          expect(
+            yield* service.locateSession({ threadId: ThreadId.make("another-thread"), ...alias }),
+          ).toEqual(Option.none());
           expect(opened).toMatchObject({
             hostId: "mac-mini",
             deviceId: "emulator-5554",
@@ -1731,6 +1746,35 @@ describe("locating a device id across hosts", () => {
               })
               .pipe(Effect.flip),
           ).toMatchObject({ _tag: "DeviceNotFoundError" });
+          const serial = DeviceId.make("emulator-5554");
+          const local = yield* service.open({
+            threadId,
+            hostId: LOCAL_DEVICE_HOST_ID,
+            deviceId: serial,
+            platform: "android",
+          });
+          expect(yield* service.locateSession({ threadId, deviceId })).toEqual(Option.none());
+          const remote = yield* service.open({
+            threadId,
+            hostId: "mac-mini",
+            deviceId,
+            platform: "android",
+          });
+          expect(
+            yield* service.locateSession({ threadId, deviceId }).pipe(Effect.flip),
+          ).toMatchObject({
+            _tag: "DeviceHostAmbiguousError",
+          });
+          expect(yield* service.locateSession({ threadId, hostId: "mac-mini", deviceId })).toEqual(
+            Option.some(remote),
+          );
+          expect(
+            yield* service.locateSession({
+              threadId,
+              hostId: LOCAL_DEVICE_HOST_ID,
+              deviceId: serial,
+            }),
+          ).toEqual(Option.some(local));
         }),
     ),
   );

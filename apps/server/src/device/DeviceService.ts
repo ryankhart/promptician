@@ -1383,12 +1383,23 @@ export const makeWithHosts = Effect.fn("DeviceService.makeWithHosts")(function* 
     "DeviceService.locateSession",
   )(function* (input) {
     const { state } = yield* SynchronizedRef.get(stateRef);
-    return yield* locate(
-      state,
-      input,
-      state.sessions.filter(
-        (session) => session.threadId === input.threadId && session.deviceId === input.deviceId,
-      ),
+    const sessions = state.sessions.filter((session) => session.threadId === input.threadId);
+    const exact = sessions.filter((session) => session.deviceId === input.deviceId);
+    if (exact.some((session) => input.hostId === undefined || session.hostId === input.hostId)) {
+      return yield* locate(state, input, exact);
+    }
+    const aliases = sessions.filter((session) => {
+      if (session.platform !== "android") return false;
+      const device = findDevice(state, session.hostId, session.deviceId);
+      return device?.booted && !device.physical && device.name === input.deviceId;
+    });
+    // Resolve host ambiguity before discarding names shared by multiple emulators on one host.
+    const located = yield* locate(state, input, [...exact, ...aliases]);
+    return Option.filter(
+      located,
+      (session) =>
+        findDeviceOrBootedAvd(state, session.hostId, input.deviceId, session.platform)?.id ===
+        session.deviceId,
     );
   });
 
