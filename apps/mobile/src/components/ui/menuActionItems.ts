@@ -93,3 +93,8 @@ export function menuPopupEntries(
       : [{ action }],
   );
 }
+
+export function selectMenuItem(items: ReadonlyArray<AppBarMenuItem>, id: string) {
+  const action = findAppBarMenuItem(items, id);
+  if (action && !action.disabled) action.onPress();
+}

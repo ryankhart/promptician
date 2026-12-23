@@ -14,6 +14,7 @@ const useIsFocusedMock = vi.fn<() => boolean>(() => {
 vi.mock("@react-navigation/native", () => ({
   useIsFocused: () => useIsFocusedMock(),
 }));
+vi.mock("./AppSymbol.android", () => ({ SymbolView: () => null }));
 vi.mock("./AndroidScreenHeader.android", () => ({
   AndroidScreenHeader: (props: { readonly title: string }) => <h1>{props.title}</h1>,
 }));

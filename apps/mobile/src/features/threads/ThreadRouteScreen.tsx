@@ -682,7 +682,13 @@ function ThreadRouteHeader(
     : null;
   const subtitle =
     statusLabel ?? [projectTitle, environmentLabel, originLabel].filter(Boolean).join(" · ");
-  return <OpenThreadHeader {...headerProps} subtitle={subtitle} />;
+  return (
+    <OpenThreadHeader
+      {...headerProps}
+      subtitle={subtitle}
+      projectInfo={{ projectTitle, environmentLabel, statusLabel }}
+    />
+  );
 }
 
 function ThreadRouteContent(

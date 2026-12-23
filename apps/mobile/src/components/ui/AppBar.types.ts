@@ -104,6 +104,13 @@ export interface AppBarProps {
   readonly titleContent?: ReactNode;
   /** Android: scroll a clipped title once when this item opens. */
   readonly titleMarqueeKey?: string | undefined;
+  readonly androidProjectMenu?:
+    | {
+        readonly title: string;
+        readonly status: string | null;
+        readonly items: ReadonlyArray<AppBarMenuItem>;
+      }
+    | undefined;
   readonly subtitle?: string | null;
   readonly actions?: ReadonlyArray<AppBarAction>;
   /**

@@ -1,3 +1,4 @@
+import { Platform } from "react-native";
 import { useGT, useMessages } from "gt-react-native";
 import { useAtomValue } from "@effect/atom-react";
 import { AuthOrchestrationOperateScope, EnvironmentId } from "@t3tools/contracts";
@@ -31,26 +32,11 @@ function menuIcon(icon: AppSymbolName): string | undefined {
   return typeof icon === "string" ? icon : icon.android;
 }
 
-/** One "More" menu: plain items first, then each tool menu as a submenu, then the thread's actions. */
-function overflowMenu(
-  items: ReadonlyArray<AppBarMenuItem>,
-  submenus: ReadonlyArray<AppBarMenu>,
-  threadItems: ReadonlyArray<AppBarMenuItem>,
-): AppBarMenu[] {
-  const all: AppBarMenuItem[] = [
-    ...items,
-    ...submenus.map((menu) => ({
-      id: `submenu:${menu.title}`,
-      title: menu.title,
-      icon: menuIcon(menu.icon),
-      items: menu.items,
-    })),
-    ...threadItems,
-  ];
+function overflowMenu(title: string, all: ReadonlyArray<AppBarMenuItem>): AppBarMenu[] {
   if (all.length === 0) return [];
   return [
     {
-      title: "More options",
+      title,
       icon: { ios: "ellipsis.circle", android: "more_vert" },
       separateBackground: false,
       items: all,
@@ -61,6 +47,11 @@ function overflowMenu(
 export function ThreadHeader(props: {
   readonly title: string;
   readonly subtitle: string;
+  readonly projectInfo?: {
+    readonly projectTitle: string | null;
+    readonly environmentLabel: string | null;
+    readonly statusLabel: string | null;
+  };
   readonly gitControls: ThreadGitControlsProps;
   readonly onReturnToThread?: () => void;
   readonly draft?: boolean;
@@ -103,7 +94,7 @@ export function ThreadHeader(props: {
   const settleAction: AppBarAction[] = props.settle
     ? [
         {
-          accessibilityLabel: props.settle.settled ? "Un-settle thread" : "Settle thread",
+          accessibilityLabel: props.settle.settled ? gt`Un-settle` : gt`Settle`,
           // Filled once settled; Android's plain "checkmark.circle.fill" maps to the outline.
           icon: props.settle.settled
             ? { ios: "checkmark.circle.fill", android: "check_circle" }
@@ -150,12 +141,16 @@ export function ThreadHeader(props: {
   }
   const toolMenus = [gitMenu, terminalMenu].filter((menu): menu is AppBarMenu => menu !== null);
   const threadMenuItems = props.threadMenuItems ?? [];
-  // Phones: the title needs the room, so files, Git, the terminal and the thread's actions share
-  // one overflow menu so Settle and machine load stay visible.
   const collapseTools = layout.variant === "compact";
-  const actions = collapseTools
-    ? [...settleAction, ...devinActions, resourceStatsAction]
-    : [...settleAction, ...fileActions, ...devinActions, resourceStatsAction];
+  const project =
+    Platform.OS === "android" && collapseTools && !layout.usesSplitView
+      ? props.projectInfo
+      : undefined;
+  const actions = project
+    ? [resourceStatsAction, ...settleAction]
+    : collapseTools
+      ? [...settleAction, ...devinActions, resourceStatsAction]
+      : [...settleAction, ...fileActions, ...devinActions, resourceStatsAction];
   const status = props.gitControls.gitStatus;
   const push = status?.pushDestination;
   const destination: AppBarMenuItem[] = [];
@@ -176,39 +171,72 @@ export function ThreadHeader(props: {
       onPress: () => {},
     });
   }
-  const menus = collapseTools
-    ? overflowMenu(
-        [
-          ...destination,
-          ...fileActions.map((action) => ({
-            id: "open-files",
-            title: action.accessibilityLabel === "Close files" ? "Close files" : "Files",
+  const tools: AppBarMenuItem[] = [
+    ...destination,
+    ...fileActions.map((action) => ({
+      id: "open-files",
+      title: filesVisible ? action.accessibilityLabel : gt`Files`,
+      icon: menuIcon(action.icon),
+      selected: action.selected,
+      disabled: action.disabled,
+      onPress: action.onPress,
+    })),
+    ...toolMenus.map((menu) => ({
+      id: "submenu:" + menu.title,
+      title: menu.title,
+      icon: menuIcon(menu.icon),
+      items: menu.items,
+    })),
+  ];
+  const projectMenu = project
+    ? {
+        title: project.projectTitle ?? gt`No project`,
+        status: project.statusLabel,
+        items: [
+          {
+            id: "thread-project-machine",
+            title:
+              project.environmentLabel ||
+              serverConfig?.environment.label ||
+              resourceStatsAction.accessibilityLabel,
+            subtitle: resourceStatsAction.accessibilityLabel,
+            icon: "desktopcomputer",
+            disabled: resourceStatsAction.disabled,
+            onPress: resourceStatsAction.onPress,
+          },
+          ...tools,
+          ...devinActions.map((action) => ({
+            id: "open-devin",
+            title: action.accessibilityLabel,
             icon: menuIcon(action.icon),
-            selected: action.selected,
             disabled: action.disabled,
             onPress: action.onPress,
           })),
         ],
-        toolMenus,
-        threadMenuItems,
-      )
-    : [
-        ...toolMenus,
-        ...(destination.length > 0 || threadMenuItems.length > 0
-          ? [
-              {
-                title: "Thread actions",
-                icon: { ios: "ellipsis.circle", android: "more_vert" } as const,
-                separateBackground: false,
-                items: [...destination, ...threadMenuItems],
-              },
-            ]
-          : []),
-      ];
+      }
+    : undefined;
+  const menus = project
+    ? overflowMenu(gt`More`, threadMenuItems)
+    : collapseTools
+      ? overflowMenu(gt`More`, [...tools, ...threadMenuItems])
+      : [
+          ...toolMenus,
+          ...(destination.length > 0 || threadMenuItems.length > 0
+            ? [
+                {
+                  title: gt`Actions`,
+                  icon: { ios: "ellipsis.circle", android: "more_vert" } as const,
+                  separateBackground: false,
+                  items: [...destination, ...threadMenuItems],
+                },
+              ]
+            : []),
+        ];
 
   return (
     <AppBar
       title={props.title}
+      androidProjectMenu={projectMenu}
       titleMarqueeKey={props.draft ? undefined : `${environmentId}:${props.gitControls.threadId}`}
       subtitle={props.subtitle}
       onBackToList={goBack}

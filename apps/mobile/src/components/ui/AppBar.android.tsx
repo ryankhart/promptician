@@ -1,3 +1,4 @@
+import { AndroidThreadBar } from "./AndroidThreadBar.android";
 import { useGT } from "gt-react-native";
 import { type RefObject, use, useRef, useState } from "react";
 import { Keyboard, type TextInputInstance, View } from "react-native";
@@ -15,14 +16,9 @@ import { AndroidAnchoredMenu } from "./AndroidAnchoredMenu.android";
 import { ScreenHeaderButton } from "./ScreenHeaderButton.android";
 import { Button } from "./Button";
 import { SearchField } from "./SearchField";
-import { findAppBarMenuItem, menuActionsFromAppBarItems } from "./menuActionItems";
-import type { AppBarMenuItem, AppBarProps, AppBarSearch } from "./AppBar.types";
+import { selectMenuItem, menuActionsFromAppBarItems } from "./menuActionItems";
+import type { AppBarProps, AppBarSearch } from "./AppBar.types";
 import { useHasWorkspaceAppBar, WorkspaceAppBar } from "./WorkspaceAppBar.android";
-
-function selectMenuItem(items: ReadonlyArray<AppBarMenuItem>, id: string) {
-  const action = findAppBarMenuItem(items, id);
-  if (action && !action.disabled) action.onPress();
-}
 
 interface SearchState {
   readonly searching: boolean;
@@ -191,6 +187,22 @@ function AppBarView(props: AppBarProps & { readonly searchState?: SearchState })
         optionsVersion={props.optionsVersion}
       />
     );
+  if (props.androidProjectMenu) {
+    return (
+      <>
+        {options}
+        <AndroidThreadBar
+          key={props.titleMarqueeKey}
+          title={props.title}
+          subtitle={props.subtitle}
+          project={props.androidProjectMenu}
+          onBack={props.onBack}
+          actions={actions ?? []}
+          menus={props.menus ?? []}
+        />
+      </>
+    );
+  }
   const header = (
     <AndroidScreenHeader
       key={props.titleMarqueeKey}
