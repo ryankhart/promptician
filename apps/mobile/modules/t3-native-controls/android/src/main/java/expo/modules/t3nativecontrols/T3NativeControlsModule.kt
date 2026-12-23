@@ -43,7 +43,7 @@ class T3NativeControlsModule : Module() {
     Events("onLiveVoiceVolume")
     Function("liveVoiceVolume") {
       val audio = requireNotNull(appContext.reactContext).getSystemService(AudioManager::class.java)
-      mediaLevel(requireNotNull(audio))
+      liveVoiceLevel(requireNotNull(audio))
     }
     OnStartObserving("onLiveVoiceVolume") {
       main.post {

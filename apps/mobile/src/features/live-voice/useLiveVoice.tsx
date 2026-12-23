@@ -49,14 +49,21 @@ function createVoiceSource() {
   pc.onconnectionstatechange=()=>{
     if(["disconnected","failed","closed"].includes(pc.connectionState))fail("Live voice disconnected.");
   };
+  let incoming, stream, muted=false, closed=false, silenced=false;
   pc.ontrack=e=>{
+    incoming=e.track;
+    updateSpeech();
     player.srcObject=e.streams[0]||new MediaStream([e.track]);
     player.play().catch(fail);
   };
-  let stream, muted=false, closed=false, silenced=false;
+  function updateSpeech(){
+    const silent=player.volume===0;
+    if(incoming&&incoming.enabled===silent)incoming.enabled=!silent;
+    player.muted=silenced||silent;
+  }
   function volume(level){
     player.volume=chime.volume=level;
-    player.muted=silenced||level===0;
+    updateSpeech();
     chime.muted=level===0;
   }
   volume(${controls?.liveVoiceVolume ? 0 : 1});
@@ -66,7 +73,7 @@ function createVoiceSource() {
     if(type==="volume")volume(value);
     if(type==="silence"){
       silenced=value;
-      player.muted=silenced||player.volume===0;
+      updateSpeech();
     }
     if(type==="mute"){
       muted=value;
