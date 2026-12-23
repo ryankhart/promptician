@@ -17,7 +17,7 @@ import {
   rememberMicrophones,
 } from "../../lib/microphonePriority";
 import { getLocalVoiceTranscriber, subscribeLiveTranscript } from "../../native/voiceTranscription";
-import { createVoiceRecorder } from "../../native/voiceRecorder";
+import { createVoiceRecorder, setRecordingFocus } from "../../native/voiceRecorder";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
 import { getComposerDraftSnapshot, setComposerDraftText } from "../../state/use-composer-drafts";
@@ -127,6 +127,7 @@ export const voiceInputAtom = Atom.make((get) => {
     void session.controller.appMovedToBackground();
   });
   const recorder = createLazyVoiceRecorder({
+    setRecordingFocus,
     getDestination: () => (registry.get(voiceRouteAtom) === null ? "local" : "environment"),
     create: (destination) =>
       destination === "local"
@@ -213,6 +214,8 @@ export const voiceInputAtom = Atom.make((get) => {
       }
     },
     releaseRecording: async () => {
+      // A recorder that reached its duration limit skips stop().
+      setRecordingFocus(false);
       if (audioToken) await releaseAudioSession(audioToken);
       audioToken = null;
     },

@@ -44,7 +44,9 @@ describe("createLazyVoiceRecorder", () => {
     const nextLocal = createNativeRecorder("file:///next-local.pcm");
     const encoded = createNativeRecorder("file:///environment.m4a");
     const localRecorders = [local, nextLocal];
+    const setRecordingFocus = vi.fn();
     const recorder = createLazyVoiceRecorder({
+      setRecordingFocus,
       getDestination: () => destination,
       create: (mode) => (mode === "local" ? localRecorders.shift()! : encoded),
       onStatus: () => {},
@@ -52,12 +54,22 @@ describe("createLazyVoiceRecorder", () => {
     await recorder.prepareToRecordAsync();
     destination = "environment";
     expect(recorder.uri).toBe(local.prepared);
+    expect(setRecordingFocus).not.toHaveBeenCalled();
+    recorder.record({ forDuration: 10 });
+    expect(setRecordingFocus).toHaveBeenCalledWith(true);
+    expect(setRecordingFocus).toHaveBeenCalledBefore(local.record);
     await recorder.stop();
+    expect(setRecordingFocus).toHaveBeenLastCalledWith(false);
     await recorder.prepareToRecordAsync();
     expect(recorder.uri).toBe(encoded.prepared);
     expect(local.release).toHaveBeenCalledOnce();
+    setRecordingFocus.mockClear();
+    recorder.record({ forDuration: 10 });
+    expect(setRecordingFocus).toHaveBeenCalledWith(true);
+    expect(setRecordingFocus).toHaveBeenCalledBefore(encoded.record);
     destination = "local";
     await recorder.stop();
+    expect(setRecordingFocus).toHaveBeenLastCalledWith(false);
     await recorder.prepareToRecordAsync();
     expect(recorder.uri).toBe(nextLocal.prepared);
     expect(encoded.release).toHaveBeenCalledOnce();

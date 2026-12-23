@@ -1,6 +1,8 @@
 import { AudioModule } from "expo-audio";
 import { createLiveVoiceRecorder } from "./voiceTranscription.android";
 
+export { setRecordingFocus } from "./voiceTranscription.android";
+
 export function createVoiceRecorder(
   options: ConstructorParameters<typeof AudioModule.AudioRecorder>[0],
 ) {

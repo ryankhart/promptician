@@ -14,6 +14,7 @@ import {
 type PreparedGoogleTranscription = { readonly locale: string; readonly mode: number };
 
 type GoogleTranscriptionModule = {
+  setRecordingFocus?(active: boolean): void;
   checkAvailability(): Promise<boolean>;
   prepare(id: number): Promise<PreparedGoogleTranscription>;
   transcribe(id: number, uri: string, locale: string, mode: number): Promise<string>;
@@ -45,6 +46,10 @@ const nativeErrorMessages: Readonly<Record<string, string | Msg>> = {
 };
 
 let nextOperationId = 0;
+
+export function setRecordingFocus(active: boolean) {
+  native?.setRecordingFocus?.(active);
+}
 
 export function createLiveVoiceRecorder() {
   return Number(Platform.Version) >= 31 && native?.LiveVoiceRecorder

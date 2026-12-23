@@ -38,6 +38,7 @@ export interface LazyVoiceRecorder<TRecorderState> extends VoiceRecorder {
 
 /** Construct lazily: cold startup blocks JS for tens of milliseconds and most composers never record. */
 export function createLazyVoiceRecorder<TStatus, TRecorderState>(input: {
+  readonly setRecordingFocus?: (active: boolean) => void;
   readonly getDestination: () => RecordingDestination;
   readonly create: (
     destination: RecordingDestination,
@@ -61,6 +62,7 @@ export function createLazyVoiceRecorder<TStatus, TRecorderState>(input: {
   const release = () => {
     const released = recorder;
     if (!released) return;
+    input.setRecordingFocus?.(false);
     abandonInputSelection?.();
     recorder = null;
     subscription?.remove();
@@ -124,10 +126,20 @@ export function createLazyVoiceRecorder<TStatus, TRecorderState>(input: {
     },
     record(options) {
       if (!recorder) throw new Error(m(msg("The voice recorder isn’t ready. Try again.")));
-      recorder.record(options);
+      input.setRecordingFocus?.(true);
+      try {
+        recorder.record(options);
+      } catch (error) {
+        input.setRecordingFocus?.(false);
+        throw error;
+      }
     },
-    stop() {
-      return recorder ? track(recorder.stop()) : Promise.resolve();
+    async stop() {
+      try {
+        if (recorder) await track(recorder.stop());
+      } finally {
+        input.setRecordingFocus?.(false);
+      }
     },
     getStatus() {
       return recorder ? recorder.getStatus() : null;

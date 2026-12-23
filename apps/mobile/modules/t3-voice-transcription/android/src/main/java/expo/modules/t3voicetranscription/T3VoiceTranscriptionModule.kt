@@ -22,6 +22,7 @@ import kotlinx.coroutines.withContext
 
 class T3VoiceTranscriptionModule : Module() {
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+  private val recordingFocus = RecordingAudioFocus()
   private val lock = Any()
   private var operation: Pair<Int, Job>? = null
   private val recorders = ConcurrentHashMap<String, LiveVoiceRecorder>()
@@ -30,6 +31,15 @@ class T3VoiceTranscriptionModule : Module() {
     Name("T3VoiceTranscription")
 
     Events("onLiveText")
+
+    Function("setRecordingFocus") { active: Boolean ->
+      // Focus is best effort. A denied request must never prevent dictation.
+      runCatching {
+        if (active) appContext.reactContext?.let { recordingFocus.request(it) }
+        else recordingFocus.release()
+      }
+      Unit
+    }
 
     defineDecodeRecording()
 
@@ -103,6 +113,7 @@ class T3VoiceTranscriptionModule : Module() {
     }
 
     OnDestroy {
+      runCatching { recordingFocus.release() }
       recorders.values.toList().forEach { it.sharedObjectDidRelease() }
       scope.cancel()
     }
