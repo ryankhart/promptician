@@ -15,6 +15,8 @@ import {
 
 import Animated, { FadeIn, useReducedMotion } from "react-native-reanimated";
 
+import { useAppearancePreferences } from "../features/settings/appearance/AppearancePreferencesProvider";
+import { DEFAULT_MOBILE_THEME_ID } from "../lib/mobileTheme";
 import { cn } from "../lib/cn";
 import { AppText as Text } from "./ui/AppText";
 import { SymbolView } from "./ui/AppSymbol";
@@ -298,6 +300,11 @@ export function ComposerActionButton(props: {
 }) {
   const { scale, smallIconSize } = useAndroidControlSizing();
   const circleSize = Math.round((props.size === "large" ? 44 : 30) * scale);
+  const { themeId } = useAppearancePreferences();
+  const experimental_backgroundImage =
+    themeId === DEFAULT_MOBILE_THEME_ID && !props.disabled && props.variant !== "danger"
+      ? "linear-gradient(115deg, #8951df, #693bd4 82%)"
+      : undefined;
   const fadeIcon = props.disabled === true && props.variant !== "danger";
   if (props.label !== undefined) {
     return (
@@ -312,7 +319,11 @@ export function ComposerActionButton(props: {
         onTouchStart={props.onTouchStart}
       >
         <View
-          style={{ height: circleSize, paddingHorizontal: Math.round(14 * scale) }}
+          style={{
+            experimental_backgroundImage,
+            height: circleSize,
+            paddingHorizontal: Math.round(14 * scale),
+          }}
           className={cn(
             "items-center justify-center rounded-full",
             props.variant === "danger"
@@ -352,7 +363,7 @@ export function ComposerActionButton(props: {
       onTouchStart={props.onTouchStart}
     >
       <View
-        style={{ width: circleSize, height: circleSize }}
+        style={{ experimental_backgroundImage, width: circleSize, height: circleSize }}
         className={cn(
           "items-center justify-center rounded-full",
           props.variant === "danger"

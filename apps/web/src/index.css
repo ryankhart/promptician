@@ -3068,3 +3068,23 @@ code {
     height: 5px;
   }
 }
+
+html[data-theme-id="mt-code"] {
+  --iris-selection: linear-gradient(115deg, #e8ddfc, #ede6fa 85%);
+}
+html.dark[data-theme-id="mt-code"] {
+  --iris-selection: linear-gradient(115deg, #3d2b64, #28203d 85%);
+}
+html.dark[data-theme-id="mt-code"] [data-chat-header] {
+  background-image: linear-gradient(115deg, #342558, #201b32 75%);
+}
+html[data-theme-id="mt-code"] :is(.bg-sidebar-row-active, .bg-sidebar-row-selected, .bg-message) {
+  background-image: var(--iris-selection);
+}
+html[data-theme-id="mt-code"] .bg-message-action:enabled:not(:hover),
+html[data-theme-id="mt-code"] [data-send-art]:not([data-send-art="custom"]) {
+  background-image: linear-gradient(115deg, #8951df, #693bd4 82%);
+}
+html[data-theme-id="mt-code"] [data-send-art]:not([data-send-art="custom"]) > * {
+  display: none;
+}

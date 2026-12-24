@@ -462,7 +462,11 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
       aria-busy={isBusyOrHeld || undefined}
     >
       {stageBackdropVariant ? (
-        <span className="pointer-events-none absolute inset-0 -z-10" aria-hidden="true">
+        <span
+          className="pointer-events-none absolute inset-0 -z-10"
+          data-send-art={stageBackdropVariant.kind}
+          aria-hidden="true"
+        >
           <StageBackdropButtonArt variant={stageBackdropVariant} />
         </span>
       ) : null}

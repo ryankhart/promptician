@@ -212,7 +212,7 @@ import { flattenThemeColor, themeColorWithContrast } from "../../lib/mobileTheme
 import { PresentationSource } from "../../components/ui/NativePresentation";
 import { NativeScrollViewMarker } from "../../native/NativeScrollViewMarker";
 import Animated, { FadeIn, FadeInDown, type SharedValue } from "react-native-reanimated";
-import { useUniwindTheme } from "../../lib/useUniwindTheme";
+import { useDefaultSelectionGradient, useUniwindTheme } from "../../lib/useUniwindTheme";
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import {
   notifyClipboardWriteStart,
@@ -2214,6 +2214,7 @@ function renderFeedEntry(
     readonly iconSubtleColor: string | import("react-native").ColorValue;
     readonly replyActionSize: { readonly button: number; readonly icon: number };
     readonly screenColor: string;
+    readonly userBubbleGradient: string | undefined;
     readonly userBubbleColor: string | import("react-native").ColorValue;
     readonly markdownStyles: MarkdownStyleSets;
     readonly reviewCommentColors: ReviewCommentColors;
@@ -2692,6 +2693,7 @@ function renderFeedEntry(
               className="min-w-0 rounded-[20px]"
               style={{
                 backgroundColor: userBubbleColor,
+                experimental_backgroundImage: props.userBubbleGradient,
                 maxWidth: props.duoColumns ? "85%" : props.userBubbleMaxWidth,
                 ...(!bubbleBodyVisible
                   ? null
@@ -3628,6 +3630,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     [androidButtonSize, androidIconSize],
   );
   const screenColor = theme["--color-screen"];
+  const userBubbleGradient = useDefaultSelectionGradient();
   const userBubbleColor = theme["--color-user-bubble"];
   const openSkillInstructions = (path: string) => {
     void Haptics.selectionAsync();
@@ -4180,6 +4183,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     markdownStyles,
     reviewCommentColors,
     themeAppearance,
+    userBubbleGradient,
     userBubbleColor,
     viewportWidth,
     contentWidth,
@@ -5234,6 +5238,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             iconSubtleColor,
             replyActionSize,
             screenColor,
+            userBubbleGradient,
             userBubbleColor,
             markdownStyles,
             reviewCommentColors,

@@ -27,10 +27,12 @@ export function getThreadListV2RowAppearance(
   theme: MobileThemeVariables,
   sidebarPane: boolean,
   selected: boolean,
+  selectionGradient?: string,
 ) {
   const selectedBackgroundColor = theme["--color-thread-selected"];
   const style: ViewStyle | undefined = sidebarPane
     ? {
+        experimental_backgroundImage: selected ? selectionGradient : undefined,
         backgroundColor: selected ? selectedBackgroundColor : theme["--color-drawer"],
         borderRadius: THREAD_LIST_V2_SIDEBAR_ROW_STYLE.borderRadius,
       }

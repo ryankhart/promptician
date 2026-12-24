@@ -133,6 +133,10 @@ Two round arrow buttons sit at the right edge of a chat, level with **Scroll to 
 
 Above the first loaded prompt, ↑ goes to the very top, where **Load earlier turns** appears when there's more history. ↑ hides at the top of the chat and ↓ at the last prompt; each keeps its place when the other hides.
 
+### A violet default theme
+
+The default theme carries the purple chat header into Send and selected threads. Dark mode keeps the reading area nearly black. Light mode uses pale lavender selections. You can still choose another theme in Settings → Appearance.
+
 ### Every thread action in the thread header
 
 Settle, Snooze and Pin buttons sit at the top of the open thread and show when they're on. **⋯** holds every action from the thread's sidebar menu (rename, regenerate title, new thread on this branch, filter the sidebar by this project, archive, copy and the rest) plus **Find in thread**, so closing the sidebar loses nothing. An unsent draft's ⋯ matches its sidebar row too. If Snooze is greyed out, hover it to see why.
