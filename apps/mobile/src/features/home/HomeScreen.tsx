@@ -1081,7 +1081,10 @@ export function HomeScreen(props: HomeScreenProps) {
   if (!hasAnyThreads) {
     return (
       <View className={containerClassName}>
-        <ScreenContent surface={sidebarSurface ? "drawer" : "screen"}>
+        <ScreenContent
+          flush={!pinnedOnly && !sidebarSurface}
+          surface={sidebarSurface ? "drawer" : "screen"}
+        >
           <View
             className={cn(
               "flex-1 items-center justify-center px-8",
@@ -1219,7 +1222,7 @@ export function HomeScreen(props: HomeScreenProps) {
   if (Platform.OS === "android" && threadListV2Items.length === 0) {
     return (
       <View className={containerClassName}>
-        <ScreenContent surface="screen">
+        <ScreenContent flush={!pinnedOnly && !sidebarSurface} surface="screen">
           <View
             className="flex-1 items-center justify-center px-4"
             style={{ paddingBottom: insets.bottom }}
@@ -1234,7 +1237,7 @@ export function HomeScreen(props: HomeScreenProps) {
 
   return (
     <View className={containerClassName}>
-      <ScreenContent surface="screen">
+      <ScreenContent flush={!pinnedOnly && !sidebarSurface} surface="screen">
         <View
           ref={bindContainer}
           className={cn("flex-1", Platform.OS !== "android" && contentBackground)}

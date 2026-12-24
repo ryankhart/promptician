@@ -120,7 +120,7 @@ function ThreadScreenOutlet() {
   return (
     <>
       {content.header}
-      <ScreenContent surface="canvas">
+      <ScreenContent flush surface="canvas">
         {screenProps === null ? fallback : <ThreadDetailScreen {...screenProps} />}
       </ScreenContent>
     </>

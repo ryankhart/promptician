@@ -179,6 +179,8 @@ A thread that still says Working but whose agent hasn't done anything new (no me
 
 ### Six thread list layouts
 
+On Android phones, the thread list and each chat scroll under a straight, full-width header edge.
+
 Lots of pinned threads can push the rest of the list off screen. **Settings → Workspace → Thread list layout** offers six ways to lay out the sidebar, each with a small sketch, and each device keeps its own pick: **One list** (the usual list, still the default), **Clearer list** (pinned threads in a tinted band you can fold, scrolling independently in up to 40% of the list so Threads stays visible), **Stacked boxes** (pinned, the rest, and Working/Snoozed/Settled in their own scrolling boxes; drag the borders to resize them and double-click a border to reset it), **Tabs** (Pinned · Threads · Shelves, with counts), **Pinned chips** (pinned threads as small chips above the list, limited to a set number of lines), and **Pinned drawer** (like the phone: pinned threads leave the list and open in a panel from the pin button that takes the sidebar toggle's place, with a badge for pinned threads that need you). Pinned and Threads both put recent updates first. Pinning a conversation brings it to the top of Pinned, and new activity moves it up again. The Android phone app has the same six in **Settings → Workspace → Thread list layout** (Pinned drawer stays its default; drag a box border to resize, double-tap it to reset); iPhone and tablets keep today's list.
 
 ### Edge voices for read aloud, and how much work a run took
