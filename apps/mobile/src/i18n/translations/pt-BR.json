@@ -14195,9 +14195,13 @@
   "45502bb021f7116c": "Escolhendo onde trabalhar…",
   "c9fc2edafc91e558": "Voltar à lista de conversas",
   "2d26f6b35b01e472": "Rolar até a última conversa",
-  "62d61d97da310f5f": "Duração do piscar",
-  "3d20a6f3cfa7e062": "1,5 segundos",
-  "1824ff4e70cd91fc": "4,5 segundos",
-  "4edb3d02fc70ed6d": "7,5 segundos",
-  "bd81ae45865bc897": "15 segundos"
+  "47f89d978a4bd4de": "Lenta",
+  "e2c861ad176aadec": "Normal",
+  "713e62905a105d79": "Rápida",
+  "1b96717a4952fc91": "Cantos arredondados",
+  "a4d11b3b9c2b21a9": "De ponta a ponta",
+  "a24d54adf15f7a51": "Ao voltar, a conversa que você acabou de ver pulsa na cor de destaque do tema. Ative a rolagem para vê-la se ela mudar de posição.",
+  "45959f91dfc51b84": "Número de pulsos",
+  "ef5ecf496129ae00": "Velocidade do pulso",
+  "0f4a9a4252c49b94": "Formato do destaque"
 }

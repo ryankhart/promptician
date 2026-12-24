@@ -557,9 +557,8 @@ export const ThreadListV2SettledShelfHeader = memo(function ThreadListV2SettledS
       {pulseState === null ? null : (
         <ReturnPulseOverlay
           key={pulseState.token}
-          count={pulseState.count}
-          color={theme["--color-thread-selected"]}
-          borderRadius={8}
+          {...pulseState}
+          color={theme["--color-primary"]}
         />
       )}
       <ThreadListV2ShelfHeader {...props} kind="settled" />
@@ -1448,19 +1447,18 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
   // Recycling changes identity without remounting; clear local UI directly because equality may skip the render closure.
   const rowIdentity = `${thread.environmentId}:${thread.id}`;
   const pulseState = useReturnPulse(scopedThreadKey(thread.environmentId, thread.id));
-  const returnPulse =
-    pulseState === null ? null : (
-      <ReturnPulseOverlay
-        key={pulseState.token}
-        count={pulseState.count}
-        color={theme["--color-thread-selected"]}
-        borderRadius={
-          typeof rowAppearance.style?.borderRadius === "number"
-            ? rowAppearance.style.borderRadius
-            : 0
+  const returnPulse = pulseState && (
+    <ReturnPulseOverlay key={pulseState.token} {...pulseState} color={theme["--color-primary"]} />
+  );
+  const expandPulse = Platform.OS === "android" && pulseState?.fullWidth;
+  const swipeStyle =
+    pulseState && Platform.OS === "android"
+      ? {
+          ...rowAppearance.swipeContainerStyle,
+          borderRadius: expandPulse ? 0 : 11,
+          ...(expandPulse ? { marginHorizontal: 0 } : {}),
         }
-      />
-    );
+      : rowAppearance.swipeContainerStyle;
   const [boundIdentity, setBoundIdentity] = useState(rowIdentity);
   if (boundIdentity !== rowIdentity) {
     setBoundIdentity(rowIdentity);
@@ -2008,7 +2006,11 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
           if (selectionMode) onToggleMultiSelect?.(thread);
           else selectThread();
         }}
-        style={cardStyle}
+        style={
+          expandPulse
+            ? { ...cardStyle, borderRadius: 0, paddingHorizontal: sidebarPane ? 20 : 8 }
+            : cardStyle
+        }
       >
         {returnPulse}
         {sidebarPane ? (
@@ -2051,7 +2053,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
           if (selectionMode) onToggleMultiSelect?.(thread);
           else selectThread();
         }}
-        style={slimStyle}
+        style={expandPulse ? { ...slimStyle, borderRadius: 0, paddingHorizontal: 8 } : slimStyle}
       >
         {returnPulse}
         <View
@@ -2206,7 +2208,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
     );
 
   if (props.preview || selectionMode || !canSwipe)
-    return <View style={rowAppearance.swipeContainerStyle}>{rowContent(() => {})}</View>;
+    return <View style={swipeStyle}>{rowContent(() => {})}</View>;
 
   return (
     <View collapsable={false}>
@@ -2218,7 +2220,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
         threadKey={`${thread.environmentId}:${thread.id}`}
         backgroundColor={rowAppearance.swipeBackgroundColor}
         compactActions={variant !== "card"}
-        containerStyle={rowAppearance.swipeContainerStyle}
+        containerStyle={swipeStyle}
         enableTrackpadSwipe
         fullSwipeAction="primary"
         fullSwipeWidth={props.fullSwipeWidth ?? windowWidth - 32}

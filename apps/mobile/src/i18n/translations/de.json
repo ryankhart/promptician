@@ -14247,9 +14247,13 @@
   "45502bb021f7116c": "Arbeitsort wird ausgewählt…",
   "c9fc2edafc91e558": "Zurück zur Threadliste",
   "2d26f6b35b01e472": "Zum letzten Thread scrollen",
-  "62d61d97da310f5f": "Blinkdauer",
-  "3d20a6f3cfa7e062": "1,5 Sekunden",
-  "1824ff4e70cd91fc": "4,5 Sekunden",
-  "4edb3d02fc70ed6d": "7,5 Sekunden",
-  "bd81ae45865bc897": "15 Sekunden"
+  "47f89d978a4bd4de": "Langsam",
+  "e2c861ad176aadec": "Normal",
+  "713e62905a105d79": "Schnell",
+  "1b96717a4952fc91": "Abgerundete Ecken",
+  "a4d11b3b9c2b21a9": "Rand zu Rand",
+  "a24d54adf15f7a51": "Beim Zurückgehen pulsiert der zuletzt geöffnete Chat in der Akzentfarbe deines Designs. Aktiviere das Scrollen, damit er auch nach einem Positionswechsel sichtbar ist.",
+  "45959f91dfc51b84": "Anzahl der Impulse",
+  "ef5ecf496129ae00": "Pulsgeschwindigkeit",
+  "0f4a9a4252c49b94": "Form der Hervorhebung"
 }

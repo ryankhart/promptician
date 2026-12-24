@@ -14057,9 +14057,13 @@
   "45502bb021f7116c": "Väljer var arbetet ska ske…",
   "c9fc2edafc91e558": "Tillbaka till trådlistan",
   "2d26f6b35b01e472": "Rulla till den senaste tråden",
-  "62d61d97da310f5f": "Blinktid",
-  "3d20a6f3cfa7e062": "1,5 sekunder",
-  "1824ff4e70cd91fc": "4,5 sekunder",
-  "4edb3d02fc70ed6d": "7,5 sekunder",
-  "bd81ae45865bc897": "15 sekunder"
+  "47f89d978a4bd4de": "Långsam",
+  "e2c861ad176aadec": "Normal",
+  "713e62905a105d79": "Snabb",
+  "1b96717a4952fc91": "Rundade hörn",
+  "a4d11b3b9c2b21a9": "Kant till kant",
+  "a24d54adf15f7a51": "När du går tillbaka pulserar tråden du just lämnade i temats accentfärg. Aktivera rullning för att se tråden om den har flyttats.",
+  "45959f91dfc51b84": "Antal pulser",
+  "ef5ecf496129ae00": "Pulshastighet",
+  "0f4a9a4252c49b94": "Markeringens form"
 }

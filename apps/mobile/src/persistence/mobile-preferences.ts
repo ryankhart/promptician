@@ -187,6 +187,8 @@ export interface Preferences {
   readonly threadRowLayout?: Readonly<Record<string, ReadonlyArray<string>>>;
   readonly scrollToThreadOnBack?: boolean;
   readonly returnBlinkCount?: number;
+  readonly returnPulseMs?: number;
+  readonly returnPulseFullWidth?: boolean;
   readonly workingShelfEnabled?: boolean;
   readonly boringSidebarEnabled?: boolean;
   /** The kind of question the Workflows tab's Needs you list was last narrowed to. */
@@ -336,6 +338,8 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     threadRowLayout?: Readonly<Record<string, ReadonlyArray<string>>>;
     scrollToThreadOnBack?: boolean;
     returnBlinkCount?: number;
+    returnPulseMs?: number;
+    returnPulseFullWidth?: boolean;
     workingShelfEnabled?: boolean;
     boringSidebarEnabled?: boolean;
     workflowQuestionKind?: string;
@@ -541,6 +545,12 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     [0, 1, 3, 5, 10].includes(parsed.returnBlinkCount)
   ) {
     preferences.returnBlinkCount = parsed.returnBlinkCount;
+  }
+  if (typeof parsed.returnPulseMs === "number" && [500, 750, 1500].includes(parsed.returnPulseMs)) {
+    preferences.returnPulseMs = parsed.returnPulseMs;
+  }
+  if (typeof parsed.returnPulseFullWidth === "boolean") {
+    preferences.returnPulseFullWidth = parsed.returnPulseFullWidth;
   }
   if (typeof parsed.workingShelfEnabled === "boolean") {
     preferences.workingShelfEnabled = parsed.workingShelfEnabled;

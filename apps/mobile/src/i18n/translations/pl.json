@@ -15290,9 +15290,13 @@
   "45502bb021f7116c": "Wybieranie miejsca pracy…",
   "c9fc2edafc91e558": "Powrót do listy wątków",
   "2d26f6b35b01e472": "Przewiń do ostatniego wątku",
-  "62d61d97da310f5f": "Czas migania",
-  "3d20a6f3cfa7e062": "1,5 sekundy",
-  "1824ff4e70cd91fc": "4,5 sekundy",
-  "4edb3d02fc70ed6d": "7,5 sekundy",
-  "bd81ae45865bc897": "15 sekund"
+  "47f89d978a4bd4de": "Wolno",
+  "e2c861ad176aadec": "Normalnie",
+  "713e62905a105d79": "Szybko",
+  "1b96717a4952fc91": "Zaokrąglone rogi",
+  "a4d11b3b9c2b21a9": "Od krawędzi do krawędzi",
+  "a24d54adf15f7a51": "Po powrocie ostatnio otwarty wątek pulsuje w kolorze akcentu motywu. Włącz przewijanie, aby go zobaczyć, jeśli zmienił położenie.",
+  "45959f91dfc51b84": "Liczba pulsów",
+  "ef5ecf496129ae00": "Szybkość pulsowania",
+  "0f4a9a4252c49b94": "Kształt wyróżnienia"
 }

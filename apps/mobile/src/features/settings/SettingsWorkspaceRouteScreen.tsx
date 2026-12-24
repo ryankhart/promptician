@@ -1,4 +1,4 @@
-import { DEFAULT_RETURN_BLINK_COUNT } from "../home/return-pulse";
+import { DEFAULT_RETURN_BLINK_COUNT, DEFAULT_RETURN_PULSE_MS } from "../home/return-pulse";
 import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
 import { msg, useGT, useMessages } from "gt-react-native";
 import { useAtomValue } from "@effect/atom-react";
@@ -57,12 +57,18 @@ export function SettingsWorkspaceRouteScreen() {
   const count = preferencesReady
     ? (preferencesResult.value.returnBlinkCount ?? DEFAULT_RETURN_BLINK_COUNT)
     : null;
-  const options = [
-    [0, gt`Off`],
-    [1, gt`1.5 seconds`],
-    [3, gt`4.5 seconds`],
-    [5, gt`7.5 seconds`],
-    [10, gt`15 seconds`],
+  const cycleMs = preferencesReady
+    ? (preferencesResult.value.returnPulseMs ?? DEFAULT_RETURN_PULSE_MS)
+    : null;
+  const fullWidth = preferencesReady && preferencesResult.value.returnPulseFullWidth === true;
+  const speeds = [
+    [1500, gt`Slow`],
+    [750, gt`Normal`],
+    [500, gt`Fast`],
+  ] as const;
+  const shapes = [
+    [false, gt`Rounded corners`],
+    [true, gt`Edge to edge`],
   ] as const;
   const selectedMode = AsyncResult.isSuccess(preferencesResult)
     ? resolveMobileProjectGroupingSettings(preferencesResult.value).sidebarProjectGroupingMode
@@ -104,7 +110,10 @@ export function SettingsWorkspaceRouteScreen() {
         <SettingsSection title={gt`Thread list`}>
           <SettingsRow icon="text.alignleft" label={gt`Thread rows`} target="SettingsThreadRows" />
         </SettingsSection>
-        <SettingsSection title={gt`Back to the thread list`}>
+        <SettingsSection
+          title={gt`Back to the thread list`}
+          footer={gt`When you go back, the thread you just left pulses in your theme's accent color so you can find it. Turn on scrolling to bring it into view if it moved.`}
+        >
           <SettingsSwitchRow
             icon="arrow.up"
             label={gt`Scroll to the last thread`}
@@ -112,11 +121,11 @@ export function SettingsWorkspaceRouteScreen() {
             onValueChange={(value) => void savePreferences({ scrollToThreadOnBack: value })}
           />
         </SettingsSection>
-        <SettingsSection title={gt`Blink duration`}>
-          {options.map(([value, label], index) => (
+        <SettingsSection title={gt`Number of pulses`}>
+          {[0, 1, 3, 5, 10].map((value, index) => (
             <SettingsChoiceRow
               key={value}
-              label={label}
+              label={value === 0 ? gt`Off` : String(value)}
               selected={count === value}
               separated={index > 0}
               disabled={!preferencesReady}
@@ -124,6 +133,34 @@ export function SettingsWorkspaceRouteScreen() {
             />
           ))}
         </SettingsSection>
+        {count !== 0 && (
+          <>
+            <SettingsSection title={gt`Pulse speed`}>
+              {speeds.map(([value, label], index) => (
+                <SettingsChoiceRow
+                  key={value}
+                  label={label}
+                  selected={cycleMs === value}
+                  separated={index > 0}
+                  disabled={!preferencesReady}
+                  onPress={() => void savePreferences({ returnPulseMs: value })}
+                />
+              ))}
+            </SettingsSection>
+            <SettingsSection title={gt`Highlight shape`}>
+              {shapes.map(([value, label], index) => (
+                <SettingsChoiceRow
+                  key={String(value)}
+                  label={label}
+                  selected={fullWidth === value}
+                  separated={index > 0}
+                  disabled={!preferencesReady}
+                  onPress={() => void savePreferences({ returnPulseFullWidth: value })}
+                />
+              ))}
+            </SettingsSection>
+          </>
+        )}
       </ScrollView>
     </SettingsScreen>
   );

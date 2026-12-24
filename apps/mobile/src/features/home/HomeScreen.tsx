@@ -462,6 +462,8 @@ export function HomeScreen(props: HomeScreenProps) {
     workingShelfEnabled,
     workingShelfExpanded,
     scrollToThreadOnBack,
+    returnPulseMs,
+    returnPulseFullWidth,
     returnBlinkCount,
     boringSidebarEnabled,
     collapsedProjectFolderKeys,
@@ -660,8 +662,13 @@ export function HomeScreen(props: HomeScreenProps) {
     const wasVisible = wasVisibleRef.current;
     wasVisibleRef.current = props.visible;
     if (props.visible === true && wasVisible === false)
-      revealReturnTarget({ scrollToThreadOnBack, returnBlinkCount });
-  }, [props.visible, scrollToThreadOnBack, returnBlinkCount]);
+      revealReturnTarget({
+        scrollToThreadOnBack,
+        returnPulseMs,
+        returnPulseFullWidth,
+        returnBlinkCount,
+      });
+  }, [props.visible, scrollToThreadOnBack, returnPulseMs, returnPulseFullWidth, returnBlinkCount]);
   const pendingReveal = usePendingReveal();
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- scrolls a queued thread row into view once it is listed, then pulses it
   useEffect(() => {
@@ -687,7 +694,7 @@ export function HomeScreen(props: HomeScreenProps) {
               animated: false,
             });
           }
-          startReturnPulse(pendingReveal.threadKey, pendingReveal.count);
+          startReturnPulse(pendingReveal.threadKey, pendingReveal);
         },
         Math.max(0, pendingReveal.notBefore - now),
       );
@@ -737,20 +744,20 @@ export function HomeScreen(props: HomeScreenProps) {
           // and never expand it, which would move every row below.
           const state = list?.getState();
           if (shelfIndex >= 0 && state && shelfIndex >= state.start && shelfIndex <= state.end) {
-            startReturnPulse(SETTLED_SHELF_PULSE_KEY, pendingReveal.count);
+            startReturnPulse(SETTLED_SHELF_PULSE_KEY, pendingReveal);
           }
           return;
         }
         if (settledRow || !pendingReveal.scroll) {
           const state = list?.getState();
           if (state && index >= state.start && index <= state.end) {
-            startReturnPulse(pendingReveal.threadKey, pendingReveal.count);
+            startReturnPulse(pendingReveal.threadKey, pendingReveal);
           }
           return;
         }
         void (list ? scrollRowFullyIntoView(list, index) : Promise.resolve())
           .catch(() => undefined)
-          .then(() => startReturnPulse(pendingReveal.threadKey, pendingReveal.count));
+          .then(() => startReturnPulse(pendingReveal.threadKey, pendingReveal));
       },
       Math.max(0, pendingReveal.notBefore - now),
     );

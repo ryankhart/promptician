@@ -13990,9 +13990,13 @@
   "45502bb021f7116c": "Choosing where to work…",
   "c9fc2edafc91e558": "Back to the thread list",
   "2d26f6b35b01e472": "Scroll to the last thread",
-  "62d61d97da310f5f": "Blink duration",
-  "3d20a6f3cfa7e062": "1.5 seconds",
-  "1824ff4e70cd91fc": "4.5 seconds",
-  "4edb3d02fc70ed6d": "7.5 seconds",
-  "bd81ae45865bc897": "15 seconds"
+  "47f89d978a4bd4de": "Slow",
+  "e2c861ad176aadec": "Normal",
+  "713e62905a105d79": "Fast",
+  "1b96717a4952fc91": "Rounded corners",
+  "a4d11b3b9c2b21a9": "Edge to edge",
+  "a24d54adf15f7a51": "When you go back, the thread you just left pulses in your theme's accent color so you can find it. Turn on scrolling to bring it into view if it moved.",
+  "45959f91dfc51b84": "Number of pulses",
+  "ef5ecf496129ae00": "Pulse speed",
+  "0f4a9a4252c49b94": "Highlight shape"
 }

@@ -1,10 +1,12 @@
 import { useSyncExternalStore } from "react";
 
-export const DEFAULT_RETURN_BLINK_COUNT = 5;
-
-/** One brighter/darker cycle: rise, then fall back to the row's own colour. */
-export const RETURN_PULSE_RISE_MS = 600;
-export const RETURN_PULSE_FALL_MS = 900;
+export const DEFAULT_RETURN_BLINK_COUNT = 3;
+export const DEFAULT_RETURN_PULSE_MS = 750;
+type PulseOptions = {
+  readonly count: number;
+  readonly cycleMs: number;
+  readonly fullWidth: boolean;
+};
 /** The back transition has to finish before the list moves. */
 export const RETURN_PULSE_TRANSITION_MS = 350;
 /** A reveal whose row never shows up (filtered out, archived) is dropped. */
@@ -12,9 +14,8 @@ const REVEAL_EXPIRY_MS = 4_000;
 /** Pulse key for the folded Settled shelf header, standing in for a thread inside it. */
 export const SETTLED_SHELF_PULSE_KEY = "shelf:settled";
 
-export type PendingReveal = {
+export type PendingReveal = PulseOptions & {
   readonly scroll: boolean;
-  readonly count: number;
   readonly threadKey: string;
   /** Don't move the list before this time (the back transition is still running). */
   readonly notBefore: number;
@@ -25,7 +26,7 @@ export type PendingReveal = {
 
 let lastViewedThreadKey: string | null = null;
 let pendingReveal: PendingReveal | null = null;
-let pulse: { readonly key: string; readonly token: number; readonly count: number } | null = null;
+let pulse: (PulseOptions & { readonly targetKey: string; readonly token: number }) | null = null;
 let nextToken = 1;
 let clearTimer: ReturnType<typeof setTimeout> | undefined;
 const pulseListeners = new Set<() => void>();
@@ -49,8 +50,15 @@ export function recordThreadViewed(threadKey: string): void {
 export function revealReturnTarget(
   {
     scrollToThreadOnBack = false,
+    returnPulseMs = DEFAULT_RETURN_PULSE_MS,
+    returnPulseFullWidth = false,
     returnBlinkCount = DEFAULT_RETURN_BLINK_COUNT,
-  }: { scrollToThreadOnBack?: boolean; returnBlinkCount?: number | undefined } = {},
+  }: {
+    scrollToThreadOnBack?: boolean;
+    returnPulseMs?: number | undefined;
+    returnPulseFullWidth?: boolean;
+    returnBlinkCount?: number | undefined;
+  } = {},
   now = Date.now(),
 ): void {
   const threadKey = lastViewedThreadKey;
@@ -63,6 +71,8 @@ export function revealReturnTarget(
     settledShelfFallback: true,
     scroll: scrollToThreadOnBack,
     count: returnBlinkCount,
+    cycleMs: returnPulseMs,
+    fullWidth: returnPulseFullWidth,
   };
   notify(revealListeners);
 }
@@ -76,6 +86,8 @@ export function requestThreadReveal(threadKey: string, now = Date.now()): void {
     settledShelfFallback: false,
     scroll: true,
     count: 1,
+    cycleMs: DEFAULT_RETURN_PULSE_MS,
+    fullWidth: false,
   };
   notify(revealListeners);
 }
@@ -98,9 +110,9 @@ export function usePendingReveal(): PendingReveal | null {
   );
 }
 
-export function startReturnPulse(key: string, count: number): void {
+export function startReturnPulse(key: string, { count, cycleMs, fullWidth }: PulseOptions): void {
   if (count === 0) return;
-  pulse = { key, count, token: nextToken++ };
+  pulse = { targetKey: key, count, cycleMs, fullWidth, token: nextToken++ };
   clearTimeout(clearTimer);
   // Unmount the overlay after the cycle (plus slack for a slow frame).
   clearTimer = setTimeout(
@@ -108,7 +120,7 @@ export function startReturnPulse(key: string, count: number): void {
       pulse = null;
       notify(pulseListeners);
     },
-    count * (RETURN_PULSE_RISE_MS + RETURN_PULSE_FALL_MS) + 500,
+    count * cycleMs + 500,
   );
   notify(pulseListeners);
 }
@@ -122,7 +134,7 @@ export function useReturnPulse(key: string) {
         pulseListeners.delete(listener);
       };
     },
-    () => (pulse !== null && pulse.key === key ? pulse : null),
+    () => (pulse !== null && pulse.targetKey === key ? pulse : null),
   );
 }
 

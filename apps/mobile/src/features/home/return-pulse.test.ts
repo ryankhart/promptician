@@ -17,7 +17,7 @@ describe("return pulse", () => {
     recordThreadViewed("env:b");
     revealReturnTarget({}, 1_000);
     const reveal = readPending();
-    expect(reveal).toMatchObject({ scroll: false, count: 5 });
+    expect(reveal).toMatchObject({ scroll: false, count: 3, cycleMs: 750, fullWidth: false });
     expect(reveal?.threadKey).toBe("env:b");
     expect(reveal?.notBefore).toBe(1_000 + RETURN_PULSE_TRANSITION_MS);
     expect(reveal?.settledShelfFallback).toBe(true);
@@ -28,8 +28,13 @@ describe("return pulse", () => {
 
   it("can scroll on return even with blinking disabled", () => {
     recordThreadViewed("env:a");
-    revealReturnTarget({ scrollToThreadOnBack: true, returnBlinkCount: 0 });
-    expect(readPending()).toMatchObject({ scroll: true, count: 0 });
+    revealReturnTarget({
+      scrollToThreadOnBack: true,
+      returnBlinkCount: 0,
+      returnPulseMs: 1500,
+      returnPulseFullWidth: true,
+    });
+    expect(readPending()).toMatchObject({ scroll: true, count: 0, cycleMs: 1500, fullWidth: true });
   });
 
   it("reveals a thread restored by Undo without the shelf fallback", () => {

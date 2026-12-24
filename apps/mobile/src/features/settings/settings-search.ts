@@ -44,6 +44,9 @@ const SETTINGS_SEARCH_TERMS = {
   SettingsWorkspace: [
     "scroll to the last thread",
     "blink duration",
+    "pulse speed",
+    "highlight the last thread",
+    "pulse shape",
     msg({ context: "settings search keyword" })`navigation tabs`,
     msg({ context: "settings search keyword" })`tabs`,
     msg({ context: "settings search keyword" })`tab order`,
