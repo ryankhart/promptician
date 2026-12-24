@@ -117,7 +117,12 @@ export function AndroidThreadBar(props: {
         accessibilityRole="button"
         style={{ paddingHorizontal: 17, minHeight: 44, justifyContent: "center" }}
         onPress={() =>
-          Alert.alert(project.title, [props.title, props.subtitle].filter(Boolean).join("\n\n"))
+          Alert.alert(
+            project.title,
+            [props.title, props.subtitle].filter(Boolean).join("\n\n"),
+            undefined,
+            { cancelable: true },
+          )
         }
       >
         <Text
