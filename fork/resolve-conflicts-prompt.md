@@ -8,4 +8,8 @@ Your job: resolve the conflicts in the working tree, then stop. Do not run `git 
 4. `git add` each resolved file. Don't stage anything else and don't commit.
 5. If a file can't be resolved with confidence, leave it conflicted (don't `git add` it) and explain why in your final message. The workflow then stops and nothing is published, which is safer than a wrong guess.
 
+Where the fork deliberately keeps its own version over an upstream feature, keep the fork's:
+
+- Android thread header (`AndroidThreadBar.android.tsx`, `AppBar.android.tsx`, `ThreadHeader.tsx`, `ThreadRouteScreen.tsx`): keep the fork's two-line title bar, its title tap and its one-tap Settle checkmark. Don't add upstream's tap-the-title Snooze/Settle menu (t3code #55040) on Android; the fork's ⋮ menu already has Settle and Snooze. Upstream's menu stays on iOS and in mobile-nitro.
+
 Never delete tests to make things pass, never edit files under `.github/` except to resolve their conflict markers, and never print secrets or environment variables.

@@ -7,3 +7,7 @@
 #
 # Format: <upstream commit hash> <fork commit subject>
 # Put a comment paragraph right above each entry; it is deleted with it.
+
+# MT Code 0.1.73 opens chats at your last message (t3code #54974), an
+# opt-in setting called "Open threads at your last message".
+cbbafdc59cb278ec7524739c5f649c1ef6f4c0f8 feat: chats start at your last prompt
