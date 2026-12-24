@@ -118,6 +118,7 @@ import {
 } from "./homeThreadList";
 import { createSwipeRowActivation } from "./swipe-row-activation";
 import { SwipeableScrollGateProvider, useSwipeableScrollGate } from "./thread-swipe-actions";
+import { WorkingDrawer } from "./WorkingDrawer";
 import { FabTopContext, useFabScroll } from "./FabScrollContext";
 import { useAndroidFloatingTabs } from "../settings/appearance/AppearancePreferencesProvider";
 import { holdLaunchSplashForHomeRows, settleLaunchSplashHomeRows } from "./home-launch-splash";
@@ -503,6 +504,13 @@ export function HomeScreen(props: HomeScreenProps) {
   const { locale: snoozeMenuLocale, presetsByEnvironment: resolvedSnoozePresets } =
     useThreadListV2SnoozePresets(snoozePresetsByEnvironmentId, now);
   const resolveProviderInstance = useThreadRowProviderInstanceResolver(providersByEnvironmentId);
+  const useDrawer =
+    Platform.OS === "android" &&
+    !sidebarSurface &&
+    !props.embedded &&
+    !hasSearchQuery &&
+    (searchMode === undefined || searchMode === "resting") &&
+    (props.pinnedSection === "include" || props.pinnedSection === "exclude");
   const {
     layout: threadListV2Layout,
     items: threadListV2Items,
@@ -526,7 +534,7 @@ export function HomeScreen(props: HomeScreenProps) {
     now,
     shelfPreferencesLoaded,
     workingShelfEnabled,
-    workingShelfExpanded,
+    workingShelfExpanded: useDrawer || workingShelfExpanded,
     projectFolders,
     snoozedShelfExpanded,
     settledShelfExpanded,
@@ -590,7 +598,19 @@ export function HomeScreen(props: HomeScreenProps) {
     pinnedStart < 0
       ? threadListV2Items
       : [...threadListV2Items.slice(0, pinnedStart), ...threadListV2Items.slice(pinnedEnd)];
-  const homeListItems = insertThreadListShelfSpacer(mainItems);
+  const workingHeader = useDrawer
+    ? mainItems.find((item) => item.type === "v2-working-shelf")
+    : undefined;
+  const workingStart = workingHeader ? mainItems.indexOf(workingHeader) : -1;
+  const workingEnd = workingStart + 1 + (workingHeader?.count ?? 0);
+  const drawerRows = workingHeader
+    ? mainItems.slice(workingStart + 1, workingEnd).filter((item) => item.type === "v2-thread")
+    : [];
+  const listItems = workingHeader
+    ? [...mainItems.slice(0, workingStart), ...mainItems.slice(workingEnd)]
+    : mainItems;
+  const homeListItems = insertThreadListShelfSpacer(listItems);
+  const [drawerHeight, setDrawerHeight] = useState(0);
   const pinnedOnly = props.pinnedSection === "only";
   // The drawer explains its own emptiness; the full-screen empty state is about having no threads.
   const hasAnyThreads =
@@ -602,7 +622,7 @@ export function HomeScreen(props: HomeScreenProps) {
       (props.projects.some((project) => project.pinnedAt != null && project.archivedAt == null) ||
         v2ScopedProjectGroup !== null ||
         (threadListV2Layout.projectFolders?.length ?? 0) > 0));
-  const listPaddingBottom = props.embedded
+  const bottomClearance = props.embedded
     ? 8
     : Math.max(
         noticeClearance,
@@ -612,13 +632,14 @@ export function HomeScreen(props: HomeScreenProps) {
             ? workspace.bottomClearance
             : Math.max(insets.bottom, 16, (fabTop ?? 0) + 12),
       );
+  const listPaddingBottom = bottomClearance + (workingHeader ? drawerHeight : 0);
   const shelfAnchor = useThreadListShelfAnchor({
     listRef,
     listMounted: hasAnyThreads && (Platform.OS !== "android" || threadListV2Items.length > 0),
     estimatedItemSize: ESTIMATED_THREAD_LIST_V2_ROW_HEIGHT,
     nativeTopInset: Platform.OS === "ios" ? contentTopInset : 0,
     paddingBottom: listPaddingBottom,
-    hasShelves: homeListItems !== mainItems,
+    hasShelves: homeListItems !== listItems,
   });
   const { bindContainer, maintainVisibleContentPosition } = useThreadListScrollAnchor(
     homeListItems,
@@ -645,7 +666,8 @@ export function HomeScreen(props: HomeScreenProps) {
     // Rows that aren't drawn yet report no size.
     const size = state.sizeAtIndex(index) || ESTIMATED_THREAD_LIST_V2_ROW_HEIGHT;
     // The floating New thread button covers the list's bottom edge.
-    const visibleLength = state.scrollLength - Math.max(fabTop ?? 0, 16);
+    const visibleLength =
+      state.scrollLength - (workingHeader ? listPaddingBottom : Math.max(fabTop ?? 0, 16));
     if (top < state.scroll + listHeaderHeightRef.current) {
       // Keep the header's breathing room above the first rows.
       await list.scrollToOffset({
@@ -788,7 +810,13 @@ export function HomeScreen(props: HomeScreenProps) {
     return false;
   };
 
-  const renderV2Item = ({ item }: { readonly item: HomeListItem }) => {
+  const renderV2Item = ({
+    item,
+    gesture = homeScrollGesture,
+  }: {
+    readonly item: HomeListItem;
+    readonly gesture?: typeof homeScrollGesture;
+  }) => {
     if (item.type === "v2-pinned-header") {
       return (
         <ThreadListV2PinnedHeader
@@ -977,7 +1005,7 @@ export function HomeScreen(props: HomeScreenProps) {
         onSetThreadAutoSettle={handleSetThreadAutoSettle}
         onSwipeableClose={handleSwipeableClose}
         onSwipeableWillOpen={handleSwipeableWillOpen}
-        simultaneousSwipeGesture={homeScrollGesture}
+        simultaneousSwipeGesture={gesture}
         activationKey={item.key}
       />
     );
@@ -1281,7 +1309,7 @@ export function HomeScreen(props: HomeScreenProps) {
                     />
                   ) : null
                 }
-                ListEmptyComponent={v2ListEmpty}
+                ListEmptyComponent={workingHeader ? null : v2ListEmpty}
                 style={{ flex: 1 }}
                 automaticallyAdjustsScrollIndicatorInsets={Platform.OS === "ios"}
                 contentInsetAdjustmentBehavior="never"
@@ -1304,6 +1332,25 @@ export function HomeScreen(props: HomeScreenProps) {
               />
             </GestureDetector>
           </SwipeableScrollGateProvider>
+          {workingHeader ? (
+            <WorkingDrawer
+              rows={drawerRows}
+              visible={props.visible}
+              bottom={bottomClearance}
+              onHeightChange={setDrawerHeight}
+              renderHeader={(expanded, onToggle) => (
+                <ThreadListV2WorkingShelfHeader
+                  dragHandle
+                  count={workingHeader.count}
+                  threads={workingHeader.threads}
+                  stalledTurnFlagMinutesByEnvironmentId={stalledTurnFlagMinutesByEnvironmentId}
+                  expanded={expanded}
+                  onToggle={onToggle}
+                />
+              )}
+              renderRow={(item, gesture) => renderV2Item({ item, gesture })}
+            />
+          ) : null}
         </View>
       </ScreenContent>
       {bottomNotice}

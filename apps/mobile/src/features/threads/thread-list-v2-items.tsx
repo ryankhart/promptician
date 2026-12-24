@@ -365,6 +365,7 @@ const ThreadListV2SectionDivider = memo(function ThreadListV2SectionDivider(prop
 });
 
 type ThreadListV2ShelfHeaderProps = {
+  readonly dragHandle?: boolean;
   readonly count: number;
   readonly disabled?: boolean;
   readonly expanded: boolean;
@@ -445,7 +446,11 @@ function ThreadListV2ShelfHeader(
         disabled: props.disabled,
         expanded: props.expanded,
       }}
-      className={cn("min-h-8 flex-row items-center gap-2", sidebarPane ? "px-3" : "px-5")}
+      className={cn(
+        "flex-row items-center gap-2",
+        props.dragHandle ? "min-h-12" : "min-h-8",
+        sidebarPane ? "px-3" : "px-5",
+      )}
       disabled={props.disabled}
       onPress={props.onToggle}
       style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
@@ -465,8 +470,16 @@ function ThreadListV2ShelfHeader(
           sidebarPane ? "accent-drawer-foreground-muted" : "accent-foreground-muted"
         }
         type="monochrome"
-        style={{ transform: [{ rotate: props.expanded ? "0deg" : "-90deg" }] }}
+        style={{
+          transform: [{ rotate: props.expanded ? "0deg" : props.dragHandle ? "180deg" : "-90deg" }],
+        }}
       />
+      {props.dragHandle ? (
+        <View
+          pointerEvents="none"
+          className="absolute top-1.5 left-1/2 -ml-5 h-1 w-10 rounded-full bg-foreground-muted"
+        />
+      ) : null}
     </Pressable>
   );
 }
