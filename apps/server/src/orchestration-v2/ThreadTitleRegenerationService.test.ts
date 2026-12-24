@@ -27,6 +27,9 @@ import {
 } from "@t3tools/shared/composerContextReferences";
 
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
+import * as ServerConfig from "../config.ts";
+import { DocumentText } from "../provider/DocumentText.ts";
+import * as Deferred from "effect/Deferred";
 import * as ProjectStore from "./ProjectStore.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as TextGeneration from "../textGeneration/TextGeneration.ts";
@@ -58,6 +61,7 @@ const adapter = {
 function makeHarness(
   options: {
     readonly generateTitle?: TextGeneration.TextGeneration["Service"]["generateThreadTitle"];
+    readonly transcript?: DocumentText["Service"]["transcript"];
   } = {},
 ) {
   const layerDatabase = SqlitePersistence.layerMemory;
@@ -107,6 +111,10 @@ function makeHarness(
       Layer.mergeAll(
         layerThreadManagement,
         layerProjectedProjects,
+        ServerConfig.layerTest(process.cwd(), { prefix: "title-recording-" }).pipe(
+          Layer.provide(NodeServices.layer),
+        ),
+        Layer.mock(DocumentText)({ transcript: options.transcript ?? (() => Effect.succeed("")) }),
         Layer.mock(TextGeneration.TextGeneration)({ generateThreadTitle }),
         layerServerSettings,
         NodeServices.layer,
@@ -630,6 +638,52 @@ describe("ThreadTitleRegenerationService", () => {
           status: "failed",
           message: "model unavailable",
         });
+      }).pipe(Effect.provide(harness.layer));
+    }),
+  );
+
+  it.effect("waits for the last recording before titling the first message once", () =>
+    Effect.gen(function* () {
+      const started = yield* Deferred.make<void>();
+      const finished = yield* Deferred.make<string>();
+      const harness = makeHarness({
+        transcript: (path) =>
+          path.endsWith("first.mp4")
+            ? Effect.succeed("Check the widget.")
+            : Deferred.succeed(started, undefined).pipe(Effect.andThen(Deferred.await(finished))),
+      });
+      yield* Effect.gen(function* () {
+        const service = yield* ThreadTitleRegeneration.ThreadTitleRegenerationService;
+        const threadId = yield* createThread({ command: "video:create", thread: "video:thread" });
+        const attachments = ["first", "last"].map((id) => ({
+          type: "file" as const,
+          id: ChatAttachmentId.make(id),
+          name: id + ".mp4",
+          mimeType: "video/mp4",
+          sizeBytes: 100,
+        }));
+        yield* dispatchUserMessage({
+          command: "video:message",
+          threadId,
+          text: "On Android",
+          attachments,
+        });
+        const requestId = yield* armRegeneration({ command: "video:title", threadId });
+        const fiber = yield* Effect.forkChild(
+          service.execute({
+            threadId,
+            requestId,
+            kind: { type: "initial", messageId: MessageId.make("video:message:message") },
+          }),
+        );
+        yield* Deferred.await(started);
+        assert.equal(harness.generateThreadTitle.mock.calls.length, 0);
+        yield* Deferred.succeed(finished, "Remove the duplicate widget.");
+        yield* Fiber.join(fiber);
+        assert.deepEqual(
+          harness.generateThreadTitle.mock.calls.map(([input]) => input?.message),
+          ["On Android\n\nCheck the widget.\n\nRemove the duplicate widget."],
+        );
       }).pipe(Effect.provide(harness.layer));
     }),
   );

@@ -1,6 +1,7 @@
 // @effect-diagnostics nodeBuiltinImport:off -- the isolated parser process is an external runtime boundary.
 import { SpeechService } from "../speech/SpeechService.ts";
-import { indexRecording, isRecordingPath } from "./RecordingIndex.ts";
+import { indexRecording, isRecordingPath, recordingTranscript } from "./RecordingIndex.ts";
+import * as Fiber from "effect/Fiber";
 import * as Option from "effect/Option";
 import * as NodeChildProcess from "node:child_process";
 import * as NodeURL from "node:url";
@@ -43,6 +44,7 @@ export class DocumentText extends Context.Service<
   DocumentText,
   {
     readonly ensure: (path: string, recording?: boolean) => Effect.Effect<string | undefined>;
+    readonly transcript: (path: string) => Effect.Effect<string>;
   }
 >()("t3/provider/DocumentText") {}
 
@@ -51,6 +53,16 @@ const make = Effect.gen(function* () {
   const speech = yield* Effect.serviceOption(SpeechService);
   const scope = yield* Effect.scope;
   const videoLock = yield* Semaphore.make(1);
+  const indexing = new Map<string, Fiber.Fiber<void>>();
+  const transcript = Effect.fn("DocumentText.transcript")(function* (path: string) {
+    if (!isRecordingPath(path)) return "";
+    const active = indexing.get(path);
+    if (active) yield* Fiber.await(active);
+    return yield* fs.readFileString(path + ".txt").pipe(
+      Effect.map(recordingTranscript),
+      Effect.orElseSucceed(() => ""),
+    );
+  });
   const executable = yield* HostProcess.ExecutablePath;
   const isExecutable = yield* HostProcess.IsExecutable;
   const environment = yield* HostProcess.Environment;
@@ -124,7 +136,7 @@ const make = Effect.gen(function* () {
           sidecar,
           "Recording index in progress. Times are seconds from the original start.\n",
         );
-        yield* indexRecording(path, speech.value.transcribe).pipe(
+        const fiber = yield* indexRecording(path, speech.value.transcribe).pipe(
           videoLock.withPermits(1),
           Effect.catchCause(() =>
             fs.writeFileString(
@@ -137,6 +149,10 @@ const make = Effect.gen(function* () {
           Effect.ignore,
           Effect.forkIn(scope),
         );
+        indexing.set(path, fiber);
+        fiber.addObserver(() => {
+          if (indexing.get(path) === fiber) indexing.delete(path);
+        });
         return sidecar;
       }
       const extension = path.split(".").at(-1)?.toLowerCase();
@@ -147,7 +163,7 @@ const make = Effect.gen(function* () {
     },
     Effect.orElseSucceed(() => undefined),
   );
-  return DocumentText.of({ ensure });
+  return DocumentText.of({ ensure, transcript });
 });
 
 export const layer = Layer.effect(DocumentText, make);

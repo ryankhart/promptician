@@ -25,6 +25,9 @@ import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 
 import * as ServerSettings from "../serverSettings.ts";
+import { resolveAttachmentPath } from "../attachmentStore.ts";
+import { ServerConfig } from "../config.ts";
+import { DocumentText } from "../provider/DocumentText.ts";
 import * as TextGeneration from "../textGeneration/TextGeneration.ts";
 import type { OrchestratorV2Error } from "./Orchestrator.ts";
 import * as ProjectStore from "./ProjectStore.ts";
@@ -89,6 +92,8 @@ const make = Effect.gen(function* () {
   const serverSettings = yield* ServerSettings.ServerSettingsService;
   const textGeneration = yield* TextGeneration.TextGeneration;
   const fileSystem = yield* FileSystem.FileSystem;
+  const config = yield* Effect.serviceOption(ServerConfig);
+  const documents = yield* Effect.serviceOption(DocumentText);
 
   const complete = (input: {
     readonly threadId: ThreadId;
@@ -196,6 +201,24 @@ const make = Effect.gen(function* () {
                   : stripTalkModeInstruction(message.text),
                 attachments: message.attachments,
               };
+        const narration = [];
+        for (const attachment of context.attachments) {
+          if (Option.isNone(config) || Option.isNone(documents)) break;
+          if (attachment.type !== "file" || !attachment.mimeType.startsWith("video/")) continue;
+          const path = resolveAttachmentPath({
+            attachmentsDir: config.value.attachmentsDir,
+            attachment,
+          });
+          if (!path) continue;
+          const text = yield* documents.value.transcript(path);
+          if (text) narration.push(text);
+        }
+        if (narration.length) {
+          context = {
+            ...context,
+            message: [context.message, ...narration].filter(Boolean).join("\n\n"),
+          };
+        }
       } else {
         context = formatThreadTitleContext(
           projection.messages.filter((message) => !message.streaming),

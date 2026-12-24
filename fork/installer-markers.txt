@@ -61,3 +61,4 @@ data-push-destination
 points ahead of weekly pace
 --iris-selection
 Recording index complete.
+DocumentText.transcript

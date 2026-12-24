@@ -1,5 +1,6 @@
 // @effect-diagnostics nodeBuiltinImport:off -- FFmpeg needs bounded binary output and cancellation.
 import * as Schema from "effect/Schema";
+import * as Option from "effect/Option";
 import * as NodeChildProcess from "node:child_process";
 import { DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
@@ -7,6 +8,22 @@ import * as FileSystem from "effect/FileSystem";
 import type { SpeechService } from "../speech/SpeechService.ts";
 
 const encodeEntry = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
+const decodeEntry = Schema.decodeUnknownOption(
+  Schema.fromJsonString(Schema.Struct({ transcript: Schema.String })),
+);
+
+export function recordingTranscript(index: string) {
+  return index
+    .split("\n")
+    .flatMap((line) => {
+      if (!line.startsWith("{")) return [];
+      const entry = decodeEntry(line);
+      if (Option.isNone(entry)) return [];
+      const text = entry.value.transcript.trim();
+      return text && text !== "[transcription unavailable]" ? [text] : [];
+    })
+    .join(" ");
+}
 export const isRecordingPath = (path: string) => /\.(mp4|mov|m4v|mkv|webm)$/i.test(path);
 
 export function recordingWindows(duration: number) {
