@@ -87,7 +87,12 @@ vi.mock("./uuid", () => ({
 }));
 
 vi.mock("expo-file-system", () => ({
+  FileMode: { ReadOnly: "r" },
   File: class {
+    size = 52 * 1024 ** 2 + 9;
+    open() {
+      return { readBytes: async (length: number) => new Uint8Array(length), close: () => {} };
+    }
     readonly uri: string;
     exists = true;
     constructor(uri: string, name?: string) {
@@ -257,6 +262,21 @@ describe("prepareTurnAttachments", () => {
     }),
   );
 
+  it.effect("sends a long recording as bounded ranges under one attachment id", () =>
+    Effect.gen(function* () {
+      mocks.upload.mockResolvedValue({ status: 204 });
+      const sizeBytes = 52 * 1024 ** 2 + 9;
+      const result = yield* prepare({
+        environmentId,
+        attachments: [{ ...file, name: "screen.mp4", mimeType: "video/mp4", sizeBytes }],
+      });
+      expect(result).toMatchObject({ attachments: [{ sizeBytes, id: MINTED_ID }] });
+      expect(
+        mocks.upload.mock.calls.map(([, , options]) => options.headers["X-Video-Offset"]),
+      ).toEqual(Array.from({ length: 14 }, (_, i) => String(i * 4 * 1024 ** 2)));
+      expect(mocks.writeFile.mock.calls.at(-1)?.[1].length).toBe(9);
+    }),
+  );
   // regression: #9713 read file-backed image drafts before enabling them
   it.effect("uploads a file-backed image from its owned copy without staging base64", () =>
     Effect.gen(function* () {

@@ -160,7 +160,10 @@ export const claimPendingAttachments = Effect.fn("AttachmentClaims.claimPendingA
               Effect.ignore,
             );
           } else {
-            const extracted = yield* documents.ensure(claim.finalPath);
+            const extracted = yield* documents.ensure(
+              claim.finalPath,
+              normalized.type === "file" && normalized.mimeType.startsWith("video/"),
+            );
             if (extracted) claimedPaths.push(extracted);
           }
           return normalized;

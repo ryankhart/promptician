@@ -100,6 +100,7 @@ export async function pickQuestionAttachments(
   input: QuestionAttachmentScope & {
     readonly key: string;
     readonly kind: ComposerMediaSource | "files";
+    readonly maxVideoBytes?: number | undefined;
     readonly maxUploadBytes?: number | undefined;
   },
 ): Promise<{ error: string | null; rejected: number }> {
@@ -112,12 +113,13 @@ export async function pickQuestionAttachments(
         ? await pickComposerFiles({
             existingCount,
             maxBytes: input.maxUploadBytes,
+            maxVideoBytes: input.maxVideoBytes,
             acceptSelection,
           })
         : await pickComposerMedia({
             existingCount,
             source: input.kind,
-            maxVideoBytes: input.maxUploadBytes,
+            maxVideoBytes: input.maxVideoBytes ?? input.maxUploadBytes,
             acceptSelection,
           });
     const attachments = "files" in result ? result.files : result.attachments;

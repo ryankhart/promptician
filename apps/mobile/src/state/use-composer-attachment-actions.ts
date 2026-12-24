@@ -1,3 +1,4 @@
+import { attachmentByteLimit } from "@t3tools/contracts";
 import * as Dialog from "../components/ui/Dialog";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { msg } from "gt-react-native";
@@ -81,7 +82,9 @@ export function useComposerAttachmentActions(props: {
       const result = await pickComposerMedia({
         existingCount: countComposerDraftAttachmentsAfterSelection(key, insertion),
         source,
-        maxVideoBytes: capabilities?.fileAttachments?.maxUploadBytes,
+        maxVideoBytes:
+          capabilities?.fileAttachments?.maxVideoBytes ??
+          capabilities?.fileAttachments?.maxUploadBytes,
       });
       report(
         m(msg("Could not attach photo or video")),
@@ -106,6 +109,7 @@ export function useComposerAttachmentActions(props: {
       const result = await pickComposerFiles({
         existingCount: countComposerDraftAttachmentsAfterSelection(key, insertion),
         maxBytes,
+        maxVideoBytes: capabilities?.fileAttachments?.maxVideoBytes,
       });
       report(
         m(msg("Could not attach file")),
@@ -159,7 +163,11 @@ export function useComposerAttachmentActions(props: {
           name: file.name,
           mimeType: file.mimeType || "application/octet-stream",
           sizeBytes: null,
-          maxBytes: clampFileAttachmentUploadBytes(maxBytes),
+          maxBytes: attachmentByteLimit(
+            file.mimeType,
+            maxBytes,
+            capabilities?.fileAttachments?.maxVideoBytes,
+          ),
         }).finally(file.dispose);
         const rejected = await append(key, signal, [attachment], insertion);
         if (rejected) await removePersistedComposerAttachmentFile(attachment.fileUri);

@@ -1,4 +1,7 @@
 // @effect-diagnostics nodeBuiltinImport:off -- the isolated parser process is an external runtime boundary.
+import { SpeechService } from "../speech/SpeechService.ts";
+import { indexRecording, isRecordingPath } from "./RecordingIndex.ts";
+import * as Option from "effect/Option";
 import * as NodeChildProcess from "node:child_process";
 import * as NodeURL from "node:url";
 import * as Cache from "effect/Cache";
@@ -27,7 +30,7 @@ class DocumentTextError extends Schema.TaggedError<DocumentTextError>()("Documen
 export const resolveExtractedTextPath = Effect.fn("DocumentText.resolveExtractedTextPath")(
   function* (path: string) {
     const extension = path.split(".").at(-1)?.toLowerCase();
-    if (!extension || !extensions.has(extension)) return;
+    if (!extension || (!extensions.has(extension) && !isRecordingPath(path))) return;
     const fs = yield* FileSystem.FileSystem;
     return yield* fs.exists(path + ".txt").pipe(
       Effect.map((exists) => (exists ? path + ".txt" : undefined)),
@@ -39,12 +42,15 @@ export const resolveExtractedTextPath = Effect.fn("DocumentText.resolveExtracted
 export class DocumentText extends Context.Service<
   DocumentText,
   {
-    readonly ensure: (path: string) => Effect.Effect<string | undefined>;
+    readonly ensure: (path: string, recording?: boolean) => Effect.Effect<string | undefined>;
   }
 >()("t3/provider/DocumentText") {}
 
 const make = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
+  const speech = yield* Effect.serviceOption(SpeechService);
+  const scope = yield* Effect.scope;
+  const videoLock = yield* Semaphore.make(1);
   const executable = yield* HostProcess.ExecutablePath;
   const isExecutable = yield* HostProcess.IsExecutable;
   const environment = yield* HostProcess.Environment;
@@ -111,7 +117,28 @@ const make = Effect.gen(function* () {
   }, lock.withPermits(1));
   const extracting = yield* Cache.make({ capacity: Infinity, timeToLive: 0, lookup: extract });
   const ensure = Effect.fn("DocumentText.ensure")(
-    function* (path: string) {
+    function* (path: string, recording = false) {
+      if (recording && isRecordingPath(path) && Option.isSome(speech)) {
+        const sidecar = path + ".txt";
+        yield* fs.writeFileString(
+          sidecar,
+          "Recording index in progress. Times are seconds from the original start.\n",
+        );
+        yield* indexRecording(path, speech.value.transcribe).pipe(
+          videoLock.withPermits(1),
+          Effect.catchCause(() =>
+            fs.writeFileString(
+              sidecar,
+              "Index unavailable. Inspect original audio and video directly.\n",
+              { flag: "a" },
+            ),
+          ),
+          Effect.provideService(FileSystem.FileSystem, fs),
+          Effect.ignore,
+          Effect.forkIn(scope),
+        );
+        return sidecar;
+      }
       const extension = path.split(".").at(-1)?.toLowerCase();
       if (!extension || !extensions.has(extension)) return;
       const sidecar = `${path}.txt`;

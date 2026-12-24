@@ -59,6 +59,7 @@ import { sourceControlMediaResponse } from "./assets/sourceControlMediaResponse.
 import { statMediaFile, streamMediaFile, type OpenMediaFile } from "./assets/MediaFile.ts";
 import {
   ATTACHMENT_UPLOAD_ROUTE_PREFIX,
+  storeVideoChunk,
   storeAttachmentUpload,
   validateAttachmentUploadToken,
 } from "./assets/AttachmentUpload.ts";
@@ -819,6 +820,13 @@ export const layerAttachmentUploadRoute = HttpRouter.add(
       return HttpServerResponse.text("Not Found", { status: 404 });
     }
 
+    const offset = request.headers["x-video-offset"];
+    if (offset !== undefined) {
+      const stored = yield* storeVideoChunk(claims, Number(offset), request.stream);
+      return stored.ok
+        ? HttpServerResponse.empty({ status: 204 })
+        : HttpServerResponse.text(stored.detail, { status: stored.status });
+    }
     const contentLengthHeader = request.headers["content-length"];
     if (
       contentLengthHeader !== undefined &&

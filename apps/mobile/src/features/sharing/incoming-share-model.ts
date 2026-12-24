@@ -1,11 +1,10 @@
+import { attachmentByteLimit } from "@t3tools/contracts";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
-import {
-  clampFileAttachmentUploadBytes,
-  fileAttachmentTooLargeMessage,
-} from "@t3tools/client-runtime/state/attachments";
+import { fileAttachmentTooLargeMessage } from "@t3tools/client-runtime/state/attachments";
 import {
   isProviderSendTurnSupportedImageMimeType,
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
+  MAX_VIDEO_BYTES,
   PROVIDER_SEND_TURN_MAX_FILE_BYTES,
   PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
 } from "@t3tools/contracts";
@@ -124,12 +123,13 @@ export function isOwnedShareFileUri(
 export interface IncomingShareFileReader {
   readonly readBase64: (uri: string) => Promise<string>;
   readonly removeOwnedFile: (uri: string) => Promise<void> | void;
-  readonly persistFile?: (uri: string, name: string) => Promise<string>;
+  readonly persistFile?: (uri: string, name: string, maxBytes?: number) => Promise<string>;
   readonly readSize?: (uri: string) => Promise<number | null>;
 }
 
 export function selectIncomingShareAttachments(input: {
   readonly attachments: ReadonlyArray<DraftComposerAttachment>;
+  readonly maxVideoBytes?: number | undefined;
   readonly maxFileAttachmentBytes: number | null;
 }): {
   readonly attachments: ReadonlyArray<DraftComposerAttachment>;
@@ -151,7 +151,11 @@ export function selectIncomingShareAttachments(input: {
       );
       continue;
     }
-    const maxFileAttachmentBytes = clampFileAttachmentUploadBytes(input.maxFileAttachmentBytes);
+    const maxFileAttachmentBytes = attachmentByteLimit(
+      attachment.mimeType,
+      input.maxFileAttachmentBytes,
+      input.maxVideoBytes,
+    );
     if (attachment.sizeBytes > maxFileAttachmentBytes) {
       warnings.push(fileAttachmentTooLargeMessage(attachment.name, maxFileAttachmentBytes, m));
       continue;
@@ -167,7 +171,10 @@ export function selectIncomingShareAttachmentsForServer(input: {
   readonly serverConfig: {
     readonly environment: {
       readonly capabilities: {
-        readonly fileAttachments?: { readonly maxUploadBytes: number };
+        readonly fileAttachments?: {
+          readonly maxUploadBytes: number;
+          readonly maxVideoBytes?: number;
+        };
       };
     };
   } | null;
@@ -189,6 +196,7 @@ export function selectIncomingShareAttachmentsForServer(input: {
     ...selectIncomingShareAttachments({
       attachments: input.attachments,
       maxFileAttachmentBytes,
+      maxVideoBytes: capabilities?.fileAttachments?.maxVideoBytes,
     }),
   };
 }
@@ -340,12 +348,17 @@ export async function buildIncomingShareDraft(input: {
       let persistedFileUri: string | undefined;
       let retainedFileUri: string | undefined;
       try {
+        const limit = attachmentByteLimit(
+          mimeType,
+          PROVIDER_SEND_TURN_MAX_FILE_BYTES,
+          MAX_VIDEO_BYTES,
+        );
         let sizeBytes = resolved?.contentSize ?? (await input.fileReader.readSize?.(uri)) ?? null;
         if (
           (sizeBytes === null || (sizeBytes === 0 && uri.startsWith("content:"))) &&
           input.fileReader.persistFile
         ) {
-          persistedFileUri = await input.fileReader.persistFile(uri, name);
+          persistedFileUri = await input.fileReader.persistFile(uri, name, limit);
           sizeBytes = (await input.fileReader.readSize?.(persistedFileUri)) ?? null;
         }
         if (sizeBytes === null) {
@@ -362,15 +375,15 @@ export async function buildIncomingShareDraft(input: {
           }
           continue;
         }
-        if (sizeBytes > PROVIDER_SEND_TURN_MAX_FILE_BYTES) {
-          warnings.push(fileAttachmentTooLargeMessage(name, PROVIDER_SEND_TURN_MAX_FILE_BYTES, m));
+        if (sizeBytes > limit) {
+          warnings.push(fileAttachmentTooLargeMessage(name, limit, m));
           if (persistedFileUri) {
             await releaseOwnedFiles(input.fileReader, [persistedFileUri]);
           }
           continue;
         }
         if (persistedFileUri === undefined && input.fileReader.persistFile) {
-          persistedFileUri = await input.fileReader.persistFile(uri, name);
+          persistedFileUri = await input.fileReader.persistFile(uri, name, limit);
           // Android content sources can misreport size; record the stored copy's measured size.
           const storedSize = (await input.fileReader.readSize?.(persistedFileUri)) ?? null;
           if (storedSize !== null) {
@@ -381,10 +394,8 @@ export async function buildIncomingShareDraft(input: {
             await releaseOwnedFiles(input.fileReader, [persistedFileUri]);
             continue;
           }
-          if (sizeBytes > PROVIDER_SEND_TURN_MAX_FILE_BYTES) {
-            warnings.push(
-              fileAttachmentTooLargeMessage(name, PROVIDER_SEND_TURN_MAX_FILE_BYTES, m),
-            );
+          if (sizeBytes > limit) {
+            warnings.push(fileAttachmentTooLargeMessage(name, limit, m));
             await releaseOwnedFiles(input.fileReader, [persistedFileUri]);
             continue;
           }

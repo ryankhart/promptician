@@ -2,6 +2,8 @@
 import * as NodeCrypto from "node:crypto";
 import * as NodeFSP from "node:fs/promises";
 import {
+  VIDEO_CHUNK_BYTES,
+  PROVIDER_SEND_TURN_MAX_FILE_BYTES,
   ATTACHMENT_UPLOAD_URL_TTL_MS,
   type AttachmentCreateUploadUrlInput,
   AttachmentUploadSigningKeyError,
@@ -19,6 +21,7 @@ import * as Stream from "effect/Stream";
 import type * as HttpServerRequest from "effect/http/HttpServerRequest";
 
 import {
+  parseAttachmentFileExtension,
   attachmentFileExtension,
   createPendingAttachmentId,
   parseThreadSegmentFromAttachmentId,
@@ -92,7 +95,11 @@ export const issueAttachmentUploadUrl = Effect.fn("AttachmentUpload.issueUrl")(f
   const attachmentId = createPendingAttachmentId(
     attachmentType === "file" ? attachmentFileExtension(name) : undefined,
   );
-  const expiresAt = nowMs + ATTACHMENT_UPLOAD_URL_TTL_MS;
+  const expiresAt =
+    nowMs +
+    (input.sizeBytes > PROVIDER_SEND_TURN_MAX_FILE_BYTES
+      ? 6 * 60 * 60_000
+      : ATTACHMENT_UPLOAD_URL_TTL_MS);
   const encodedPayload = base64UrlEncode(
     encodeAttachmentUploadClaims({
       version: 1,
@@ -267,6 +274,116 @@ export const storeAttachmentUpload = Effect.fn("AttachmentUpload.store")(functio
   );
 });
 
+const writingVideos = new Set<string>();
+
+// A lost response can replay an already committed range. Never append it twice.
+async function commitVideoRange(
+  path: string,
+  offset: number,
+  bytes: Buffer,
+  total: number,
+): Promise<StoreAttachmentUploadResult> {
+  const conflict = {
+    ok: false,
+    status: 409,
+    detail: "Video range conflicts with stored bytes.",
+  } as const;
+  if (writingVideos.has(path)) return conflict;
+  writingVideos.add(path);
+  const partial = path + ".part";
+  try {
+    const published = await NodeFSP.stat(path).then(
+      () => true,
+      (cause: NodeJS.ErrnoException) => {
+        if (cause.code === "ENOENT") return false;
+        throw cause;
+      },
+    );
+    const file = await NodeFSP.open(published ? path : partial, published ? "r" : "a+");
+    try {
+      const size = (await file.stat()).size;
+      if (size < offset) return conflict;
+      if (size > offset) {
+        const saved = Buffer.alloc(bytes.length);
+        const read = await file.read(saved, 0, bytes.length, offset);
+        if (read.bytesRead !== bytes.length || !saved.equals(bytes)) return conflict;
+      } else {
+        if (published) return conflict;
+        try {
+          await file.writeFile(bytes);
+        } catch (error) {
+          await file.truncate(offset);
+          throw error;
+        }
+      }
+    } finally {
+      await file.close();
+    }
+    if (!published && offset + bytes.length === total) {
+      try {
+        await NodeFSP.link(partial, path);
+      } catch (error) {
+        if (error instanceof Error && "code" in error && error.code === "EEXIST") return conflict;
+        await NodeFSP.copyFile(partial, path, NodeFSP.constants.COPYFILE_EXCL);
+      }
+      await NodeFSP.unlink(partial);
+    }
+    return { ok: true };
+  } finally {
+    writingVideos.delete(path);
+  }
+}
+
+export const storeVideoChunk = Effect.fn("AttachmentUpload.storeVideoChunk")(function* (
+  claims: AttachmentUploadClaims,
+  offset: number,
+  body: HttpServerRequest.HttpServerRequest["stream"],
+) {
+  const invalid = { ok: false, status: 400, detail: "Invalid video range." } as const;
+  if (
+    claims.type !== "file" ||
+    !/^video\//i.test(claims.mimeType) ||
+    !Number.isSafeInteger(offset) ||
+    offset < 0 ||
+    offset % VIDEO_CHUNK_BYTES !== 0 ||
+    offset >= claims.sizeBytes
+  )
+    return invalid;
+  const config = yield* ServerConfig.ServerConfig;
+  const path = resolveAttachmentRelativePath({
+    attachmentsDir: config.attachmentsDir,
+    relativePath: claims.attachmentId + attachmentFileExtension(claims.name),
+  });
+  if (!path) return invalid;
+  const length = Math.min(VIDEO_CHUNK_BYTES, claims.sizeBytes - offset);
+  const bytes = Buffer.alloc(length);
+  let received = 0;
+  return yield* Effect.gen(function* () {
+    yield* Stream.runDrain(
+      body.pipe(
+        Stream.takeWhile((chunk) => {
+          const start = received;
+          received += chunk.byteLength;
+          if (received > length) return false;
+          bytes.set(chunk, start);
+          return true;
+        }),
+      ),
+    );
+    if (received !== length) return invalid;
+    yield* (yield* FileSystem.FileSystem).makeDirectory(config.attachmentsDir, { recursive: true });
+    return yield* Effect.tryPromise({
+      try: () => commitVideoRange(path, offset, bytes, claims.sizeBytes),
+      catch: (cause) => ({ _tag: "VideoWriteError", cause }) as const,
+    });
+  }).pipe(
+    Effect.tapError((cause) => Effect.logError("Video upload failed", cause)),
+    Effect.orElseSucceed(
+      () => ({ ok: false, status: 500, detail: "Video transfer interrupted." }) as const,
+    ),
+  );
+});
+
 export const deletePendingAttachment = Effect.fn("AttachmentUpload.deletePending")(function* (
   attachmentId: string,
 ) {
@@ -279,6 +396,12 @@ export const deletePendingAttachment = Effect.fn("AttachmentUpload.deletePending
     attachmentsDir: config.attachmentsDir,
     attachmentId,
   });
+  const partial = resolveAttachmentRelativePath({
+    attachmentsDir: config.attachmentsDir,
+    relativePath: attachmentId + "." + parseAttachmentFileExtension(attachmentId) + ".part",
+  });
+  if (partial)
+    yield* (yield* FileSystem.FileSystem).remove(partial, { force: true }).pipe(Effect.ignore);
   if (!attachmentPath) {
     return;
   }

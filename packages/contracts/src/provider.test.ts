@@ -29,7 +29,7 @@ describe("ProviderSendTurnInput", () => {
         id: "video",
         name: "video.mp4",
         mimeType: "video/mp4",
-        sizeBytes: 50 * 1024 * 1024,
+        sizeBytes: 4 * 1024 ** 3,
       };
       expect(
         decodeProviderSendTurnInput({
@@ -37,6 +37,14 @@ describe("ProviderSendTurnInput", () => {
           attachments: [...Array.from({ length: 8 }, () => image), video],
         }).attachments,
       ).toHaveLength(9);
+      for (const invalid of [
+        { ...video, mimeType: "application/pdf" },
+        { ...video, sizeBytes: video.sizeBytes + 1 },
+      ]) {
+        expect(() =>
+          decodeProviderSendTurnInput({ threadId: "thread-1", attachments: [invalid] }),
+        ).toThrow();
+      }
       expect(() =>
         decodeProviderSendTurnInput({
           threadId: "thread-1",

@@ -14,6 +14,8 @@ import type {
   UploadChatImageAttachment,
 } from "@t3tools/contracts";
 import {
+  VIDEO_CHUNK_BYTES,
+  PROVIDER_SEND_TURN_MAX_FILE_BYTES,
   AuthOrchestrationOperateScope,
   PROVIDER_SEND_TURN_SUPPORTED_IMAGE_MIME_TYPES,
 } from "@t3tools/contracts";
@@ -212,11 +214,12 @@ async function uploadFileBytes(
   environmentId: EnvironmentId,
   attachment: DraftComposerAttachment,
   url: string,
+  resolveCurrentUrl: () => string | null,
   signal: AbortSignal,
   onProgress?: (progress: number) => void,
   onTransportFailure?: () => void,
 ): Promise<void> {
-  const { File, Paths, UploadType } = await import("expo-file-system");
+  const { File, Paths, UploadType, FileMode } = await import("expo-file-system");
   if (signal.aborted) throw new Error("Upload cancelled.");
   if (!readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)) {
     throw new Error(m(msg("This connection cannot upload attachments.")));
@@ -230,13 +233,7 @@ async function uploadFileBytes(
     fileUri === undefined
       ? new File(Paths.cache, `t3-upload-${uuidv4()}`)
       : new File(resolveOwnedComposerAttachmentFileUri(fileUri, Paths.document.uri) ?? fileUri);
-  try {
-    if (fileUri === undefined && inlineDataUrl !== undefined) {
-      file.create();
-      await file.write(inlineDataUrl.slice(inlineDataUrl.indexOf(",") + 1), {
-        encoding: "base64",
-      });
-    }
+  const upload = async (source: typeof file, offset?: number) => {
     // Native uploads to an origin that stopped accepting connections can hang without rejecting.
     let stallTimer: ReturnType<typeof setTimeout> | undefined;
     const armStallCheck = () => {
@@ -247,18 +244,28 @@ async function uploadFileBytes(
       }, UPLOAD_STALL_CHECK_MS);
     };
     armStallCheck();
-    let result: Awaited<ReturnType<typeof file.upload>>;
+
     try {
-      result = await file.upload(url, {
+      const destination = offset === undefined ? url : resolveCurrentUrl();
+      if (!destination) throw new Error("The environment is not connected.");
+      return await source.upload(destination, {
         httpMethod: "POST",
         uploadType: UploadType.BINARY_CONTENT,
-        headers: { "Content-Type": composerAttachmentWireMimeType(attachment) },
+        headers: {
+          "Content-Type": composerAttachmentWireMimeType(attachment),
+          ...(offset === undefined ? {} : { "X-Video-Offset": String(offset) }),
+        },
         signal,
         // Native events carry Int64 counts, which expo-modules-jsi delivers as BigInt despite the `number` type.
         onProgress: ({ bytesSent, totalBytes }) => {
           armStallCheck();
           const total = Number(totalBytes);
-          if (total > 0) onProgress?.(Number(bytesSent) / total);
+          if (total > 0)
+            onProgress?.(
+              offset === undefined
+                ? Number(bytesSent) / total
+                : (offset + Number(bytesSent)) / attachment.sizeBytes,
+            );
         },
       });
     } catch (cause) {
@@ -269,6 +276,53 @@ async function uploadFileBytes(
     } finally {
       clearTimeout(stallTimer);
     }
+  };
+  try {
+    if (
+      attachment.type === "file" &&
+      attachment.sizeBytes > PROVIDER_SEND_TURN_MAX_FILE_BYTES &&
+      /^video\//i.test(attachment.mimeType)
+    ) {
+      if (file.size !== attachment.sizeBytes) throw new Error("Video size changed before upload.");
+      const handle = file.open(FileMode.ReadOnly);
+      const part = new File(Paths.cache, `t3-video-${uuidv4()}`);
+      try {
+        part.create();
+        for (let offset = 0; offset < attachment.sizeBytes; offset += VIDEO_CHUNK_BYTES) {
+          if (signal.aborted) throw new Error("Upload cancelled.");
+          const length = Math.min(VIDEO_CHUNK_BYTES, attachment.sizeBytes - offset);
+          const bytes = await handle.readBytes(length);
+          if (bytes.length !== length) throw new Error("Video ended before the expected size.");
+          await part.write(bytes);
+          for (let attempt = 0; ; attempt++) {
+            const result = await upload(part, offset).catch((cause: unknown) => {
+              if (signal.aborted || attempt >= 6) throw cause;
+              return null;
+            });
+            if (result?.status === 204) break;
+            if (result && (attempt >= 3 || (result.status < 500 && result.status !== 409)))
+              throw new Error(
+                m(
+                  msg`Upload failed for '${{ name: attachment.name }}' (${{ status: String(result.status) }}).`,
+                ),
+              );
+            await new Promise((resolve) => setTimeout(resolve, 500 * 2 ** attempt));
+          }
+          onProgress?.((offset + length) / attachment.sizeBytes);
+        }
+      } finally {
+        handle.close();
+        if (part.exists) part.delete();
+      }
+      return;
+    }
+    if (fileUri === undefined && inlineDataUrl !== undefined) {
+      file.create();
+      await file.write(inlineDataUrl.slice(inlineDataUrl.indexOf(",") + 1), {
+        encoding: "base64",
+      });
+    }
+    const result = await upload(file);
     if (result.status < 200 || result.status >= 300) {
       throw new Error(
         m(
@@ -333,26 +387,39 @@ export const uploadComposerAttachment = Effect.fn("uploadComposerAttachment")(fu
       reportDefect: false,
     });
   };
+  // Resolve at transfer time; reconnects may change the base URL.
+  const resolveUploadUrl = (relativeUrl: string) => {
+    if (!readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)) return null;
+    const connection = appAtomRegistry.get(
+      environmentSession.preparedConnectionValueAtom(environmentId),
+    );
+    return Option.isNone(connection)
+      ? null
+      : resolveAssetUrl(connection.value.httpBaseUrl, relativeUrl);
+  };
+  let resolveCurrentUrl: () => string | null = () => null;
   const result = yield* runAttachmentUploadCycle({
     registry: appAtomRegistry,
     createUploadUrl: attachmentEnvironment.createUploadUrl,
     remove: attachmentEnvironment.remove,
     environmentId,
     upload: attachmentUploadInput(attachment),
-    // Resolve at transfer time; reconnects may change the base URL.
     resolveUploadUrl: (relativeUrl) => {
-      if (!readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)) return null;
-      const connection = appAtomRegistry.get(
-        environmentSession.preparedConnectionValueAtom(environmentId),
-      );
-      return Option.isNone(connection)
-        ? null
-        : resolveAssetUrl(connection.value.httpBaseUrl, relativeUrl);
+      resolveCurrentUrl = () => resolveUploadUrl(relativeUrl);
+      return resolveCurrentUrl();
     },
     transport: (url) =>
       Effect.tryPromise({
         try: (signal) =>
-          uploadFileBytes(environmentId, attachment, url, signal, onProgress, checkHttpOrigin),
+          uploadFileBytes(
+            environmentId,
+            attachment,
+            url,
+            resolveCurrentUrl,
+            signal,
+            onProgress,
+            checkHttpOrigin,
+          ),
         catch: attachmentUploadError,
       }),
   });

@@ -212,7 +212,7 @@ describe("incoming native shares", () => {
       },
     ]);
     expect(readBase64).not.toHaveBeenCalled();
-    expect(persistFile).toHaveBeenCalledWith(file.value, "report.pdf");
+    expect(persistFile).toHaveBeenCalledWith(file.value, "report.pdf", 50 * 1024 ** 2);
     expect(removeOwnedFile).toHaveBeenCalledWith(file.value);
   });
 

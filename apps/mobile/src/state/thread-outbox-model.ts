@@ -1,9 +1,7 @@
+import { attachmentByteLimit } from "@t3tools/contracts";
 import { msg } from "gt-react-native";
 import { m } from "../i18n/messages";
-import {
-  clampFileAttachmentUploadBytes,
-  fileAttachmentTooLargeMessage,
-} from "@t3tools/client-runtime/state/attachments";
+import { fileAttachmentTooLargeMessage } from "@t3tools/client-runtime/state/attachments";
 import {
   CommandId,
   DEFAULT_PROVIDER_INTERACTION_MODE,
@@ -217,8 +215,15 @@ export type ThreadOutboxDispatchStep =
 
 export function resolveThreadOutboxDispatchStep(input: {
   readonly deliveryAction: ThreadOutboxDeliveryAction;
-  readonly fileAttachments: ReadonlyArray<{ readonly name: string; readonly sizeBytes: number }>;
-  readonly serverConfig: { readonly maxFileUploadBytes: number | undefined } | null;
+  readonly fileAttachments: ReadonlyArray<{
+    readonly mimeType?: string;
+    readonly name: string;
+    readonly sizeBytes: number;
+  }>;
+  readonly serverConfig: {
+    readonly maxVideoBytes?: number | undefined;
+    readonly maxFileUploadBytes: number | undefined;
+  } | null;
 }): ThreadOutboxDispatchStep {
   if (input.deliveryAction !== "send") {
     return { step: input.deliveryAction };
@@ -233,12 +238,16 @@ export function resolveThreadOutboxDispatchStep(input: {
   if (maxBytes === undefined) {
     return { step: "restore", reason: m(msg("This server does not support file attachments.")) };
   }
-  const effectiveMaxBytes = clampFileAttachmentUploadBytes(maxBytes);
+  const videoLimit = input.serverConfig.maxVideoBytes;
+  const limit = (mimeType = "") => attachmentByteLimit(mimeType, maxBytes, videoLimit);
   const oversized = input.fileAttachments.find(
-    (attachment) => attachment.sizeBytes > effectiveMaxBytes,
+    (attachment) => attachment.sizeBytes > limit(attachment.mimeType),
   );
   return oversized
-    ? { step: "restore", reason: fileAttachmentTooLargeMessage(oversized.name, effectiveMaxBytes) }
+    ? {
+        step: "restore",
+        reason: fileAttachmentTooLargeMessage(oversized.name, limit(oversized.mimeType)),
+      }
     : { step: "send" };
 }
 

@@ -459,7 +459,11 @@ const layerHttpServer = Layer.unwrap(
   (layer) => ProcessLauncher.layerServer.pipe(Layer.provideMerge(layer)),
 );
 
-const layerPlatformServices = DocumentText.layer.pipe(
+const layerSpeech = SpeechService.layer.pipe(
+  Layer.provide(layerServerSettings),
+  Layer.provide(SpeechModelStore.layer),
+);
+const layerPlatformServices = Layer.empty.pipe(
   Layer.provideMerge(ProcessLauncher.layerServer),
   Layer.provideMerge(
     Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, layerSpawner, layerFileSystem),
@@ -1091,7 +1095,7 @@ const layerMakeRoutes = Layer.mergeAll(
       SpeechSynthesisStreams.layer.pipe(
         Layer.provideMerge(
           Layer.mergeAll(
-            SpeechService.layer.pipe(Layer.provide(layerServerSettings)),
+            layerSpeech,
             SpeechAligner.layer.pipe(Layer.provideMerge(LocalSpeechSynthesis.layer)),
             MathSpeech.layer,
           ).pipe(Layer.provide(SpeechModelStore.layer)),
@@ -1470,6 +1474,7 @@ const layerMakeServer = Layer.unwrap(
       Layer.provideMerge(
         RelayTracing.layerServerRelayBroker.pipe(Layer.provide(ManagedPolicy.layer)),
       ),
+      Layer.provideMerge(DocumentText.layer.pipe(Layer.provide(layerSpeech))),
       Layer.provideMerge(layerHttpServer),
       Layer.provide(DatabaseMigrationProgress.layer),
       Layer.provide(layerApplicationObservability),

@@ -275,7 +275,7 @@ describe("composer file attachments", () => {
       type: "video",
       fileName: "clip.mov",
       mimeType: "video/quicktime",
-      fileSize: 20 * 1024 * 1024,
+      fileSize: 120 * 1024 * 1024,
       base64: null,
       width: 1920,
       height: 1080,
@@ -287,7 +287,10 @@ describe("composer file attachments", () => {
         uri.endsWith("clip.mov") ? video.fileSize : 3,
       );
 
-      const result = await pickComposerMedia({ existingCount: 0, maxVideoBytes: 50 * 1024 * 1024 });
+      const result = await pickComposerMedia({
+        existingCount: 0,
+        maxVideoBytes: 512 * 1024 * 1024,
+      });
 
       expect(mocks.pickMedia).toHaveBeenCalledWith(
         expect.objectContaining({

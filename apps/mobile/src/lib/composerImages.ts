@@ -4,6 +4,7 @@ import {
 } from "@t3tools/client-runtime/state/attachments";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import {
+  attachmentByteLimit,
   isProviderSendTurnSupportedImageMimeType,
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
   PROVIDER_SEND_TURN_MAX_FILE_BYTES,
@@ -339,6 +340,7 @@ export async function removeDocumentPickerCacheFiles(uris: ReadonlyArray<string>
 export async function pickComposerFiles(input: {
   readonly existingCount: number;
   readonly maxBytes?: number;
+  readonly maxVideoBytes?: number | undefined;
   readonly acceptSelection?: () => boolean;
 }): Promise<{
   readonly files: ReadonlyArray<DraftComposerAttachment>;
@@ -399,7 +401,9 @@ export async function pickComposerFiles(input: {
           mimeType: file.mimeType || "application/octet-stream",
           sizeBytes: file.size ?? null,
           maxBytes:
-            mimeType === null ? maxBytes : Math.max(maxBytes, PROVIDER_SEND_TURN_MAX_IMAGE_BYTES),
+            mimeType === null
+              ? attachmentByteLimit(file.mimeType ?? "", maxBytes, input.maxVideoBytes)
+              : Math.max(maxBytes, PROVIDER_SEND_TURN_MAX_IMAGE_BYTES),
         });
         if (mimeType === null || attachment.sizeBytes > PROVIDER_SEND_TURN_MAX_IMAGE_BYTES) {
           attachments.push(attachment);
@@ -572,7 +576,7 @@ export async function pickComposerMedia(input: {
             name: asset.fileName?.trim() || file.name || "video",
             mimeType: mimeType || file.type || "application/octet-stream",
             sizeBytes: asset.fileSize ?? null,
-            maxBytes: clampFileAttachmentUploadBytes(input.maxVideoBytes),
+            maxBytes: attachmentByteLimit("video/mp4", input.maxVideoBytes),
           }),
         );
       } catch (cause) {

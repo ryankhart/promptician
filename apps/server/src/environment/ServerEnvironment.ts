@@ -1,6 +1,7 @@
 import {
   EnvironmentId,
   ORCHESTRATION_PROTOCOL_VERSION,
+  MAX_VIDEO_BYTES,
   PROVIDER_SEND_TURN_MAX_FILE_BYTES,
   type ExecutionEnvironmentDescriptor,
 } from "@t3tools/contracts";
@@ -252,7 +253,10 @@ export const make = Effect.gen(function* () {
       attachmentUploads: true,
       accessTokenRenewal: true,
       questionAttachments: true,
-      fileAttachments: { maxUploadBytes: PROVIDER_SEND_TURN_MAX_FILE_BYTES },
+      fileAttachments: {
+        maxVideoBytes: MAX_VIDEO_BYTES,
+        maxUploadBytes: PROVIDER_SEND_TURN_MAX_FILE_BYTES,
+      },
       pullRequests: true,
       pullRequestChecks: true,
       issues: true,

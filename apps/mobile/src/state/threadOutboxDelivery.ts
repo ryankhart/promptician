@@ -1398,6 +1398,7 @@ export function createThreadOutboxDelivery(): {
       ),
       serverConfig: serverConfig
         ? {
+            maxVideoBytes: serverConfig.environment.capabilities.fileAttachments?.maxVideoBytes,
             maxFileUploadBytes:
               serverConfig.environment.capabilities.fileAttachments?.maxUploadBytes,
           }

@@ -1,5 +1,6 @@
+import { attachmentByteLimit } from "@t3tools/contracts";
 import { EnvironmentId, type ServerConfig } from "@t3tools/contracts";
-import { clampFileAttachmentUploadBytes } from "@t3tools/client-runtime/state/attachments";
+
 import type { AttachmentUploadStatus } from "@t3tools/client-runtime/state/attachment-uploads";
 import { msg } from "gt-react-native";
 import { m, type MessageResolver } from "../i18n/messages";
@@ -72,7 +73,11 @@ export function canUploadComposerAttachment(
     (attachment.type === "image" ||
       (capabilities.fileAttachments !== undefined &&
         attachment.sizeBytes <=
-          clampFileAttachmentUploadBytes(capabilities.fileAttachments.maxUploadBytes)))
+          attachmentByteLimit(
+            attachment.mimeType,
+            capabilities.fileAttachments.maxUploadBytes,
+            capabilities.fileAttachments.maxVideoBytes,
+          )))
   );
 }
 

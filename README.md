@@ -65,6 +65,8 @@ available. Tap the name for favorites and full settings. **Usage limits**
 appears beside the model when available. Use **+** beside the text field
 to attach files or photos.
 
+On mobile, pick a recording up to 4 GB with **Photo or video** and send it with your request. Keep the app open during upload. Large videos retry interrupted chunks. The server keeps the original and uses FFmpeg and the installed speech model to index narration and screen changes for MP4, MOV, MKV and WebM. A video-capable agent can review overlapping sections and revisit earlier moments. If indexing is unavailable, the original still reaches the agent.
+
 ### Android home screen widgets
 
 Long-press the home screen and open **Widgets → Promptician**. **Subscription Limits** lets you select and order the limits your accounts report. **Needs Your Attention** filters requests and unread results by project and environment. **System Monitor** follows one computer, even when you switch computers in the app. Add a second copy to watch another PC.

@@ -22,6 +22,7 @@ import {
 } from "../orchestration-v2/AttachmentClaims.ts";
 import {
   ATTACHMENT_UPLOAD_ROUTE_PREFIX,
+  storeVideoChunk,
   deletePendingAttachment,
   issueAttachmentUploadUrl,
   storeAttachmentUpload,
@@ -45,6 +46,37 @@ const uploadInput = {
 } as const;
 
 describe("AttachmentUpload", () => {
+  it.effect("resumes from a lost acknowledgement and publishes only a complete video", () =>
+    Effect.gen(function* () {
+      const config = yield* ServerConfig.ServerConfig;
+      const first = new Uint8Array(4 * 1024 ** 2).fill(12);
+      const issued = yield* issueAttachmentUploadUrl({
+        type: "file",
+        name: "clip.mp4",
+        mimeType: "video/mp4",
+        sizeBytes: first.length + 1,
+      });
+      const claims = yield* validateAttachmentUploadToken(
+        issued.relativeUrl.slice(ATTACHMENT_UPLOAD_ROUTE_PREFIX.length + 1),
+      );
+      if (!claims) throw new Error("Missing claims");
+      const send = (offset: number, data: Uint8Array) =>
+        storeVideoChunk(claims, offset, Stream.make(data));
+      const path = NodePath.join(config.attachmentsDir, issued.attachmentId + ".mp4");
+      expect((yield* send(first.length, new Uint8Array([4]))).ok).toBe(false);
+      expect((yield* send(0, first)).ok).toBe(true);
+      expect((yield* send(0, first)).ok).toBe(true);
+      expect(NodeFS.existsSync(path)).toBe(false);
+      expect((yield* send(first.length, new Uint8Array([4, 5]))).ok).toBe(false);
+      expect((yield* send(first.length, new Uint8Array([4]))).ok).toBe(true);
+      expect((yield* send(first.length, new Uint8Array([4]))).ok).toBe(true);
+      expect((yield* send(first.length, new Uint8Array([5]))).ok).toBe(false);
+      const result = NodeFS.readFileSync(path);
+      expect(result.length).toBe(first.length + 1);
+      expect(result.at(-1)).toBe(4);
+      expect(result.subarray(0, -1).equals(first)).toBe(true);
+    }).pipe(Effect.provide(layerTest)),
+  );
   it.effect.each([false, true])(
     "persists and replays immutable uploads (hard links unsupported: %s)",
     (unsupported) =>

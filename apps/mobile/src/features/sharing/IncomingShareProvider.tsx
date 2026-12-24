@@ -185,12 +185,8 @@ const incomingShareInbox = new IncomingShareInbox({
       resolvedPayloads,
       fileReader: {
         readBase64,
-        persistFile: async (uri, name) => {
-          const persistedUri = await persistComposerAttachmentFile(
-            uri,
-            name,
-            PROVIDER_SEND_TURN_MAX_FILE_BYTES,
-          );
+        persistFile: async (uri, name, maxBytes = PROVIDER_SEND_TURN_MAX_FILE_BYTES) => {
+          const persistedUri = await persistComposerAttachmentFile(uri, name, maxBytes);
           persistedUris.add(persistedUri);
           return persistedUri;
         },

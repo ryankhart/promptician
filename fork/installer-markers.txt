@@ -60,3 +60,4 @@ Get a private recap of the current goal
 data-push-destination
 points ahead of weekly pace
 --iris-selection
+Recording index complete.
