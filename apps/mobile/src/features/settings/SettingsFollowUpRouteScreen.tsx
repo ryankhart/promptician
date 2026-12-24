@@ -14,7 +14,7 @@ import { ToolCallsAppearanceSection } from "./appearance/sections/ToolCallsAppea
 import { SettingsScreen } from "./components/SettingsScreen";
 import { SettingsSection } from "./components/SettingsSection";
 import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
-import { ReadFromLastPromptSettingsSection } from "./ThreadSettingsSections";
+import { ReadingRepliesSettingsSection } from "./ThreadSettingsSections";
 
 const FOLLOW_UP_OPTIONS: ReadonlyArray<{
   readonly behavior: FollowUpBehavior;
@@ -80,7 +80,7 @@ export function SettingsFollowUpRouteScreen() {
         </Text>
       </View>
       <ToolCallsAppearanceSection />
-      <ReadFromLastPromptSettingsSection />
+      <ReadingRepliesSettingsSection />
       <SettingsSection title={gt({ context: "settings section for haptic feedback" })`Feedback`}>
         <SettingsSwitchRow
           label={gt`Streaming haptics`}

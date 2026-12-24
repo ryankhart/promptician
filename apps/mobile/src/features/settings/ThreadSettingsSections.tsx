@@ -342,13 +342,10 @@ export function NewThreadButtonSettingsSection() {
   );
 }
 
-/** Phone-local, like desktop's own client setting of the same name. Unset means on. */
-export function ReadFromLastPromptSettingsSection() {
+export function ReadingRepliesSettingsSection() {
   const gt = useGT();
   const savePreferences = useAtomCommand(saveMobilePreferences);
   const preferences = useAtomValue(mobilePreferencesAtom);
-  const enabled =
-    !AsyncResult.isSuccess(preferences) || preferences.value.readFromLastPrompt !== false;
 
   return (
     <SettingsSection title={gt`Reading replies`}>
@@ -359,15 +356,6 @@ export function ReadFromLastPromptSettingsSection() {
         value={AsyncResult.isSuccess(preferences) && preferences.value.showFoldedSkills === true}
         onValueChange={(value) => {
           void savePreferences({ showFoldedSkills: value });
-        }}
-      />
-      <SettingsSwitchRow
-        icon="arrow.up"
-        label={gt`Start at my last prompt`}
-        subtitle={gt`Keeps the prompt you sent at the top while the reply is written below it, and opens a chat at its last prompt. Off: chats open at the bottom and follow the reply down.`}
-        value={enabled}
-        onValueChange={(value) => {
-          void savePreferences({ readFromLastPrompt: value });
         }}
       />
     </SettingsSection>

@@ -495,12 +495,6 @@ export interface ThreadFeedProps {
   readonly listRef: RefObject<LegendListRef | null>;
   readonly freeze: SharedValue<boolean>;
   readonly anchorMessageId: MessageId | null;
-  /**
-   * Custom build ("Start at my last prompt"): the thread opens with its last prompt at the
-   * top, and a sent prompt (`anchorMessageId`, any prompt rather than only the first) stays
-   * there while its reply grows below: the feed does not follow the reply down.
-   */
-  readonly holdAtPrompt?: boolean;
   /** A message to scroll to once it is in the feed; see `onJumpedToMessage`. */
   readonly jumpToMessageId?: MessageId | null;
   readonly onJumpedToMessage?: () => void;
@@ -1342,8 +1336,6 @@ function MessageAttachmentUnknown(props: { readonly name: string }) {
 }
 
 // LegendList only computes hook visibility when the list has a viewability config.
-// Where "Start at my last prompt" lands the prompt; the Previous prompt button uses the same.
-const OPENING_PROMPT_VIEW_OFFSET = 12;
 const THREAD_MEDIA_VIEWABILITY_CONFIG = { itemVisiblePercentThreshold: 0 };
 
 // The composer and overlays beside the feed keep UIKit from finding it on its own, so
@@ -4205,35 +4197,22 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   // still leave it hundreds of points short of the end; isAtEnd stays true through that.
   const settling = props.feed.length > 0 && landedListKey !== feedThreadKey;
   const landingFallback = useRef<ReturnType<typeof setTimeout> | null>(null);
-  // Custom build ("Start at my last prompt"): the thread opens at its last prompt, placed the
-  // way a message jump is, with end following off until it lands.
-  const [opening, setOpening] = useState<{
-    readonly key: string;
-    readonly messageId: MessageId | null;
-    readonly landed: boolean;
-  } | null>(null);
-  const openingHere = opening?.key === feedThreadKey ? opening : null;
-  // A sent prompt stays at the top: no end following while it is the anchor. The parent drops
-  // the anchor when the reader asks for the end (Bottom).
-  const holdingSentPrompt = props.holdAtPrompt === true && props.anchorMessageId !== null;
-  const reportMetrics = (ready: boolean, openingStillPending: boolean = openingPending) => {
+  const reportMetrics = (ready: boolean) => {
     const state = listRef.current?.getState();
     if (!state) return;
     if (
       settling &&
       ready &&
-      !openingStillPending &&
       (state.distanceFromEnd <= 2 || !state.isFollowingEnd || props.jumpToMessageId)
     ) {
       setLandedListKey(feedThreadKey);
     }
     // Offset 0 before the first positioning, and the gaps while rows measure in, are not the
-    // user leaving the end; only a scroll away stops end following. A held prompt is not
-    // following, whatever the list's flag still says.
+    // user leaving the end; only a scroll away stops end following.
     if (props.questionHeight && props.onQuestionBelowChange) {
       props.onQuestionBelowChange(state.distanceFromEnd >= props.questionHeight);
     }
-    onIsAtEndChange?.(settling || state.isAtEnd || (state.isFollowingEnd && !holdingSentPrompt));
+    onIsAtEndChange?.(settling || state.isAtEnd || state.isFollowingEnd);
   };
   const handleMetricsChange = () => reportMetrics(loadedListKey === feedThreadKey);
   const historyAutoLoadRef = useRef<ThreadHistoryAutoLoadState>(
@@ -4327,12 +4306,6 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   const [resumeScroll] = useState(() =>
     resolveThreadWorkGroupInitialScroll(groupedFeed, props.resumePosition),
   );
-  // A feed resumed at a saved position does not also open at its last prompt.
-  const openingPending =
-    props.holdAtPrompt === true &&
-    !resumeScroll &&
-    !props.jumpToMessageId &&
-    openingHere?.landed !== true;
   const gapSeamsByRow = historyGapSeamsByRow(props.historyControls?.gaps, groupedFeed, (row) =>
     row.type === "guest-pending" || row.type === "pending-fold"
       ? undefined
@@ -4423,41 +4396,8 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     presentedFeed,
     props.anchorMessageId,
     (entry) => (entry.type === "message" ? entry.id : null),
-    {
-      anchorOffset: anchorTopInset + CHAT_LIST_ANCHOR_OFFSET,
-      anyPrompt: props.holdAtPrompt === true,
-    },
+    { anchorOffset: anchorTopInset + CHAT_LIST_ANCHOR_OFFSET },
   );
-  const openingReady = openingHere !== null && !openingHere.landed;
-  const openingIndex = openingReady
-    ? presentedFeed.findLastIndex(
-        (entry) => entry.type === "message" && entry.id === openingHere.messageId,
-      )
-    : null;
-  const landOpening = useEffectEvent((index: number) => {
-    const list = listRef.current;
-    if (!list) return;
-    let cancelled = false;
-    const positioning =
-      index === -1
-        ? undefined
-        : list.scrollToIndex({ index, viewOffset: OPENING_PROMPT_VIEW_OFFSET, animated: false });
-    void Promise.resolve(positioning).then(() => {
-      if (cancelled || listRef.current !== list) return;
-      setOpening((current) =>
-        current?.key === feedThreadKey ? { ...current, landed: true } : current,
-      );
-      setLandedListKey(feedThreadKey);
-    });
-    return () => {
-      cancelled = true;
-    };
-  });
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- scrolls the native list to the last prompt after the commit that turned end following off
-  useEffect(() => {
-    if (openingIndex !== null) return landOpening(openingIndex);
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Another thread whose last prompt has the same row index must still land.
-  }, [openingIndex, feedThreadKey]);
   const contentTopInsetOffset = usesNativeAutomaticInsets ? anchorTopInset : 0;
   const historyAutoLoadSuppressed =
     settling ||
@@ -5325,7 +5265,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             {...(usesNativeAutomaticInsets ? { contentInset: { top: anchorTopInset } } : {})}
             freeze={props.freeze}
             maintainScrollAtEnd={
-              jumpReady || openingReady || holdingSentPrompt
+              jumpReady
                 ? false
                 : props.onQuestionBelowChange || catchUp
                   ? FOOTER_END_FOLLOW
@@ -5391,33 +5331,9 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
               setLoadedListKey(feedThreadKey);
               // A feed that opens at a row has no way to travel to its end, so it has landed.
               if (resumeScroll) setLandedListKey(feedThreadKey);
-              let openingStillPending = openingPending;
-              if (
-                props.holdAtPrompt &&
-                !resumeScroll &&
-                !props.jumpToMessageId &&
-                openingHere === null
-              ) {
-                const lastPrompt = presentedFeed.findLast(
-                  (entry) => entry.type === "message" && entry.message.role === "user",
-                );
-                const messageId = lastPrompt?.type === "message" ? lastPrompt.message.id : null;
-                // A prompt sent before the list was ready is placed by its anchor instead.
-                const landed = messageId === null || props.anchorMessageId !== null;
-                setOpening({ key: feedThreadKey, messageId, landed });
-                openingStillPending = !landed;
-              }
-              reportMetrics(true, openingStillPending);
+              reportMetrics(true);
               // Never leave the feed hidden if end following stalls short of the end.
-              landingFallback.current = setTimeout(() => {
-                setLandedListKey(feedThreadKey);
-                // An opening scroll that never reports back must not keep end following off.
-                setOpening((current) =>
-                  current?.key === feedThreadKey && !current.landed
-                    ? { ...current, landed: true }
-                    : current,
-                );
-              }, 1000);
+              landingFallback.current = setTimeout(() => setLandedListKey(feedThreadKey), 1000);
             }}
             onLayout={handleMetricsChange}
             onMetricsChange={({ headerSize }) => {

@@ -780,10 +780,7 @@ export const ClientSettingsSchema = Schema.Struct({
   newThreadButtonTarget: NewThreadButtonTarget.pipe(
     Schema.withDecodingDefault(Effect.succeed("pick-project")),
   ),
-  // Custom build: a sent prompt stays at the top while its reply is written below, and a
-  // chat opens at its last prompt instead of at the end.
   showFoldedSkills: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
-  readFromLastPrompt: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   sidebarProjectGroupingMode: SidebarProjectGroupingMode.pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_SIDEBAR_PROJECT_GROUPING_MODE)),
   ),
@@ -2929,7 +2926,6 @@ export const ClientSettingsPatch = Schema.Struct({
   sidebarNeedsYouEnabled: Schema.optionalKey(Schema.Boolean),
   newThreadButtonTarget: Schema.optionalKey(NewThreadButtonTarget),
   showFoldedSkills: Schema.optionalKey(Schema.Boolean),
-  readFromLastPrompt: Schema.optionalKey(Schema.Boolean),
   sidebarProjectGroupingMode: Schema.optionalKey(SidebarProjectGroupingMode),
   sidebarProjectGroupingOverrides: Schema.optionalKey(
     Schema.Record(TrimmedNonEmptyString, SidebarProjectGroupingMode),

@@ -44,13 +44,6 @@ describe("transitionTimelineFollow", () => {
     expect(away).toEqual(releasedAway);
     expect(transitionTimelineFollow(away, { type: "reachedEnd" })).toBe(FOLLOWING);
   });
-
-  it("stays released when content shrinks back to the end under a held prompt", () => {
-    expect(transitionTimelineFollow(releasedAway, { type: "reachedEndHeld" })).toEqual(
-      releasedAtEnd,
-    );
-    expect(transitionTimelineFollow(FOLLOWING, { type: "reachedEndHeld" })).toBe(FOLLOWING);
-  });
 });
 
 describe("navigationReleasesFollow", () => {

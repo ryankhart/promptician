@@ -588,9 +588,6 @@ export function useSettingsRestore(onRestored?: () => void) {
       ? ["New thread button"]
       : []),
     ...(settings.showFoldedSkills ? [gt`Show skills when steps are collapsed`] : []),
-    ...(settings.readFromLastPrompt !== DEFAULT_UNIFIED_SETTINGS.readFromLastPrompt
-      ? ["Start at my last prompt"]
-      : []),
     ...(settings.sidebarWorkingShelfEnabled !== DEFAULT_UNIFIED_SETTINGS.sidebarWorkingShelfEnabled
       ? [gt`Working section`]
       : []),
@@ -816,7 +813,6 @@ export function useSettingsRestore(onRestored?: () => void) {
       sidebarProjectSortOrder: DEFAULT_UNIFIED_SETTINGS.sidebarProjectSortOrder,
       newThreadButtonTarget: DEFAULT_UNIFIED_SETTINGS.newThreadButtonTarget,
       showFoldedSkills: DEFAULT_UNIFIED_SETTINGS.showFoldedSkills,
-      readFromLastPrompt: DEFAULT_UNIFIED_SETTINGS.readFromLastPrompt,
       sidebarWorkingShelfEnabled: DEFAULT_UNIFIED_SETTINGS.sidebarWorkingShelfEnabled,
       sidebarNeedsYouEnabled: DEFAULT_UNIFIED_SETTINGS.sidebarNeedsYouEnabled,
       sidebarAutoSettleAfterDays: DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleAfterDays,
@@ -1566,31 +1562,6 @@ export function ChatSettingsPanel() {
               checked={settings.showFoldedSkills}
               onCheckedChange={(checked) => updateSettings({ showFoldedSkills: Boolean(checked) })}
               aria-label={gt`Show skills when steps are collapsed`}
-            />
-          }
-        />
-        <SettingsRow
-          {...setting("read-from-last-prompt")}
-          description={gt`Keeps the prompt you sent at the top while the reply is written below it, and opens a chat at its last prompt. Off: chats open at the bottom and follow the reply down.`}
-          resetAction={
-            settings.readFromLastPrompt !== DEFAULT_UNIFIED_SETTINGS.readFromLastPrompt ? (
-              <SettingResetButton
-                ariaLabel={gt`Reset start at my last prompt to default`}
-                onClick={() =>
-                  updateSettings({
-                    readFromLastPrompt: DEFAULT_UNIFIED_SETTINGS.readFromLastPrompt,
-                  })
-                }
-              />
-            ) : null
-          }
-          control={
-            <Switch
-              checked={settings.readFromLastPrompt}
-              onCheckedChange={(checked) =>
-                updateSettings({ readFromLastPrompt: Boolean(checked) })
-              }
-              aria-label={gt`Start at my last prompt`}
             />
           }
         />

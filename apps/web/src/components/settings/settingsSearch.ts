@@ -1099,12 +1099,6 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("skill files chips folded steps instructions")],
   },
   {
-    id: "read-from-last-prompt",
-    title: msg("Start at my last prompt"),
-    to: "/settings/chat",
-    searchTerms: [msg("scroll position top bottom follow reply open chat return anchor read")],
-  },
-  {
     id: "follow-up-behavior",
     title: msg("Follow-up behavior"),
     to: "/settings/chat",
