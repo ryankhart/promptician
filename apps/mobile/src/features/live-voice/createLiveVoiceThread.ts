@@ -16,9 +16,8 @@ import {
   type RuntimeMode,
 } from "@t3tools/contracts";
 import { resolveNewThreadRuntimeMode as resolveConfiguredRuntimeMode } from "@t3tools/shared/serverSettings";
-import { msg } from "gt-react-native";
+import { getMessages, msg } from "gt-react-native";
 
-import { m } from "../../i18n/messages";
 import {
   buildModelOptions,
   resolveDefaultableModelSelection,
@@ -52,6 +51,7 @@ export async function createPersistedLiveVoiceThread(input: {
   readonly branch?: string | null;
   readonly worktreePath?: string | null;
 }): Promise<CreateLiveVoiceThreadResult> {
+  const m = await getMessages();
   if (!readEnvironmentScope(input.environmentId, AuthOrchestrationOperateScope)) {
     return {
       ok: false,

@@ -31,9 +31,8 @@ import {
   promptLinkRepositoryName,
 } from "@t3tools/shared/promptLinks";
 import { Atom, type AsyncResult } from "effect/reactivity";
-import { msg } from "gt-react-native";
+import { getMessages, msg, type M } from "gt-react-native";
 
-import { m } from "../../i18n/messages";
 import { findLinkedRoute, findStackRoute, updateLinkedRoute } from "../../lib/appLinking";
 import { rootNavigationRef } from "../../lib/rootNavigation";
 import { scopedThreadKey } from "../../lib/scopedEntities";
@@ -121,7 +120,7 @@ export function resolvePendingNewTaskPromptLink(state: NavigationState | undefin
   });
   if (step.pending === null) dropPendingLink();
   else pendingLink = step.pending;
-  if (step.resolve !== null) resolveLink(step.resolve);
+  if (step.resolve !== null) void resolveLink(step.resolve);
   else if (step.pending !== null) {
     stopWaitingForShells ??= appAtomRegistry.subscribe(shellsSettledAtom, (settled) => {
       if (settled) resolvePendingNewTaskPromptLink(rootNavigationRef.getRootState());
@@ -180,11 +179,7 @@ function openThread(
     }),
   );
   if (prompt) {
-    void applyLinkedPromptToThreadDraft(
-      scopedThreadKey(thread.environmentId, thread.id),
-      prompt,
-      promptLinkNotice({ hiddenCharacters: prompt.hiddenCharacters }),
-    );
+    void applyLinkedPromptToThreadDraft(scopedThreadKey(thread.environmentId, thread.id), prompt);
   }
 }
 
@@ -228,6 +223,7 @@ async function findServerPullRequestThread(
 }
 
 async function openProjectDraft(project: EnvironmentProject, request: LinkedDraftRequest) {
+  const m = await getMessages();
   try {
     await waitForComposerDraftsLoaded();
   } catch {
@@ -285,11 +281,15 @@ async function openProjectDraft(project: EnvironmentProject, request: LinkedDraf
   );
   if (request.prompt || pullRequestUnavailable !== null || modelUnavailable) {
     showPromptLinkNotice(
-      promptLinkNotice({
-        hiddenCharacters: request.prompt?.hiddenCharacters ?? 0,
-        modelUnavailable,
-        pullRequestUnavailable,
-      }),
+      m,
+      promptLinkNotice(
+        {
+          hiddenCharacters: request.prompt?.hiddenCharacters ?? 0,
+          modelUnavailable,
+          pullRequestUnavailable,
+        },
+        m,
+      ),
     );
   }
 }
@@ -312,6 +312,7 @@ export const scratchDraftEnvironmentIdAtom = Atom.make((get): EnvironmentId | nu
 }).pipe(Atom.withLabel("mobile:scratch-draft-environment"));
 
 async function openScratchDraft(request: LinkedDraftRequest) {
+  const m = await getMessages();
   const environmentId = appAtomRegistry.get(scratchDraftEnvironmentIdAtom);
   if (environmentId === null) {
     Dialog.alert(
@@ -341,7 +342,7 @@ async function openScratchDraft(request: LinkedDraftRequest) {
   await openProjectDraft(result.value, { ...request, pullRequest: null });
 }
 
-function cloneRepository(repository: PromptLinkRepository, request: LinkedDraftRequest) {
+function cloneRepository(repository: PromptLinkRepository, request: LinkedDraftRequest, m: M) {
   // The clone screen lets the user pick another environment before cloning.
   const environmentId =
     appAtomRegistry.get(environmentProjects.projectsAtom)[0]?.environmentId ??
@@ -367,11 +368,15 @@ function cloneRepository(repository: PromptLinkRepository, request: LinkedDraftR
   );
   if (!request.prompt) return;
   showPromptLinkNotice(
+    m,
     [
-      promptLinkNotice({
-        hiddenCharacters: request.prompt.hiddenCharacters,
-        modelUnavailable: prompt !== null && request.provider !== null,
-      }),
+      promptLinkNotice(
+        {
+          hiddenCharacters: request.prompt.hiddenCharacters,
+          modelUnavailable: prompt !== null && request.provider !== null,
+        },
+        m,
+      ),
       prompt
         ? m(msg("The prompt opens in a new task once the clone starts."))
         : m(msg("Open the link again after the clone to get the prompt.")),
@@ -379,7 +384,13 @@ function cloneRepository(repository: PromptLinkRepository, request: LinkedDraftR
   );
 }
 
-function resolveLink(linkSearch: string) {
+async function resolveLink(linkSearch: string) {
+  const m = await getMessages();
+  if (
+    pendingLink !== null ||
+    !findStackRoute(rootNavigationRef.getRootState(), NEW_TASK_ROUTE)?.focused
+  )
+    return;
   const threads = appAtomRegistry.get(environmentThreadShells.threadShellsAtom);
   const parsed = parseNewThreadLink(linkSearch, m);
   if (!parsed.ok) {
@@ -438,7 +449,7 @@ function resolveLink(linkSearch: string) {
         : []),
       {
         text: m(msg({ context: "verb, clones the repository" })`Clone`),
-        onPress: () => cloneRepository(repository, request),
+        onPress: () => cloneRepository(repository, request, m),
       },
     ],
   );

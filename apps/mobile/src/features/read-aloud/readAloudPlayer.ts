@@ -1,10 +1,9 @@
 import { createAudioPlayer, type AudioPlayer, type AudioStatus } from "expo-audio";
-import { msg } from "gt-react-native";
+import { getMessages, msg } from "gt-react-native";
 import { useSyncExternalStore } from "react";
 import { markdownToSpeechText } from "@t3tools/shared/speechText";
 
 import * as Dialog from "../../components/ui/Dialog";
-import { m } from "../../i18n/messages";
 import { createAudioPlaybackSession, disposeAudioPlayer } from "../../lib/audioSession";
 import { stripOptionsCodeFences } from "../../lib/markdownOptionsFence";
 import { continueSpeech, finishedSentences, requestSpeech } from "./readAloudServer";
@@ -112,7 +111,7 @@ function fail(current: number, messageId: string, error: unknown) {
   const message = error instanceof Error ? error.message : String(error);
   setState({ messageId, status: "idle", error: message });
   // Live speech that fails is read again from the start once the reply is done, by its caller.
-  if (!quiet) Dialog.alert(m(msg("Couldn't read aloud")), message);
+  if (!quiet) void getMessages().then((m) => Dialog.alert(m(msg("Couldn't read aloud")), message));
   end?.("failed");
 }
 

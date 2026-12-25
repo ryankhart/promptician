@@ -48,6 +48,7 @@ describe("menuActionsFromThreadMenu", () => {
       "regenerate-title",
       "move-workspace",
       "auto-settle",
+      "copy-thread",
       "copy",
       "archive",
       "delete",
@@ -66,10 +67,9 @@ describe("menuActionsFromThreadMenu", () => {
       "on",
     ]);
     expect(byId.get("copy")?.subactions?.map((action) => action.id)).toEqual([
-      "copy-path",
-      "copy-branch",
-      "copy-thread",
       "copy-thread-id",
+      "copy-branch",
+      "copy-path",
     ]);
   });
 

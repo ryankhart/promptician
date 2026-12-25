@@ -139,11 +139,12 @@ const OPENCODE_DRIVER_KIND = ProviderDriverKind.make("opencode");
 const ANTIGRAVITY_DRIVER_KIND = ProviderDriverKind.make("antigravity");
 const DEVIN_DRIVER_KIND = ProviderDriverKind.make("devin");
 
-export const DEFAULT_MODEL = "gpt-6-astra";
+export const DEFAULT_MODEL = "gpt-6.3-astra";
 
 /** First model present in model/list wins; otherwise use Codex's isDefault. */
 export const PREFERRED_DEFAULT_CODEX_MODELS: ReadonlyArray<string> = [
   DEFAULT_MODEL,
+  "gpt-6-astra",
   "gpt-5.6-sol",
   "gpt-5.6-terra",
 ];
@@ -157,7 +158,7 @@ export const MUSE_DEFAULT_MODEL = "default";
 
 export const DEFAULT_MODEL_BY_PROVIDER: Partial<Record<ProviderDriverKind, string>> = {
   [CODEX_DRIVER_KIND]: DEFAULT_MODEL,
-  [CLAUDE_DRIVER_KIND]: "claude-opus-5-5",
+  [CLAUDE_DRIVER_KIND]: "claude-opus-5-6",
   [CURSOR_DRIVER_KIND]: "auto",
   [FX_DRIVER_KIND]: "default",
   // Keeps the Kiro session's current model; real models come from its `model` config option.

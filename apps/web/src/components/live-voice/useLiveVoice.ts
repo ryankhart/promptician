@@ -10,7 +10,7 @@ import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { m } from "../../i18n/messages";
+import { useMessages } from "gt-react";
 import { chooseRecordingMicrophone } from "../../speech/browserMicrophones";
 import { requestMicrophone } from "../../speech/requestMicrophone";
 
@@ -79,11 +79,12 @@ function connect(events: VoiceEvents): VoicePeer {
   };
 }
 export function useLiveVoice(environmentId: EnvironmentId, threadId: ThreadId | null) {
+  const m = useMessages();
   const command = useAtomCommand(serverEnvironment.codexVoiceSession, { reportFailure: false });
   // oxlint-disable-next-line t3code/no-manual-memo -- The external store owns one peer per scoped thread.
   const controller = useMemo(
     () => ({ ...createLiveVoice(threadId, m), environmentId }),
-    [environmentId, threadId],
+    [environmentId, threadId, m],
   );
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Release media and the server lease when the owning thread leaves.
   useEffect(() => controller.end, [controller]);

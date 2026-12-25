@@ -1,8 +1,8 @@
 import type { RootContent } from "mdast";
 import { unified } from "unified";
 import remarkParse from "remark-parse";
-import { msg } from "gt-react-native";
-import { m, type MessageResolver } from "../i18n/messages";
+import { mSource, msg } from "gt-react-native";
+import type { MessageResolver } from "../i18n/messages";
 
 import {
   isForAgentsHeading,
@@ -27,7 +27,9 @@ const parser = unified().use(remarkParse);
 const DETAILS_TAG = /^<(\/?)details\b/i;
 const ATTRIBUTE =
   /([^\t\n\f\r <>/][^\t\n\f\r <>/=]*)(?:[\t\n\f\r ]*=[\t\n\f\r ]*(?:"[^"]*"|'[^']*'|[^\t\n\f\r >]+))?/g;
-const SUMMARY = /^\s*<summary\b[^>]*>([\s\S]*?)<\/summary\s*>/i;
+// A quoted attribute value may hold `>`, as in the tags `markdownHtmlTags` finds.
+const SUMMARY = /^\s*<summary\b(?:[^>"']|"[^"]*"|'[^']*')*>([\s\S]*?)<\/summary\s*>/i;
+const SUMMARY_INNER_TAG = /<(?:[^>"']|"[^"]*"|'[^']*')*>/g;
 
 const mdastText = (node: RootContent): string =>
   "value" in node ? node.value : "children" in node ? node.children.map(mdastText).join("") : "";
@@ -40,7 +42,7 @@ const mdastText = (node: RootContent): string =>
  */
 export function splitMarkdownDetails(
   markdown: string,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): ReadonlyArray<MarkdownDetailsSegment> {
   if (!/<details\b/i.test(markdown) && !mayHaveForAgentsHeading(markdown))
     return [{ kind: "markdown", markdown, sourceOffset: 0 }];
@@ -138,7 +140,7 @@ export function splitMarkdownDetails(
     if (summary) body = body.slice(summary[0].length);
     const label =
       fold.summary ??
-      (summary ? decodeHtmlEntities(summary[1]!.replace(/<[^>]*>/g, "")).trim() : "");
+      (summary ? decodeHtmlEntities(summary[1]!.replace(SUMMARY_INNER_TAG, "")).trim() : "");
     segments.push({
       kind: "details",
       summary:

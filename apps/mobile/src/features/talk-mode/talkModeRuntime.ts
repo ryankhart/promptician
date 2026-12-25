@@ -1,12 +1,11 @@
 import { useAtomValue } from "@effect/atom-react";
 import { Atom } from "effect/reactivity";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
-import { msg } from "gt-react-native";
+import { getMessages, msg } from "gt-react-native";
 import { useEffect, useSyncExternalStore } from "react";
 import { AppState } from "react-native";
 
 import * as Dialog from "../../components/ui/Dialog";
-import { m } from "../../i18n/messages";
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import type { ThreadFeedEntry } from "@t3tools/client-runtime/work-log/thread-feed";
 import type { EnvironmentId, ModelSelection, ScopedThreadRef, ThreadId } from "@t3tools/contracts";
@@ -56,14 +55,18 @@ function talkModeSelection(message: QueuedThreadMessage): ModelSelection | undef
 }
 
 function restoreTalkModeEfforts(): void {
-  for (const { ref, effort } of loweredEfforts.values()) {
-    const thread = appAtomRegistry.get(environmentThreadShells.threadShellAtom(ref));
-    // An effort someone picked meanwhile stays.
-    if (thread && effortOf(thread.modelSelection) === TALK_MODE_EFFORT) {
-      selectThreadModel(ref, withEffort(thread.modelSelection, effort));
-    }
-  }
+  if (loweredEfforts.size === 0) return;
+  const entries = [...loweredEfforts.values()];
   loweredEfforts.clear();
+  void getMessages().then((m) => {
+    for (const { ref, effort } of entries) {
+      const thread = appAtomRegistry.get(environmentThreadShells.threadShellAtom(ref));
+      // An effort someone picked meanwhile stays.
+      if (thread && effortOf(thread.modelSelection) === TALK_MODE_EFFORT) {
+        selectThreadModel(ref, withEffort(thread.modelSelection, effort), m);
+      }
+    }
+  });
 }
 
 export const talkMode = new TalkMode({
@@ -77,11 +80,13 @@ export const talkMode = new TalkMode({
   },
   armNote: (note) => armTalkModeNote(note && { ...note, selectModel: talkModeSelection }),
   cannotSpeak: () =>
-    Dialog.alert(
-      m(msg("Talk mode can't read replies here")),
-      m(
-        msg(
-          "Read aloud works only over a direct Tailscale connection to your PC. What you said is in the message box.",
+    void getMessages().then((m) =>
+      Dialog.alert(
+        m(msg("Talk mode can't read replies here")),
+        m(
+          msg(
+            "Read aloud works only over a direct Tailscale connection to your PC. What you said is in the message box.",
+          ),
         ),
       ),
     ),

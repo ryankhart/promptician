@@ -495,7 +495,7 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
         }}
       />
 
-      <ScreenContent>
+      <ScreenContent avoidsKeyboard>
         <ScrollView
           ref={scrollRef}
           onContentSizeChange={sheet ? alignToBottom : undefined}

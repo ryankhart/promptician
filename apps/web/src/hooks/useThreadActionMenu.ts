@@ -1,3 +1,9 @@
+import {
+  joinableGroups,
+  openThreadGroupDialog,
+  ungrouped,
+  useSetThreadGroups,
+} from "../components/ThreadGroupDialog";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { requestCustomSnooze } from "../components/customSnoozeDialogStore";
@@ -21,7 +27,7 @@ import {
   type ContextMenuSource,
 } from "@t3tools/contracts";
 import { useRouter } from "@tanstack/react-router";
-import { msg } from "gt-react";
+import { type M, useMessages, msg } from "gt-react";
 
 import { pickSnoozePreset, resolveSnoozePresets } from "../components/Sidebar.snooze";
 import {
@@ -30,14 +36,17 @@ import {
   isThreadTriageAction,
   threadActionRequiresOperate,
   type ThreadActionMenuId,
+  type ThreadActionMenuState,
 } from "@t3tools/client-runtime/thread-action-menu";
 import { titleRegenerationToast } from "../components/threadTitleRegenerationToast";
 import { stackedThreadToast, toastManager } from "../components/ui/toast";
 import { copyThreadReference } from "../lib/copyThreadReference";
-import { m } from "../i18n/messages";
+import { popOutThread } from "../threadPopoutActions";
+import { closeThreadPopout, isThreadPoppedOut, threadPopoutsSupported } from "../threadPopoutStore";
+import { buildThreadRouteParams } from "../threadRoutes";
 import { threadChipCopyTarget } from "@t3tools/client-runtime/thread-reference";
 import { threadCanStartHandoff } from "@t3tools/client-runtime/state/peerLinks";
-import { openThreadWorkspaceDialog, readCanMoveThreadWorkspace } from "../state/threadWorkspace";
+import { canMoveThreadWorkspace, openThreadWorkspaceDialog } from "../state/threadWorkspace";
 import { openThreadHandoffDialog, readCanMoveThreads } from "../state/threadHandoff";
 import { threadEnvironment } from "../state/threads";
 import { threadTriagePermitted, useOrchestrationCommand } from "../state/use-orchestration-command";
@@ -45,8 +54,8 @@ import { readEnvironmentScope } from "../state/session";
 import {
   readEnvironmentServerConfigLoaded,
   readEnvironmentSupportsAutoSettleOptOut,
+  readProjects,
   readThreadShell,
-  useProjects,
 } from "../state/entities";
 import { usePrimaryEnvironmentId } from "../state/environments";
 import { readLocalApi } from "../localApi";
@@ -58,14 +67,14 @@ import {
 } from "@t3tools/client-runtime/state/project-grouping";
 import { buildPhysicalToLogicalProjectKeyMap } from "../sidebarProjectGrouping";
 import { threadRuntimeCanArchive } from "@t3tools/client-runtime/state/models";
-import { settleAndAdvance } from "../settleAndAdvance";
+import { settleAndAdvance, snoozeAndAdvance } from "../settleAndAdvance";
 import { readSidebarProjectFilter } from "../sidebarProjectFilter";
 import { useCopyToClipboard } from "./useCopyToClipboard";
 import { useNewThreadHandler } from "./useHandleNewThread";
 import { useClientSettings } from "./useSettings";
 import { canTurnThreadIntoProject, useThreadActions } from "./useThreadActions";
 
-function failureToast(title: string, error: unknown) {
+function failureToast(title: string, error: unknown, m: M) {
   toastManager.add(
     stackedThreadToast({
       type: "error",
@@ -87,17 +96,14 @@ export function useThreadActionMenu(input: {
   readonly onStartRename?: (() => void) | undefined;
   readonly onFind?: ((threadRef: ScopedThreadRef) => void) | undefined;
   readonly canShareWithGuest: boolean;
+  /** Only where the menu belongs to the open thread, which is what the shortcuts act on. */
+  readonly shortcutLabel?: ThreadActionMenuState["shortcutLabel"];
 }) {
-  const { threadRef, projectCwd, onStartRename, onFind, canShareWithGuest } = input;
+  const m = useMessages();
+  const { threadRef, projectCwd, onStartRename, onFind, canShareWithGuest, shortcutLabel } = input;
   const router = useRouter();
-  const projects = useProjects();
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const projectGroupingSettings = useClientSettings(selectProjectGroupingSettings);
-  const logicalProjectKeyByPhysicalKey = buildPhysicalToLogicalProjectKeyMap({
-    projects,
-    settings: projectGroupingSettings,
-    primaryEnvironmentId,
-  });
   const {
     settleThread,
     unsettleThread,
@@ -111,6 +117,7 @@ export function useThreadActionMenu(input: {
     markThreadUnread,
     turnThreadIntoProject,
   } = useThreadActions();
+  const setThreadGroups = useSetThreadGroups();
   const regenerateThreadTitle = useOrchestrationCommand(threadEnvironment.regenerateTitle, {
     reportFailure: false,
   });
@@ -118,8 +125,9 @@ export function useThreadActionMenu(input: {
   const confirmThreadDelete = useClientSettings((s) => s.confirmThreadDelete);
   const confirmThreadArchive = useClientSettings((s) => s.confirmThreadArchive);
   const timestampFormat = useClientSettings((s) => s.timestampFormat);
+  const threadPopoutWindowsEnabled = useClientSettings((s) => s.threadPopoutWindowsEnabled);
   const { copyToClipboard: copyPathToClipboard } = useCopyToClipboard<{ path: string }>({
-    onError: (error) => failureToast(m(msg("Failed to copy path")), error),
+    onError: (error) => failureToast(m(msg("Failed to copy path")), error, m),
   });
   const { copyToClipboard: copyBranchToClipboard } = useCopyToClipboard<{ branch: string }>({
     target: {
@@ -127,20 +135,20 @@ export function useThreadActionMenu(input: {
       unavailableMessage: msg("Clipboard API is unavailable while copying branch name."),
       failureMessage: msg("Failed to copy branch name to the clipboard."),
     },
-    onError: (error) => failureToast(m(msg("Failed to copy branch")), error),
+    onError: (error) => failureToast(m(msg("Failed to copy branch")), error, m),
   });
   const { copyToClipboard: copyThreadIdToClipboard } = useCopyToClipboard<{ threadId: ThreadId }>({
-    onError: (error) => failureToast(m(msg("Failed to copy thread ID")), error),
+    onError: (error) => failureToast(m(msg("Failed to copy thread ID")), error, m),
   });
 
   const findThreadProject = (thread: { environmentId: string; projectId: string }) =>
-    projects.find(
+    readProjects().find(
       (candidate) =>
         candidate.environmentId === thread.environmentId && candidate.id === thread.projectId,
     );
 
   /** The thread's menu as of now, and a runner for its actions. Null until the thread loads. */
-  const readMenu = () => {
+  const readMenu = (menuShortcutLabel?: ThreadActionMenuState["shortcutLabel"]) => {
     if (threadRef === null) return null;
     const thread = readThreadShell(threadRef);
     if (!thread) return null;
@@ -153,13 +161,20 @@ export function useThreadActionMenu(input: {
       pinning: configLoaded,
       titleRegeneration: configLoaded,
     };
-    const snoozePresets = resolveSnoozePresets(now, timestampFormat, threadRef.environmentId);
+    const snoozePresets = resolveSnoozePresets(now, timestampFormat, threadRef.environmentId, m);
+    const groups = joinableGroups([thread]);
+    // The menu item the user reads decides the action, also when the pop-out closes meanwhile.
+    const wasPoppedOut = isThreadPoppedOut(threadRef);
     const items = buildThreadActionMenuItems(
       {
         canOperate: readEnvironmentScope(threadRef.environmentId, AuthOrchestrationOperateScope),
         canTriage: threadTriagePermitted(threadRef.environmentId),
         canFind: onFind !== undefined,
+        // With Labs off, an open window still offers its way back.
+        canPopout: threadPopoutsSupported && (threadPopoutWindowsEnabled || wasPoppedOut),
+        isPoppedOut: wasPoppedOut,
         canRename: onStartRename !== undefined,
+        ...(groups ? { grouped: !!thread.group, groups } : {}),
         branch: thread.branch ?? null,
         projectFilter: readSidebarProjectFilter()?.describe(thread) ?? null,
         isPinned: thread.pinnedAt != null,
@@ -169,28 +184,30 @@ export function useThreadActionMenu(input: {
         canSnoozeNow: canSnooze(thread, { now: now.toISOString() }),
         isRegeneratingTitle: thread.titleRegeneration != null,
         isRunning: !threadRuntimeCanArchive(thread.runtime),
-        hasCompletedRun: canMarkLatestRunUnread(thread.latestRun),
+        hasCompletedRun: canMarkLatestRunUnread(thread.latestRun, thread.source),
         supports,
         snoozePresets,
         canShareWithGuest,
-        canMoveWorkspace:
-          thread.lineage.relationshipToParent !== "subagent" &&
-          threadCanStartHandoff(thread.handoff) &&
-          readCanMoveThreadWorkspace(threadRef.environmentId),
+        canMoveWorkspace: canMoveThreadWorkspace(thread),
         canContinueElsewhere:
           threadCanStartHandoff(thread.handoff) && readCanMoveThreads(threadRef.environmentId),
         canTurnIntoProject: canTurnThreadIntoProject(threadRef),
         canOpenProjectSettings: findThreadProject(thread) !== undefined,
+        ...(menuShortcutLabel ? { shortcutLabel: menuShortcutLabel } : {}),
       },
       m,
     );
-    return { items, run: (action: ThreadActionMenuId) => runMenuAction(action, snoozePresets) };
+    return {
+      items,
+      run: (action: ThreadActionMenuId) => runMenuAction(action, snoozePresets, wasPoppedOut),
+    };
   };
 
   /** Runs one picked action against the presets that menu showed, rechecking permission first. */
   const runMenuAction = async (
     action: ThreadActionMenuId,
     snoozePresets: ReadonlyArray<SnoozePreset>,
+    wasPoppedOut: boolean,
   ) => {
     if (threadRef === null) return;
     const api = readLocalApi();
@@ -207,6 +224,7 @@ export function useThreadActionMenu(input: {
       failureToast(
         m(msg("Thread action unavailable")),
         new Error(m(msg("This connection cannot change threads."))),
+        m,
       );
       return;
     }
@@ -219,12 +237,19 @@ export function useThreadActionMenu(input: {
               action.slice("snooze:".length),
               timestampFormat,
               threadRef.environmentId,
+              m,
             );
-      if (!preset) return;
+      if (!preset || snoozeAndAdvance(threadRef, preset)) return;
       const result = await snoozeThread(threadRef, preset.snoozedUntil);
       if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
-        failureToast(m(msg("Failed to snooze thread")), squashAtomCommandFailure(result));
+        failureToast(m(msg("Failed to snooze thread")), squashAtomCommandFailure(result), m);
       }
+      return;
+    }
+    if (action.startsWith("group:")) {
+      // Read again: a group can be renamed or removed while the menu is open.
+      const group = joinableGroups([thread])?.find((g) => g.id === action.slice("group:".length));
+      if (group) void setThreadGroups([{ thread, group }]);
       return;
     }
     const reportFailure = async (
@@ -233,12 +258,31 @@ export function useThreadActionMenu(input: {
     ) => {
       const result = await run();
       if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
-        failureToast(title, squashAtomCommandFailure(result));
+        failureToast(title, squashAtomCommandFailure(result), m);
       }
     };
     switch (action) {
+      case "group":
+        openThreadGroupDialog({ kind: "add", threads: [thread] });
+        return;
+      case "ungroup":
+        void setThreadGroups(ungrouped([thread]));
+        return;
       case "find":
         onFind?.(threadRef);
+        return;
+      case "popout":
+        if (!wasPoppedOut) {
+          popOutThread(threadRef, m);
+          return;
+        }
+        closeThreadPopout(threadRef);
+        // The thread comes into view in the main window. Chosen in the pop-out, its router
+        // also brings that window to the front.
+        void router.navigate({
+          to: "/$environmentId/$threadId",
+          params: buildThreadRouteParams(threadRef),
+        });
         return;
       case "filter-by-project":
         readSidebarProjectFilter()?.toggle(thread);
@@ -246,6 +290,11 @@ export function useThreadActionMenu(input: {
       case "project-settings": {
         const project = findThreadProject(thread);
         if (!project) return;
+        const logicalProjectKeyByPhysicalKey = buildPhysicalToLogicalProjectKeyMap({
+          projects: readProjects(),
+          settings: projectGroupingSettings,
+          primaryEnvironmentId,
+        });
         const projectKey =
           logicalProjectKeyByPhysicalKey.get(derivePhysicalProjectKey(project)) ??
           deriveLogicalProjectKeyFromSettings(project, projectGroupingSettings);
@@ -265,7 +314,7 @@ export function useThreadActionMenu(input: {
           }),
         );
         if (result._tag === "Failure") {
-          failureToast(m(msg("Could not create thread")), squashAtomCommandFailure(result));
+          failureToast(m(msg("Could not create thread")), squashAtomCommandFailure(result), m);
         }
         return;
       }
@@ -302,12 +351,15 @@ export function useThreadActionMenu(input: {
         return;
       case "regenerate-title": {
         if (isRegeneratingTitle) return;
-        const toast = titleRegenerationToast([
-          await regenerateThreadTitle({
-            environmentId: threadRef.environmentId,
-            input: { threadId: threadRef.threadId },
-          }),
-        ]);
+        const toast = titleRegenerationToast(
+          [
+            await regenerateThreadTitle({
+              environmentId: threadRef.environmentId,
+              input: { threadId: threadRef.threadId },
+            }),
+          ],
+          m,
+        );
         if (toast) toastManager.add(toast);
         return;
       }
@@ -335,6 +387,7 @@ export function useThreadActionMenu(input: {
           failureToast(
             m(msg("Could not turn thread into a project")),
             squashAtomCommandFailure(result),
+            m,
           );
         }
         return;
@@ -386,6 +439,7 @@ export function useThreadActionMenu(input: {
               ? m(msg("Thread archived, but navigation failed"))
               : m(msg("Failed to archive thread")),
             squashAtomCommandFailure(result),
+            m,
           );
         }
         return;
@@ -410,7 +464,7 @@ export function useThreadActionMenu(input: {
           // A missing thread means cleanup failed after deletion; deleteThread already toasted that failure.
           readThreadShell(threadRef) !== null
         ) {
-          failureToast(m(msg("Failed to delete thread")), squashAtomCommandFailure(deleted));
+          failureToast(m(msg("Failed to delete thread")), squashAtomCommandFailure(deleted), m);
         }
         return;
       }
@@ -430,11 +484,12 @@ export function useThreadActionMenu(input: {
     return (async () => {
       const api = readLocalApi();
       if (!api) return;
-      const menu = readMenu();
+      const menu = readMenu(shortcutLabel);
       if (!menu) {
         failureToast(
           m(msg("Thread actions unavailable")),
           new Error(m(msg("This thread has not loaded yet."))),
+          m,
         );
         return;
       }
@@ -457,7 +512,8 @@ export function useThreadActionMenu(input: {
   };
 
   /** One click from the header's quick buttons; Snooze picks a time through `openSnoozeMenu`. */
-  const runAction = (action: ThreadQuickAction) => runMenuAction(action, []);
+  const runAction = (action: ThreadQuickAction) =>
+    runMenuAction(action, [], threadRef !== null && isThreadPoppedOut(threadRef));
 
   return { openMenu, openSnoozeMenu, runAction, closeMenu, readMenu };
 }

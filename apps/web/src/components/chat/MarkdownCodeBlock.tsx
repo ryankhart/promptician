@@ -26,6 +26,7 @@ import {
   createHighlightCacheKey,
   estimateHighlightedSize,
   extractFenceLanguage,
+  highlighterLanguageOf,
 } from "./MarkdownCodeBlock.logic";
 import { reportMarkdownActionFailure } from "./markdownActionFailure";
 import { PierreEntryIcon } from "./PierreEntryIcon";
@@ -286,10 +287,11 @@ export function SuspenseShikiCodeBlock({
 }: SuspenseShikiCodeBlockProps) {
   const [hasStreamed, setHasStreamed] = useState(isStreaming);
   if (isStreaming && !hasStreamed) setHasStreamed(true);
-  const language = extractFenceLanguage(className);
+  const fenceLanguage = extractFenceLanguage(className);
   // A finished diff of a prose file (Markdown, text) shows each edit on one line.
-  const proseLines = language === "diff" && !isStreaming ? buildProseInlineDiff(code) : null;
+  const proseLines = fenceLanguage === "diff" && !isStreaming ? buildProseInlineDiff(code) : null;
   if (proseLines) return <ProseInlineDiffLines lines={proseLines} />;
+  const language = highlighterLanguageOf(fenceLanguage);
   const cacheKey = createHighlightCacheKey(code, language, themeName);
   // Once lines are mounted individually, keep that renderer when streaming
   // finishes so switching to cached HTML cannot clear an existing selection.

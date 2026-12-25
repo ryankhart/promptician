@@ -1,4 +1,4 @@
-import { msg, mFallback, type M } from "gt-i18n";
+import { msg, mSource, type M } from "gt-i18n";
 import {
   ORCHESTRATION_V2_WORKSPACE_PREPARATION_FAILURE_CODE,
   type OrchestrationV2Run,
@@ -61,7 +61,7 @@ export function autoWorkspaceOutcomes(
   });
 }
 
-export function autoWorkspaceOutcomeLabel(outcome: AutoWorkspaceOutcome, resolve: M = mFallback) {
+export function autoWorkspaceOutcomeLabel(outcome: AutoWorkspaceOutcome, resolve: M = mSource) {
   switch (outcome.phase) {
     case "creating":
       return resolve(msg("Creating new worktree…"));

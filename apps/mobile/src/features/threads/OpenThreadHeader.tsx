@@ -25,7 +25,7 @@ import { threadCanArchive } from "../home/threadArchive";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
 import { CustomSnoozeSheet } from "./CustomSnoozeSheet";
 import { menuActionsFromThreadMenu } from "./thread-action-menu";
-import { resolveThreadListV2SnoozeMenuSelection } from "./threadListV2";
+import { resolveThreadListSnoozeMenuSelection } from "./threadList";
 import { ThreadHeader } from "./ThreadHeader";
 import { turnThreadIntoProject, useThreadProjectActions } from "./turnThreadIntoProject";
 import { useCanMoveThreadWorkspace } from "./useThreadWorkspace";
@@ -117,12 +117,15 @@ export function OpenThreadHeader(
       setCustomSnoozeOpen(true);
       return;
     }
-    const snoozeSelection = resolveThreadListV2SnoozeMenuSelection({
-      event,
-      displayedPresets: snoozePresets,
-      now: readClock(),
-      presets: presetSettings,
-    });
+    const snoozeSelection = resolveThreadListSnoozeMenuSelection(
+      {
+        event,
+        displayedPresets: snoozePresets,
+        now: readClock(),
+        presets: presetSettings,
+      },
+      m,
+    );
     if (snoozeSelection._tag === "selected") {
       void actions.snoozeThread(thread, snoozeSelection.preset.snoozedUntil);
       return;
@@ -205,7 +208,7 @@ export function OpenThreadHeader(
   );
   return (
     <>
-      <ThreadHeader {...headerProps} threadMenuItems={threadMenuItems} />
+      <ThreadHeader {...headerProps} thread={thread} threadMenuItems={threadMenuItems} />
       {customSnoozeOpen ? (
         <CustomSnoozeSheet
           onClose={() => setCustomSnoozeOpen(false)}

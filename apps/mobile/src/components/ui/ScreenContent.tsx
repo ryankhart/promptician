@@ -3,6 +3,7 @@ import { Platform, View, type LayoutChangeEvent } from "react-native";
 
 import { useAdaptiveWorkspaceLayout } from "../../features/layout/adaptive-workspace-context";
 import { cn } from "../../lib/cn";
+import { KeyboardPaddedBody } from "./KeyboardPaddedBody";
 
 const SURFACE_CLASS_NAMES = {
   sheet: "bg-sheet-solid",
@@ -18,6 +19,7 @@ export function ScreenContent({
   insetHorizontal,
   flush = false,
   fitToContents = false,
+  avoidsKeyboard = false,
   onLayout,
 }: {
   readonly children: ReactNode;
@@ -26,6 +28,7 @@ export function ScreenContent({
   readonly insetHorizontal?: boolean;
   readonly flush?: boolean;
   readonly fitToContents?: boolean;
+  readonly avoidsKeyboard?: boolean;
   readonly onLayout?: (event: LayoutChangeEvent) => void;
 }) {
   const { layout } = useAdaptiveWorkspaceLayout();
@@ -57,7 +60,11 @@ export function ScreenContent({
           marginHorizontal: inset ? 4 : 0,
         }}
       >
-        {children}
+        {avoidsKeyboard && !fitToContents ? (
+          <KeyboardPaddedBody>{children}</KeyboardPaddedBody>
+        ) : (
+          children
+        )}
       </View>
     </View>
   );

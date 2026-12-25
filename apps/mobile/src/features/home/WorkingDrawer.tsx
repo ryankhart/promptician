@@ -8,24 +8,24 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { scopedThreadKey } from "../../lib/scopedEntities";
-import type { ThreadListV2ThreadListItem } from "../threads/threadListV2";
+import type { ThreadListThreadRow } from "../threads/threadList";
 import { clearPendingReveal, startReturnPulse, usePendingReveal } from "./return-pulse";
 import { SwipeableScrollGateProvider, useSwipeableScrollGate } from "./thread-swipe-actions";
 
 type Stop = "closed" | "peek" | "half" | "full";
 
-function threadKey(row: ThreadListV2ThreadListItem) {
+function threadKey(row: ThreadListThreadRow) {
   return scopedThreadKey(row.item.thread.environmentId, row.item.thread.id);
 }
 
 export function WorkingDrawer(props: {
-  readonly rows: readonly ThreadListV2ThreadListItem[];
+  readonly rows: readonly ThreadListThreadRow[];
   readonly visible: boolean;
   readonly bottom: number;
   readonly onHeightChange: (height: number) => void;
   readonly renderHeader: (expanded: boolean, toggle: () => void) => ReactNode;
   readonly renderRow: (
-    item: ThreadListV2ThreadListItem,
+    item: ThreadListThreadRow,
     gesture: ReturnType<typeof useNativeGesture>,
   ) => ReactNode;
 }) {

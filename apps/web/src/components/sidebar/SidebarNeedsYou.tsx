@@ -25,7 +25,7 @@ import { msg, useGT, useMessages } from "gt-react";
 
 import { useNowMinute } from "~/hooks/useNowMinute";
 import { cn } from "~/lib/utils";
-import { formatRelativeTimeLabel } from "~/timestampFormat";
+import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
 import { useUiStateStore } from "~/uiStateStore";
 import { resolveThreadLastVisitedAt } from "../Sidebar.logic";
 import { Menu, MenuGroup, MenuGroupLabel, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
@@ -136,7 +136,7 @@ export function SidebarNeedsYouButton(props: {
                   const project = props.projectName(entry.thread);
                   const waited =
                     entry.sinceMs > 0
-                      ? formatRelativeTimeLabel(new Date(entry.sinceMs).toISOString(), nowMs)
+                      ? formatRelativeTimeLabel(new Date(entry.sinceMs).toISOString(), m, nowMs)
                       : "";
                   return (
                     <MenuItem

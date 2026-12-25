@@ -33,7 +33,9 @@ import type { FloatingStatusAction, FloatingWorkingStatus } from "./floating-wor
 import { ShimmeringWorkContent } from "./thread-work-log";
 
 export const PROMPT_JUMP_BUTTON_SIZE = 44;
-const CONTROL_GAP = 8;
+const CONTROL_HEIGHT = 44;
+// Custom build: Android keeps the gap its prompt jump buttons were laid out with.
+const CONTROL_GAP = Platform.OS === "android" ? 8 : 10;
 const COMPOSER_CAPSULE_INSET = 6;
 const GLASS_MERGE_SPACING = 12;
 const CONTROL_ENTERING = FadeIn.duration(180).reduceMotion(ReduceMotion.System);
@@ -67,7 +69,7 @@ function settleWidth(next: number) {
 const CONTROL_OVERLAY_OFFSET =
   Platform.OS === "android"
     ? PROMPT_JUMP_BUTTON_SIZE + CONTROL_GAP
-    : 38.5 + CONTROL_GAP - COMPOSER_CAPSULE_INSET;
+    : CONTROL_HEIGHT + CONTROL_GAP - COMPOSER_CAPSULE_INSET;
 export const FLOATING_WORKING_CONTROL_COVERAGE = CONTROL_OVERLAY_OFFSET + CONTROL_GAP;
 /** Custom build: where this row sits, for the prompt jump buttons beside it. */
 export const FLOATING_WORKING_CONTROL_ROW_TOP = -CONTROL_OVERLAY_OFFSET;

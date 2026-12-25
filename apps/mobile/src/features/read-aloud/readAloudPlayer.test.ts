@@ -1,3 +1,4 @@
+import { getMessages } from "gt-react-native";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 type StatusListener = (status: Record<string, unknown>) => void;
@@ -133,6 +134,7 @@ describe("startReadAloud", () => {
       status: "idle",
       error: "edge-tts failed.",
     });
+    await getMessages();
     expect(dialog.alert).toHaveBeenCalledTimes(1);
     expect(dialog.alert).toHaveBeenCalledWith("Couldn't read aloud", "edge-tts failed.");
   });

@@ -1,7 +1,7 @@
 import type { ScheduledTask, ThreadId } from "@t3tools/contracts";
-import { msg, part, plural } from "gt-react-native";
+import { mSource, msg, part, plural } from "gt-react-native";
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 
 const DAY = 86_400_000;
 
@@ -70,7 +70,7 @@ export interface ThreadScheduledTasksSummary {
 export function summarizeThreadScheduledTasks(
   sorted: ReadonlyArray<ScheduledTask>,
   now: number,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): ThreadScheduledTasksSummary | null {
   const next = sorted[0];
   if (next === undefined) return null;

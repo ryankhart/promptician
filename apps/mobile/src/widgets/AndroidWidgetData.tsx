@@ -15,7 +15,7 @@ import { AppState, Platform } from "react-native";
 import { environmentCatalog } from "../connection/catalog";
 import { useAppearancePreferences } from "../features/settings/appearance/AppearancePreferencesProvider";
 import { subscribeUnfinishedIndex } from "../features/threads/ballotDrafts";
-import { nextSnoozeWakeAfter } from "../features/threads/threadListV2";
+import { nextSnoozeWakeAfter } from "../features/threads/threadList";
 import { useNowAfter, useNowMinuteMs } from "../lib/clock";
 import { environmentPresentations, threadListEnvironmentsAtom } from "../state/presentation";
 import { environmentProjects } from "../state/projects";

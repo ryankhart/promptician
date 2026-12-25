@@ -21,9 +21,13 @@ import kotlinx.coroutines.withTimeout
 
 internal interface PcmCaptureSource {
   val capacityBytes: Int
+
   fun start()
+
   suspend fun read(buffer: ByteArray, blocking: Boolean): Int
+
   fun stop()
+
   fun release()
 }
 
@@ -43,6 +47,9 @@ internal class LivePcmCapture(
 
   @Volatile var bytes = 0L
     private set
+
+  @Volatile private var sent = 0L
+  val unsentBytes get() = bytes - sent
 
   @Volatile var metering = -160.0
     private set
@@ -89,19 +96,16 @@ internal class LivePcmCapture(
     onFinished: (Throwable?) -> Unit
   ) = coroutineScope {
     val started = clock.markNow()
-    // Unbounded: on-device speech can run slower than real time, and a fixed queue then ended
-    // long dictations with "fell behind capture". Recordings are capped at the duration limit
-    // (5 minutes is about 9.6 MB), and the backlog is transcribed after the microphone stops.
+    // Unbounded because on-device speech can run slower than real time. The backlog (about 1.9 MB
+    // per minute of waiting audio) is transcribed after capture ends.
     val chunks = Channel<ByteArray>(Channel.UNLIMITED)
-    var sent = 0L
     val sender = launch {
       var lastSend = 0L
       for (chunk in chunks) {
         val chunkMs = (chunk.size * 1000L + 31999) / 32000
-        // Each chunk is due when its audio would have finished playing live. The schedule is
-        // measured from the start of capture, not from the previous write, so write time and timer
-        // overshoot can't add up into a backlog that overflows the queue on long dictations.
-        // After a slow write, catch up at no more than 4/3 real time to keep STREAMING near live.
+        // Due when the chunk's audio would have finished playing live, measured from the start of
+        // capture so write time and timer overshoot can't accumulate. After a slow write, catch up
+        // at no more than 4/3 real time.
         val due = maxOf((sent + chunk.size) * 1000L / 32000, lastSend + chunkMs * 3 / 4)
         delay((due - started.elapsedNow().inWholeMilliseconds).coerceAtLeast(0))
         lastSend = started.elapsedNow().inWholeMilliseconds
@@ -174,6 +178,10 @@ internal class LivePcmCapture(
   }
 
   suspend fun awaitFinished() = completion.await().getOrThrow()
+
+  suspend fun awaitMicrophoneStopped() {
+    microphoneStopped.await()
+  }
 
   fun abort() {
     stopping = true

@@ -7,6 +7,7 @@ import {
 } from "@t3tools/contracts";
 import { contextMenuSourceOf } from "~/contextMenuSource";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import {
   resolveProjectDisplayTitle,
   selectProjectGroupingSettings,
@@ -16,7 +17,8 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import { T, useGT, Var } from "gt-react";
+import { T, useGT, useMessages, Var } from "gt-react";
+import { scratchProjectDefaultLabel } from "@t3tools/client-runtime/state/scratch-project-title";
 import { ChevronDownIcon, MonitorIcon } from "lucide-react";
 import {
   memo,
@@ -36,6 +38,7 @@ import { useMenuButtonToggle } from "~/hooks/useMenuButtonToggle";
 import { useThreadActionMenu } from "~/hooks/useThreadActionMenu";
 import { readLocalApi } from "~/localApi";
 import { useProjects } from "../../state/entities";
+import { useProjectIconFallbacks } from "../../state/projects";
 import { threadEnvironment } from "../../state/threads";
 import { canShareWithGuestAtom } from "./guestShareAvailability";
 import { useAtomValue } from "@effect/atom-react";
@@ -78,7 +81,8 @@ interface ChatHeaderProps {
   parentThreadLink: { threadId: ThreadId; title: string } | null;
   onOpenThread: (threadId: ThreadId) => void;
   rightPanelOpen: boolean;
-  onNewThreadInProject: () => void;
+  /** Omitted where the project is a plain label: a thread pop-out starts no threads. */
+  onNewThreadInProject?: (() => void) | undefined;
   onOpenProjectSettings?: (() => void) | undefined;
   onFindInThread?: ((threadRef: ScopedThreadRef) => void) | undefined;
 }
@@ -123,12 +127,13 @@ export const ChatHeader = memo(function ChatHeader({
   const tabsEnabled = useTabsEnabled();
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const gt = useGT();
+  const m = useMessages();
   const projects = useProjects();
   const projectGroupingSettings = useClientSettings(selectProjectGroupingSettings);
+  const iconFallbacks = useProjectIconFallbacks(activeProject, projectGroupingSettings);
   const activeProjectName = activeProject
-    ? activeProject.isScratch
-      ? gt`No project`
-      : resolveProjectDisplayTitle(activeProject, projects, projectGroupingSettings)
+    ? (scratchProjectDefaultLabel(activeProject, m) ??
+      resolveProjectDisplayTitle(activeProject, projects, projectGroupingSettings))
     : undefined;
   const activeProjectCwd = activeProject?.workspaceRoot ?? null;
   const remoteOpenState = useRemoteOpenState(activeThreadEnvironmentId);
@@ -263,7 +268,7 @@ export const ChatHeader = memo(function ChatHeader({
         toastManager.add({
           type: "error",
           title: gt`Failed to rename thread`,
-          description: error instanceof Error ? error.message : gt`An error occurred.`,
+          description: thrownErrorMessage(error, m) ?? gt`An error occurred.`,
         });
       }
     });
@@ -274,6 +279,7 @@ export const ChatHeader = memo(function ChatHeader({
     onStartRename: startRename,
     onFind: onFindInThread,
     canShareWithGuest,
+    shortcutLabel: (command) => shortcutLabelForCommand(keybindings, command),
   });
   const draftMenu = useDraftActionMenu();
   const openDraftMenu = (position: { x: number; y: number }, source?: ContextMenuSource) => {
@@ -324,6 +330,21 @@ export const ChatHeader = memo(function ChatHeader({
       closeRename();
     }
   };
+  const projectLabel = activeProject ? (
+    <>
+      <ProjectFavicon
+        project={activeProject}
+        fallbackProjects={iconFallbacks}
+        className="size-3.5"
+      />
+      <MiddleTruncate
+        data-slot="workspace-breadcrumb-text"
+        value={activeProjectName ?? ""}
+        showTitle={false}
+        variant="cap-aligned"
+      />
+    </>
+  ) : null;
   return (
     <div
       ref={breadcrumbContainerRef}
@@ -333,7 +354,8 @@ export const ChatHeader = memo(function ChatHeader({
       )}
       onContextMenu={handleHeaderContextMenu}
     >
-      {tabsEnabled ? (
+      {/* A thread pop-out has no new-thread action, so it keeps the breadcrumb. */}
+      {tabsEnabled && onNewThreadInProject ? (
         <WorkspaceTabs
           activeThreadEnvironmentId={activeThreadEnvironmentId}
           activeThreadId={isServerThread ? activeThreadId : undefined}
@@ -365,31 +387,38 @@ export const ChatHeader = memo(function ChatHeader({
           {activeProject ? (
             <>
               <WorkspaceBreadcrumbItem className="shrink">
-                <Tooltip>
-                  <TooltipTrigger
-                    render={
-                      <button
-                        type="button"
-                        aria-label={gt`New thread in ${{ project: activeProjectName }}`}
-                        onClick={onNewThreadInProject}
-                        className="inline-flex min-w-0 max-w-full cursor-pointer items-center gap-1.5 rounded-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-                      />
-                    }
-                  >
-                    <ProjectFavicon project={activeProject} className="size-3.5" />
-                    <MiddleTruncate
-                      data-slot="workspace-breadcrumb-text"
-                      value={activeProjectName ?? ""}
-                      showTitle={false}
-                      variant="cap-aligned"
-                    />
-                  </TooltipTrigger>
-                  <TooltipPopup side="top">
-                    <T>
-                      New thread in <Var>{activeProjectName}</Var>
-                    </T>
-                  </TooltipPopup>
-                </Tooltip>
+                {onNewThreadInProject === undefined ? (
+                  <Tooltip>
+                    <TooltipTrigger
+                      render={
+                        <span className="inline-flex min-w-0 max-w-full items-center gap-1.5 text-muted-foreground" />
+                      }
+                    >
+                      {projectLabel}
+                    </TooltipTrigger>
+                    <TooltipPopup side="top">{activeProjectName}</TooltipPopup>
+                  </Tooltip>
+                ) : (
+                  <Tooltip>
+                    <TooltipTrigger
+                      render={
+                        <button
+                          type="button"
+                          aria-label={gt`New thread in ${{ project: activeProjectName }}`}
+                          onClick={onNewThreadInProject}
+                          className="inline-flex min-w-0 max-w-full cursor-pointer items-center gap-1.5 rounded-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                        />
+                      }
+                    >
+                      {projectLabel}
+                    </TooltipTrigger>
+                    <TooltipPopup side="top">
+                      <T>
+                        New thread in <Var>{activeProjectName}</Var>
+                      </T>
+                    </TooltipPopup>
+                  </Tooltip>
+                )}
               </WorkspaceBreadcrumbItem>
               <WorkspaceBreadcrumbSeparator>
                 <WorkspaceBreadcrumbText>/</WorkspaceBreadcrumbText>
@@ -479,7 +508,9 @@ export const ChatHeader = memo(function ChatHeader({
                     className="size-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover/thread-title:opacity-100 group-focus-visible/thread-title:opacity-100"
                   />
                 </TooltipTrigger>
-                <TooltipPopup side="top">{activeThreadTitle}</TooltipPopup>
+                <TooltipPopup side="top">
+                  <div dir={textDirection(activeThreadTitle)}>{activeThreadTitle}</div>
+                </TooltipPopup>
               </Tooltip>
             ) : (
               <Tooltip>
@@ -494,7 +525,9 @@ export const ChatHeader = memo(function ChatHeader({
                 >
                   <WorkspaceBreadcrumbText>{activeThreadTitle}</WorkspaceBreadcrumbText>
                 </TooltipTrigger>
-                <TooltipPopup side="top">{activeThreadTitle}</TooltipPopup>
+                <TooltipPopup side="top">
+                  <div dir={textDirection(activeThreadTitle)}>{activeThreadTitle}</div>
+                </TooltipPopup>
               </Tooltip>
             )}
             {renamingTitle === null && activeThreadLinkOrigin ? (

@@ -55,7 +55,7 @@ describe("createLazyVoiceRecorder", () => {
     destination = "environment";
     expect(recorder.uri).toBe(local.prepared);
     expect(setRecordingFocus).not.toHaveBeenCalled();
-    recorder.record({ forDuration: 10 });
+    recorder.record();
     expect(setRecordingFocus).toHaveBeenCalledWith(true);
     expect(setRecordingFocus).toHaveBeenCalledBefore(local.record);
     await recorder.stop();
@@ -64,7 +64,7 @@ describe("createLazyVoiceRecorder", () => {
     expect(recorder.uri).toBe(encoded.prepared);
     expect(local.release).toHaveBeenCalledOnce();
     setRecordingFocus.mockClear();
-    recorder.record({ forDuration: 10 });
+    recorder.record();
     expect(setRecordingFocus).toHaveBeenCalledWith(true);
     expect(setRecordingFocus).toHaveBeenCalledBefore(encoded.record);
     destination = "local";

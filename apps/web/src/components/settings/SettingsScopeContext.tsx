@@ -6,11 +6,8 @@ import { useMessages } from "gt-react";
 import { createContext, type ReactNode, useContext } from "react";
 
 import { environmentCatalog } from "../../connection/catalog";
-import {
-  type EnvironmentPresentation,
-  useEnvironments,
-  usePrimaryEnvironmentId,
-} from "../../state/environments";
+import { type EnvironmentPresentation, useEnvironments } from "../../state/environments";
+import { localEnvironmentIdAtom } from "../../state/primaryEnvironment";
 import { getProjectFileQueryAtom, optimisticFileAtom } from "../files/projectFilesQueryState";
 import { useSettingsProjectGroups } from "./useSettingsProjectGroups";
 import {
@@ -85,7 +82,7 @@ function useResolvedSettingsScope(
     catalogOrderedEnvironments.length === orderedEnvironments.length
       ? catalogOrderedEnvironments
       : orderedEnvironments;
-  const primaryEnvironmentId = usePrimaryEnvironmentId();
+  const localEnvironmentId = useAtomValue(localEnvironmentIdAtom);
   const m = useMessages();
   const baseSearch: SettingsScopeSearch = environmentOnly
     ? rawSearch.machine
@@ -97,7 +94,7 @@ function useResolvedSettingsScope(
         baseSearch,
         resolveSettingsScope(baseSearch, groups, availableEnvironments, m),
         availableEnvironments,
-        primaryEnvironmentId,
+        localEnvironmentId,
       )
     : baseSearch;
   const scope = resolveSettingsScope(search, groups, availableEnvironments, m);
@@ -106,7 +103,7 @@ function useResolvedSettingsScope(
   const selected = selectScopedSettingsEnvironments(
     scope,
     availableEnvironments,
-    primaryEnvironmentId,
+    localEnvironmentId,
   );
   const targets = resolveScopedSettingsTargets(
     scope,

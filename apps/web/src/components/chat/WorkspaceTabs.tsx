@@ -1,7 +1,7 @@
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { useNavigate } from "@tanstack/react-router";
-import { msg, useGT } from "gt-react";
+import { useGT } from "gt-react";
 import { ChevronDown, Pin, Plus, X } from "lucide-react";
 import {
   type DragEvent as ReactDragEvent,
@@ -16,7 +16,6 @@ import {
 } from "react";
 import type { DraftId } from "~/composerDraftStore";
 import { getClientSettings, updateClientSettings, useClientSettings } from "~/hooks/useSettings";
-import { m } from "~/i18n/messages";
 import { cn } from "~/lib/utils";
 import { readLocalApi } from "~/localApi";
 import { Button } from "../ui/button";
@@ -239,7 +238,7 @@ export function WorkspaceTabs({
         kind: "server",
         environmentId: activeThreadEnvironmentId,
         threadId: activeThreadId,
-        title: activeThreadTitle || m(msg("Thread")),
+        title: activeThreadTitle || gt`Thread`,
         projectName: activeProjectName,
         projectCwd: activeProjectCwd,
         faviconPath: activeProjectFaviconPath,

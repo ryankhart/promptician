@@ -11,11 +11,11 @@ import type {
 import { AuthOrchestrationOperateScope, type ServerConfig } from "@t3tools/contracts";
 import { useAtomValue } from "@effect/atom-react";
 import * as Haptics from "expo-haptics";
-import { msg } from "gt-react-native";
+import { getMessages, msg } from "gt-react-native";
 import { useMemo } from "react";
 
 import * as Dialog from "../../components/ui/Dialog";
-import { m } from "../../i18n/messages";
+
 import { appAtomRegistry } from "../../state/atom-registry";
 import { useEnvironmentServerConfig } from "../../state/entities";
 import { environmentProjects, projectEnvironment } from "../../state/projects";
@@ -23,7 +23,7 @@ import { readEnvironmentScope } from "../../state/session";
 
 type ThreadProjectRef = Pick<
   EnvironmentThreadShell,
-  "environmentId" | "projectId" | "worktreePath"
+  "environmentId" | "projectId" | "worktreePath" | "lineage"
 >;
 
 /** A No project thread that already has its own folder, on a server that can promote it. */
@@ -32,12 +32,13 @@ function canPromoteThread(
   config: ServerConfig | undefined,
   project: EnvironmentProject | null | undefined,
 ): boolean {
-  if (thread.worktreePath === null) return false;
+  if (thread.worktreePath === null || thread.lineage.sideChat) return false;
   if (config?.environment.capabilities.threadProjectFromScratch !== true) return false;
   return project?.isScratch === true;
 }
 
 export async function turnThreadIntoProject(thread: EnvironmentThreadShell): Promise<void> {
+  const m = await getMessages();
   const title = m(msg("Could not turn thread into a project"));
   if (!readEnvironmentScope(thread.environmentId, AuthOrchestrationOperateScope)) {
     Dialog.alert(title, m(msg("This connection cannot change threads.")));
@@ -63,11 +64,11 @@ export async function turnThreadIntoProject(thread: EnvironmentThreadShell): Pro
 export function useThreadProjectActions(thread: ThreadProjectRef): {
   readonly canTurnIntoProject: boolean;
 } {
-  const { environmentId, projectId, worktreePath } = thread;
+  const { environmentId, projectId, worktreePath, lineage } = thread;
   const config = useEnvironmentServerConfig(environmentId) ?? undefined;
   const project = useAtomValue(environmentProjects.projectAtom({ environmentId, projectId }));
   const canTurnIntoProject = canPromoteThread(
-    { environmentId, projectId, worktreePath },
+    { environmentId, projectId, worktreePath, lineage },
     config,
     project,
   );

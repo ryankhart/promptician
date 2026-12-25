@@ -30,6 +30,7 @@ import { useScopedSettings, useUpdateScopedSettings } from "./useScopedSettings"
 import { LocalSkySettings } from "./LocalSkySettings";
 import { Button } from "../ui/button";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
+import { Switch } from "../ui/switch";
 import { ThemeLibrary } from "./ThemeSettings";
 import {
   SettingResetButton,
@@ -303,6 +304,28 @@ export function AppearanceSettingsPanel() {
                 }
               />
             ) : null
+          }
+        />
+
+        <SettingsRow
+          {...searchableSetting("shared-panel-width")}
+          description={gt`Use one right panel width in every thread. When off, each thread keeps its own width.`}
+          resetAction={
+            settings.sharedPanelWidth !== DEFAULT_UNIFIED_SETTINGS.sharedPanelWidth ? (
+              <SettingResetButton
+                ariaLabel={gt`Reset shared panel width to default`}
+                onClick={() =>
+                  updateSettings({ sharedPanelWidth: DEFAULT_UNIFIED_SETTINGS.sharedPanelWidth })
+                }
+              />
+            ) : null
+          }
+          control={
+            <Switch
+              checked={settings.sharedPanelWidth}
+              onCheckedChange={(checked) => updateSettings({ sharedPanelWidth: Boolean(checked) })}
+              aria-label={gt`Use the same right panel width in every thread`}
+            />
           }
         />
       </SettingsSection>

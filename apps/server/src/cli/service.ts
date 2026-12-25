@@ -5,13 +5,14 @@ import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import { Command, Flag, GlobalFlag, Prompt } from "effect/cli";
-import { FetchHttpClient } from "effect/http";
 
 import packageJson from "../../package.json" with { type: "json" };
 import * as BootService from "../cloud/bootService.ts";
 import { retireLegacyWindowsStartupService } from "../cloud/legacyWindowsStartupService.ts";
+import type { PinnedRuntimeProgress } from "../cloud/pinnedRuntime.ts";
 import * as ServiceProtection from "../cloud/serviceProtection.ts";
 import { compareExactServiceVersions, SERVICE_ENV_FILE } from "../cloud/serviceProtocol.ts";
 import * as ServerConfig from "../config.ts";
@@ -19,13 +20,22 @@ import * as ProcessRunner from "../processRunner.ts";
 import { projectLocationFlags, resolveCliAuthConfig } from "./config.ts";
 import { resolveAppDisplayName } from "../appDisplayName.ts";
 import { resolveEntryPath, resolveHostCliHint } from "./invocation.ts";
+import { createUpdateProgress } from "./updateProgress.ts";
 
 export const layer = (config: ServerConfig.ServerConfig["Service"]) =>
-  BootService.layer({
-    baseDir: config.baseDir,
-    logsDir: config.logsDir,
-    cliVersion: packageJson.version,
-  }).pipe(Layer.provide(ProcessRunner.layer), Layer.provide(FetchHttpClient.layer));
+  Layer.unwrap(
+    Effect.map(Effect.serviceOption(BootService.BootService), (existing) =>
+      Option.match(existing, {
+        onSome: (service) => Layer.succeed(BootService.BootService, service),
+        onNone: () =>
+          BootService.layer({
+            baseDir: config.baseDir,
+            logsDir: config.logsDir,
+            cliVersion: packageJson.version,
+          }).pipe(Layer.provide(ProcessRunner.layer)),
+      }),
+    ),
+  );
 
 export type ServiceReconcileResult =
   | {
@@ -38,7 +48,9 @@ export type ServiceReconcileResult =
       readonly plan: BootService.BootServicePlan;
     };
 
-const SERVICE_ENV_KEY = /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=/u;
+// util.parseEnv takes any text before `=` as the key, so match it the same way
+// or a quoted multiline value under an unusual key is read as separate lines.
+const SERVICE_ENV_KEY = /^\s*(?:export\s+)?([^\s#=][^=]*)=/u;
 
 /**
  * Sets or removes (`undefined`) entries in `service.env` text and keeps every
@@ -70,7 +82,7 @@ export const upsertServiceEnv = (
     const span = source.slice(index, end);
     offset += span.reduce((length, part) => length + part.length + 1, 0);
     index = end;
-    const key = match?.[1];
+    const key = match?.[1]?.trimEnd();
     if (key === undefined || !Object.hasOwn(entries, key)) {
       lines.push(span.join("\n"));
       continue;
@@ -113,6 +125,7 @@ export const writeServiceEnv = Effect.fn("cli.service.write_env")(function* (
 export const reconcileService = Effect.fn("cli.service.reconcile")(function* (options?: {
   readonly allowDowngrade?: boolean;
   readonly start?: boolean;
+  readonly onProgress?: (progress: PinnedRuntimeProgress) => void;
 }) {
   const { baseDir } = yield* ServerConfig.ServerConfig;
   const service = yield* BootService.BootService;
@@ -259,7 +272,11 @@ const serviceInstallCommand = Command.make("install", serviceReconcileFlags).pip
     runServiceCommand(
       flags,
       Effect.gen(function* () {
-        const result = yield* reconcileService({ allowDowngrade: flags.allowDowngrade });
+        const progress = createUpdateProgress();
+        const result = yield* reconcileService({
+          allowDowngrade: flags.allowDowngrade,
+          onProgress: progress.report,
+        }).pipe(Effect.ensuring(Effect.sync(progress.finish)));
         if (!result.changed) {
           yield* Console.log(
             `${resolveAppDisplayName()} service is already installed with t3@${packageJson.version} (${yield* resolveEntryPath}).`,
@@ -431,6 +448,7 @@ const serviceProtectCommand = Command.make("protect", {
             return yield* Console.log(unsupported);
           }
           const userUnitDir = (yield* Path.Path).dirname(unitPath);
+          const restart = yield* resolveHostCliHint("service restart", flags.baseDir);
 
           if (flags.undo) {
             const installed = yield* ServiceProtection.installedProtection(
@@ -460,7 +478,7 @@ const serviceProtectCommand = Command.make("protect", {
               return;
             yield* ServiceProtection.removeProtection(installed);
             return yield* Console.log(
-              `Removed ${resolveAppDisplayName()} service protection. The server's OOM score returns to normal after \`t3 service restart\`.`,
+              `Removed ${resolveAppDisplayName()} service protection. The server's OOM score returns to normal after \`${restart}\`.`,
             );
           }
 
@@ -500,8 +518,8 @@ const serviceProtectCommand = Command.make("protect", {
           yield* ServiceProtection.applyProtection(plan);
           yield* Console.log(
             memoryController
-              ? `Protected ${resolveAppDisplayName()}. Memory protection applies now; the server takes its OOM score after \`t3 service restart\`. Undo with \`t3 service protect --undo\`.`
-              : `Protected ${resolveAppDisplayName()}'s OOM score; the server takes it after \`t3 service restart\`. Memory protection applies once the kernel's memory controller is enabled. Undo with \`t3 service protect --undo\`.`,
+              ? `Protected ${resolveAppDisplayName()}. Memory protection applies now; the server takes its OOM score after \`${restart}\`. Undo with \`t3 service protect --undo\`.`
+              : `Protected ${resolveAppDisplayName()}'s OOM score; the server takes it after \`${restart}\`. Memory protection applies once the kernel's memory controller is enabled. Undo with \`t3 service protect --undo\`.`,
           );
         }).pipe(Effect.provide(ProcessRunner.layer)),
       );

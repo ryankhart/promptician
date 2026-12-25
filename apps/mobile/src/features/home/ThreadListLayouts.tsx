@@ -17,7 +17,7 @@ import type {
 } from "../../persistence/mobile-preferences";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { threadListV2NeedsAttention } from "../threads/threadListV2";
+import { threadListNeedsAttention } from "../threads/threadList";
 
 export const DEFAULT_PHONE_THREAD_LIST_LAYOUT: SidebarThreadListLayout = "drawer";
 const DEFAULT_BOX_SIZES: ThreadListBoxSizes = { pinned: 0.3, tray: 0.22 };
@@ -62,7 +62,7 @@ export function PinnedChipStrip(props: {
       showsVerticalScrollIndicator
     >
       {props.threads.map((thread) => {
-        const attention = threadListV2NeedsAttention(thread);
+        const attention = threadListNeedsAttention(thread);
         return (
           <Pressable
             key={`${thread.environmentId}:${thread.id}`}

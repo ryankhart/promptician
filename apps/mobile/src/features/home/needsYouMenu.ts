@@ -14,7 +14,7 @@ import {
 import { msg } from "gt-react-native";
 
 import type { MessageResolver } from "../../i18n/messages";
-import { relativeTime } from "../../lib/time";
+import { formatCompactRelativeTime } from "@t3tools/client-runtime/relative-time";
 
 const KIND_LABELS: Record<NeedsYouKind, string> = {
   approval: msg("Approval"),
@@ -70,7 +70,7 @@ export function buildNeedsYouActions(input: {
     const project = projectTitles.get(`${entry.thread.environmentId}:${entry.thread.projectId}`);
     const waited =
       entry.sinceMs > 0
-        ? relativeTime(new Date(entry.sinceMs).toISOString(), input.nowMs, input.m)
+        ? formatCompactRelativeTime(new Date(entry.sinceMs).toISOString(), input.m, input.nowMs)
         : null;
     return {
       id: needsYouActionId(entry.thread),

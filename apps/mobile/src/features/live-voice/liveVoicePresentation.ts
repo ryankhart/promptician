@@ -1,7 +1,7 @@
 import type { LiveVoiceCall } from "@t3tools/client-runtime/live-voice";
-import { msg, part, plural } from "gt-react-native";
+import { mSource, msg, part, plural } from "gt-react-native";
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 
 export type LiveVoiceView = LiveVoiceCall["view"];
 export type LiveVoicePhase = LiveVoiceCall["phase"];
@@ -31,7 +31,7 @@ export function formatLiveVoiceDuration(seconds: number): string {
 export function liveVoiceStatusLabel(
   phase: LiveVoicePhase,
   muted: boolean,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   if (phase === "error") return resolve(msg("Voice error"));
   if (phase === "connecting") return resolve(msg("Connecting…"));
@@ -47,7 +47,7 @@ export function liveVoiceLatestCaption(entries: LiveVoiceCall["entries"]): LiveV
 
 export function liveVoiceSpeakerLabel(
   role: LiveVoiceCaption["role"],
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   return role === "user" ? resolve(msg("You")) : "GPT-Live";
 }
@@ -62,7 +62,7 @@ export function resolveLiveVoiceTaskStatus(
     readonly pendingBackgroundTaskCount: number;
     readonly queuedCount: number;
   },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): LiveVoiceTaskStatus {
   const title = input.threadTitle.trim() || resolve(msg("New thread"));
   if (input.hasPendingApproval) {

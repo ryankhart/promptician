@@ -12,7 +12,7 @@ import { requireOptionalNativeModule } from "expo";
 import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { m } from "../../i18n/messages";
+import { useMessages } from "gt-react-native";
 import { useRef, useState } from "react";
 import { View } from "react-native";
 import { WebView } from "react-native-webview";
@@ -189,10 +189,11 @@ export function useLiveVoice(environmentId: EnvironmentId, threadId: ThreadId | 
     };
   }
   const command = useAtomCommand(serverEnvironment.codexVoiceSession, { reportFailure: false });
+  const messages = useMessages();
   // Equal thread IDs in different environments must not share a microphone.
   const controller = useMemo(
-    () => ({ ...createLiveVoice(threadId, m), environmentId }),
-    [environmentId, threadId],
+    () => ({ ...createLiveVoice(threadId, messages), environmentId }),
+    [environmentId, threadId, messages],
   );
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Release media and the server lease when the owning thread leaves.
   useEffect(() => controller.end, [controller]);

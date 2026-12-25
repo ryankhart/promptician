@@ -1,7 +1,7 @@
-import type { VoiceInputState } from "@t3tools/client-runtime/voice-input";
-import { msg } from "gt-react-native";
+import type { VoiceInputPhase, VoiceInputState } from "@t3tools/client-runtime/voice-input";
+import { mSource, msg } from "gt-react-native";
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 
 export type VoiceComposerPresentation = {
   readonly leadingAction: "cancel" | null;
@@ -14,10 +14,12 @@ export type VoiceComposerPresentation = {
 
 export function resolveVoiceComposerPresentation(
   state: VoiceInputState,
-  elapsedSeconds: number,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
+  rawAudio = false,
   /** Send was tapped: the words go out once they are in the draft. */
   sendQueued = false,
+  /** Shown in the recording label when given. */
+  elapsedSeconds?: number,
 ): VoiceComposerPresentation {
   switch (state.phase) {
     case "idle":
@@ -48,15 +50,18 @@ export function resolveVoiceComposerPresentation(
         confirmationEnabled: false,
       };
     case "recording": {
-      const seconds = Math.max(0, Math.floor(elapsedSeconds));
+      const seconds = Math.max(0, Math.floor(elapsedSeconds ?? 0));
       return {
         leadingAction: "cancel",
         trailingAction: "confirm",
         showsSend: false,
         statusKind: "active",
-        statusLabel: resolve(
-          msg`Recording ${{ time: `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}` }}`,
-        ),
+        statusLabel:
+          elapsedSeconds === undefined
+            ? resolve(msg({ context: "voice input status" })`Recording`)
+            : resolve(
+                msg`Recording ${{ time: `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}` }}`,
+              ),
         confirmationEnabled: true,
       };
     }
@@ -66,9 +71,11 @@ export function resolveVoiceComposerPresentation(
         trailingAction: "confirm",
         showsSend: false,
         statusKind: "active",
-        statusLabel: sendQueued
-          ? resolve(msg({ context: "voice input status" })`Cleaning up, then sending`)
-          : resolve(msg({ context: "voice input status" })`Cleaning up`),
+        statusLabel: rawAudio
+          ? resolve(msg("Saving…"))
+          : sendQueued
+            ? resolve(msg({ context: "voice input status" })`Cleaning up, then sending`)
+            : resolve(msg({ context: "voice input status" })`Cleaning up`),
         // The checkmark skips the cleanup and keeps the quick-fixed transcript.
         confirmationEnabled: true,
       };
@@ -78,10 +85,26 @@ export function resolveVoiceComposerPresentation(
         trailingAction: "confirm",
         showsSend: false,
         statusKind: "active",
-        statusLabel: sendQueued
-          ? resolve(msg({ context: "voice input status" })`Transcribing, then sending`)
-          : resolve(msg({ context: "voice input status" })`Transcribing`),
+        statusLabel: rawAudio
+          ? resolve(msg("Saving…"))
+          : sendQueued
+            ? resolve(msg({ context: "voice input status" })`Transcribing, then sending`)
+            : resolve(msg({ context: "voice input status" })`Transcribing`),
         confirmationEnabled: false,
       };
   }
+}
+
+/**
+ * A send tapped during dictation waits for the transcript to reach the draft. Any other way out
+ * of dictation (cancel, failure, no speech, a stale draft) drops it so the old draft never sends.
+ */
+export function resolvePendingDictationSend(input: {
+  readonly phase: VoiceInputPhase;
+  readonly committed: boolean;
+  readonly sameOwner: boolean;
+}): "wait" | "send" | "clear" {
+  if (!input.sameOwner || input.phase === "error") return "clear";
+  if (input.phase !== "idle") return "wait";
+  return input.committed ? "send" : "clear";
 }

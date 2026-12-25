@@ -1,10 +1,9 @@
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import type { ThreadId } from "@t3tools/contracts";
 import { Atom } from "effect/reactivity";
-import { msg } from "gt-react-native";
+import { getMessages, msg } from "gt-react-native";
 
 import * as Dialog from "../../components/ui/Dialog";
-import { m } from "../../i18n/messages";
 import { whenRootNavigationReady } from "../../lib/rootNavigation";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { startOpeningEnvironmentThread } from "../../state/threads";
@@ -37,6 +36,7 @@ async function createAssistantThread(project: EnvironmentProject): Promise<Threa
   });
   if (created.ok) return created.threadId;
   if (!created.interrupted) {
+    const m = await getMessages();
     Dialog.alert(m(msg("Could not start live voice")), created.message);
   }
   return null;
@@ -58,12 +58,22 @@ export function assistantLaunchEnvironment(
       ),
     onScratchEnvironmentChange: (listener) =>
       appAtomRegistry.subscribe(settledScratchEnvironmentIdAtom, listener),
-    showConnecting: () =>
-      showThreadActionNotice({
-        phase: "running",
-        label: m(msg("Connecting to start live voice")),
-        description: null,
-      }),
+    showConnecting: () => {
+      let dismissed = false;
+      let dismissNotice: (() => void) | undefined;
+      void getMessages().then((m) => {
+        if (dismissed) return;
+        dismissNotice = showThreadActionNotice({
+          phase: "running",
+          label: m(msg("Connecting to start live voice")),
+          description: null,
+        });
+      });
+      return () => {
+        dismissed = true;
+        dismissNotice?.();
+      };
+    },
     startNoProjectThread,
     createThread: createAssistantThread,
     deleteUnusedThread: deleteUnusedLiveVoiceThread,

@@ -1,9 +1,12 @@
+import { useAtomValue } from "@effect/atom-react";
 import { useGT } from "gt-react-native";
 import { requireOptionalNativeModule } from "expo";
 import { Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
+import { saveMobilePreferences, usageLimitsShowUsedAtom } from "../../state/preferences";
+import { useAtomCommand } from "../../state/use-atom-command";
 import { AndroidNavigationAppearanceSection } from "./appearance/sections/AndroidNavigationAppearanceSection";
 import { CodeAppearanceSection } from "./appearance/sections/CodeAppearanceSection";
 import { TerminalAppearanceSection } from "./appearance/sections/TerminalAppearanceSection";
@@ -12,6 +15,7 @@ import { ThemeAppearanceSection } from "./appearance/sections/ThemeAppearanceSec
 import { SettingsScreen } from "./components/SettingsScreen";
 import { SettingsSection } from "./components/SettingsSection";
 import { SettingsRow } from "./components/SettingsRow";
+import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
 
 export function SettingsAppearanceRouteScreen() {
   const gt = useGT();
@@ -20,6 +24,8 @@ export function SettingsAppearanceRouteScreen() {
     Platform.OS === "android"
       ? requireOptionalNativeModule<{ openWidgetDefaults?: () => void }>("T3WidgetExpiry")
       : null;
+  const showUsed = useAtomValue(usageLimitsShowUsedAtom);
+  const savePreferences = useAtomCommand(saveMobilePreferences);
 
   return (
     <SettingsScreen title={gt`Appearance`}>
@@ -46,6 +52,15 @@ export function SettingsAppearanceRouteScreen() {
         <TextAppearanceSection />
         <CodeAppearanceSection />
         <TerminalAppearanceSection />
+        <SettingsSection>
+          <SettingsSwitchRow
+            label={gt`Show usage consumed`}
+            subtitle={gt`Fill usage limit bars from 0% to 100% used instead of draining the remaining allowance.`}
+            disabled={showUsed === null}
+            value={showUsed === true}
+            onValueChange={(value) => void savePreferences({ usageLimitsShowUsed: value })}
+          />
+        </SettingsSection>
       </ScrollView>
     </SettingsScreen>
   );

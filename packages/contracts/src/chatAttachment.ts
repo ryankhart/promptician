@@ -1,4 +1,5 @@
 import * as Schema from "effect/Schema";
+import * as SchemaTransformation from "effect/SchemaTransformation";
 
 import {
   IsoDateTime,
@@ -15,6 +16,8 @@ export const PROVIDER_SEND_TURN_MAX_ATTACHMENTS = 100;
 export const PROVIDER_SEND_TURN_MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 const PROVIDER_SEND_TURN_MAX_TOTAL_IMAGE_BYTES = 80 * 1024 * 1024;
 export const PROVIDER_SEND_TURN_MAX_FILE_BYTES = 50 * 1024 * 1024;
+/** Direct uploads on this machine, the LAN or Tailscale may exceed the usual cap. */
+export const PROVIDER_SEND_TURN_MAX_DIRECT_FILE_BYTES = 2 * 1024 * 1024 * 1024;
 export const MAX_VIDEO_BYTES = 4 * 1024 ** 3;
 export const VIDEO_CHUNK_BYTES = 4 * 1024 ** 2;
 
@@ -25,13 +28,16 @@ export function attachmentByteLimit(
 ) {
   return /^video\//i.test(mimeType)
     ? Math.min(videoLimit ?? fileLimit, MAX_VIDEO_BYTES)
-    : Math.min(fileLimit, PROVIDER_SEND_TURN_MAX_FILE_BYTES);
+    : Math.min(fileLimit, PROVIDER_SEND_TURN_MAX_DIRECT_FILE_BYTES);
 }
 export const validFileSize = Schema.makeFilter(
   (file: { mimeType: string; sizeBytes: number }) =>
     file.sizeBytes <=
-      attachmentByteLimit(file.mimeType, PROVIDER_SEND_TURN_MAX_FILE_BYTES, MAX_VIDEO_BYTES) ||
-    "Attachment exceeds the file size limit",
+      attachmentByteLimit(
+        file.mimeType,
+        PROVIDER_SEND_TURN_MAX_DIRECT_FILE_BYTES,
+        MAX_VIDEO_BYTES,
+      ) || "Attachment exceeds the file size limit",
 );
 export const PROVIDER_SEND_TURN_SUPPORTED_IMAGE_MIME_TYPES = [
   "image/gif",
@@ -176,18 +182,50 @@ export type ChatImageAttachment = typeof ChatImageAttachment.Type;
 export const PastedTextAttachmentSource = Schema.TaggedStruct("pasted-text", {});
 export type PastedTextAttachmentSource = typeof PastedTextAttachmentSource.Type;
 
-export const ChatFileAttachment = Schema.Struct({
+const chatFileAttachmentFields = (maxBytes: number) => ({
   type: Schema.Literal("file"),
   id: ChatAttachmentId,
   name: TrimmedNonEmptyString.check(Schema.isMaxLength(255)),
   mimeType: TrimmedNonEmptyString.check(Schema.isMaxLength(100)),
   sizeBytes: NonNegativeInt.check(
     Schema.isGreaterThanOrEqualTo(1),
-    Schema.isLessThanOrEqualTo(MAX_VIDEO_BYTES),
+    Schema.isLessThanOrEqualTo(maxBytes),
   ),
   /** Keep path-only so agents inspect selectively without consuming the context folding preserves. */
   source: Schema.optional(PastedTextAttachmentSource),
-}).check(validFileSize);
+});
+
+/** Files an agent tool may name stay within the usual cap. */
+export const AgentChatFileAttachment = Schema.Struct(
+  chatFileAttachmentFields(PROVIDER_SEND_TURN_MAX_FILE_BYTES),
+);
+
+// Videos may reach MAX_VIDEO_BYTES; `validFileSize` holds other files to the direct cap.
+const directFileAttachmentFields = chatFileAttachmentFields(MAX_VIDEO_BYTES);
+// Older clients and servers refuse a `sizeBytes` past the usual cap and fail the whole thread, so
+// a larger file is written with `sizeBytes` held at that cap and its real size in `fullSizeBytes`.
+export const ChatFileAttachment = Schema.Struct({
+  ...directFileAttachmentFields,
+  fullSizeBytes: Schema.optionalKey(directFileAttachmentFields.sizeBytes),
+}).pipe(
+  Schema.decodeTo(
+    Schema.Struct(directFileAttachmentFields).check(validFileSize),
+    SchemaTransformation.transform({
+      decode: ({ fullSizeBytes, ...file }) => ({
+        ...file,
+        sizeBytes: fullSizeBytes ?? file.sizeBytes,
+      }),
+      encode: (file) =>
+        file.sizeBytes > PROVIDER_SEND_TURN_MAX_FILE_BYTES
+          ? {
+              ...file,
+              sizeBytes: PROVIDER_SEND_TURN_MAX_FILE_BYTES,
+              fullSizeBytes: file.sizeBytes,
+            }
+          : file,
+    }),
+  ),
+);
 export type ChatFileAttachment = typeof ChatFileAttachment.Type;
 
 /** Accepts unknown attachment types for older readers; malformed known types must fail their own schema. */

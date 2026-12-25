@@ -2,7 +2,7 @@
 // The WebRTC peer and its timers share one synchronous teardown on both clients.
 import type { CodexVoiceSessionInput, CodexVoiceSessionResult, ThreadId } from "@t3tools/contracts";
 import { truncate } from "@t3tools/shared/String";
-import { mFallback, msg, type M } from "gt-i18n";
+import { mSource, msg, type M } from "gt-i18n";
 export { voiceWave } from "./liveVoiceWave.ts";
 export { liveVoiceReadyChime } from "./liveVoiceChime.ts";
 
@@ -41,7 +41,7 @@ export interface VoiceEvents {
   failed: (error: unknown) => void;
 }
 
-export function createLiveVoice(threadId: ThreadId | null, m: M = mFallback) {
+export function createLiveVoice(threadId: ThreadId | null, m: M = mSource) {
   const listeners = new Set<() => void>();
   const reset = { muted: false, elapsed: 0, error: null, notice: null, entries: [] };
   type Session = { close: () => void; peer?: VoicePeer; interrupted: boolean };

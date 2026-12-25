@@ -1,4 +1,3 @@
-import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import {
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
@@ -16,7 +15,6 @@ import * as Effect from "effect/Effect";
 import * as Context from "effect/Context";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
-import * as Layer from "effect/Layer";
 import * as Result from "effect/Result";
 import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
@@ -236,12 +234,14 @@ export const layer = HttpApiBuilder.group(
         >[1]["anchorThreadId"],
         deferWork: boolean | DeferredWorkMode = false,
         pruneOffWindowMessages = false,
+        detachPrompt = false,
       ) {
         return yield* threadManagement
           .getThreadSnapshotWindow(threadId, {
             rowLimit: THREAD_HISTORY_SNAPSHOT_ROW_LIMIT,
             deferWork,
             pruneOffWindowMessages,
+            detachPrompt,
             userTurnLimit:
               anchorItemId === undefined
                 ? THREAD_HISTORY_PAGE_POLICY.maxUserTurns
@@ -270,7 +270,7 @@ export const layer = HttpApiBuilder.group(
       .handle(
         "dispatch",
         Effect.fn("environment.orchestration.dispatch")(function* (args) {
-          yield* annotateEnvironmentRequest(args.endpoint.name);
+          yield* annotateEnvironmentRequest(args.endpoint.identifier);
           const session = yield* requireEnvironmentScope(AuthOrchestrationOperateScope);
           // HttpApi narrows a union payload's static type; the decoded value is any command.
           const command = args.payload as OrchestrationV2Command;
@@ -280,7 +280,8 @@ export const layer = HttpApiBuilder.group(
               withCommandSentFrom(command, undefined),
               {
                 createdBy: "user",
-                creationSource: "creationSource" in command ? command.creationSource : "server",
+                creationSource:
+                  ("creationSource" in command ? command.creationSource : undefined) ?? "server",
               },
             ),
             { managesProviders: session.scopes.has(AuthProvidersManageScope) },
@@ -304,41 +305,45 @@ export const layer = HttpApiBuilder.group(
       .handle(
         "launchThread",
         Effect.fn("environment.orchestration.launchThread")(function* (args) {
-          yield* annotateEnvironmentRequest(args.endpoint.name);
+          yield* annotateEnvironmentRequest(args.endpoint.identifier);
           yield* requireEnvironmentScope(AuthOrchestrationOperateScope);
           const input = args.payload;
-          const result = yield* ThreadMessageIntake.launchThread({
-            commandId: input.commandId,
-            ...(input.threadId === undefined ? {} : { threadId: input.threadId }),
-            ...(input.reuseExistingThread === undefined
-              ? {}
-              : { reuseExistingThread: input.reuseExistingThread }),
-            projectId: input.projectId,
-            title: input.title,
-            ...(input.generateTitle === undefined ? {} : { generateTitle: input.generateTitle }),
-            modelSelection: input.modelSelection,
-            runtimeMode: input.runtimeMode,
-            interactionMode: input.interactionMode,
-            workspaceStrategy: input.workspaceStrategy,
-            ...(input.initialMessage === undefined
-              ? {}
-              : {
-                  initialMessage: withSentFrom(
-                    {
-                      ...(input.initialMessage.messageId === undefined
-                        ? {}
-                        : { messageId: input.initialMessage.messageId }),
-                      text: input.initialMessage.text,
-                      attachments: input.initialMessage.attachments,
-                      ...(input.initialMessage.context === undefined
-                        ? {}
-                        : { context: input.initialMessage.context }),
-                    },
-                    undefined,
-                  ),
-                }),
-            createdBy: "user",
-            creationSource: input.creationSource ?? "server",
+          const result = yield* Effect.gen(function* () {
+            const threadLaunch = yield* ThreadLaunchService.ThreadLaunchService;
+            const workspaceStrategy = yield* threadLaunch.resolveClientWorkspaceStrategy(input);
+            return yield* ThreadMessageIntake.launchThread({
+              commandId: input.commandId,
+              ...(input.threadId === undefined ? {} : { threadId: input.threadId }),
+              ...(input.reuseExistingThread === undefined
+                ? {}
+                : { reuseExistingThread: input.reuseExistingThread }),
+              projectId: input.projectId,
+              title: input.title,
+              ...(input.generateTitle === undefined ? {} : { generateTitle: input.generateTitle }),
+              modelSelection: input.modelSelection,
+              runtimeMode: input.runtimeMode,
+              interactionMode: input.interactionMode,
+              workspaceStrategy,
+              ...(input.initialMessage === undefined
+                ? {}
+                : {
+                    initialMessage: withSentFrom(
+                      {
+                        ...(input.initialMessage.messageId === undefined
+                          ? {}
+                          : { messageId: input.initialMessage.messageId }),
+                        text: input.initialMessage.text,
+                        attachments: input.initialMessage.attachments,
+                        ...(input.initialMessage.context === undefined
+                          ? {}
+                          : { context: input.initialMessage.context }),
+                      },
+                      undefined,
+                    ),
+                  }),
+              createdBy: "user",
+              creationSource: input.creationSource ?? "server",
+            });
           }).pipe(
             withIntake,
             Effect.catch((cause) =>
@@ -351,7 +356,7 @@ export const layer = HttpApiBuilder.group(
       .handle(
         "shellSnapshot",
         Effect.fn("environment.orchestration.shellSnapshot")(function* (args) {
-          yield* annotateEnvironmentRequest(args.endpoint.name);
+          yield* annotateEnvironmentRequest(args.endpoint.identifier);
           yield* requireEnvironmentScope(AuthOrchestrationReadScope);
           return yield* answerShellSnapshot(args.query).pipe(
             traceLocalHandlerWork,
@@ -364,7 +369,7 @@ export const layer = HttpApiBuilder.group(
       .handle(
         "threadSnapshot",
         Effect.fn("environment.orchestration.threadSnapshot")(function* (args) {
-          yield* annotateEnvironmentRequest(args.endpoint.name);
+          yield* annotateEnvironmentRequest(args.endpoint.identifier);
           yield* requireEnvironmentScope(AuthOrchestrationReadScope);
           const body = yield* loadThreadSnapshot(
             args.params.threadId,
@@ -389,7 +394,7 @@ export const layer = HttpApiBuilder.group(
       .handle(
         "threadTranscript",
         Effect.fn("environment.orchestration.threadTranscript")(function* (args) {
-          yield* annotateEnvironmentRequest(args.endpoint.name);
+          yield* annotateEnvironmentRequest(args.endpoint.identifier);
           yield* requireEnvironmentScope(AuthOrchestrationReadScope);
           return yield* threadManagement.getThreadTranscript(args.params.threadId).pipe(
             Effect.provideService(ServerEnvironment.ServerEnvironmentIdentity, environment),
@@ -414,7 +419,7 @@ export const layer = HttpApiBuilder.group(
       .handle(
         "threadBoundedSnapshot",
         Effect.fn("environment.orchestration.threadBoundedSnapshot")(function* (args) {
-          yield* annotateEnvironmentRequest(args.endpoint.name);
+          yield* annotateEnvironmentRequest(args.endpoint.identifier);
           yield* requireEnvironmentScope(AuthOrchestrationReadScope);
           const deferWork = args.query.deferWork === "1";
           const compactTurnItems = args.query.compactTurnItems === "1";
@@ -428,11 +433,13 @@ export const layer = HttpApiBuilder.group(
             undefined,
             deferWork ? (args.query.deferTurns === "1" ? "turn" : true) : false,
             pruneOffWindowMessages,
+            args.query.historyGap === "1",
           ).pipe(traceLocalHandlerWork);
           const bounded = buildBoundedThreadProjection({
             projection: snapshot.projection,
             snapshotSequence: snapshot.snapshotSequence,
             pruneOffWindowMessages,
+            detachedPrompt: snapshot.detachedPrompt,
           });
           const payload = {
             snapshotSequence: snapshot.snapshotSequence,
@@ -471,7 +478,7 @@ export const layer = HttpApiBuilder.group(
       .handle(
         "threadHistoryPage",
         Effect.fn("environment.orchestration.threadHistoryPage")(function* (args) {
-          yield* annotateEnvironmentRequest(args.endpoint.name);
+          yield* annotateEnvironmentRequest(args.endpoint.identifier);
           yield* requireEnvironmentScope(AuthOrchestrationReadScope);
           const decoded = Result.try(() => decodeThreadHistoryCursor(args.query.cursor));
           if (Result.isFailure(decoded)) {
@@ -500,6 +507,7 @@ export const layer = HttpApiBuilder.group(
                     : args.query.deferWork === "1"
                       ? "deferred"
                       : undefined,
+              args.query.throughStart === "1",
             )
             .pipe(
               Effect.map((page) => {
@@ -526,4 +534,4 @@ export const layer = HttpApiBuilder.group(
         }),
       );
   }),
-).pipe(Layer.provide(NodeCrypto.layerDigest));
+);

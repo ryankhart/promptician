@@ -1,7 +1,8 @@
 import type { LiveVoiceCall } from "@t3tools/client-runtime/live-voice";
 import { msg } from "gt-react";
 
-import { m, type MessageResolver } from "~/i18n/messages";
+import { mSource as m } from "gt-react";
+import { type MessageResolver } from "~/i18n/messages";
 import type { TaskListPlan } from "~/session-logic";
 
 export const LIVE_VOICE_PRODUCT_NAME = "GPT-Live";

@@ -75,7 +75,7 @@ require apps/server/src/usage/UsageService.ts "retentionCutoffMs" "All-window sc
 # code would quietly bring the message back.
 require apps/web/src/components/chat/useComposerResume.ts "interruptedRunContinuationMessageId(resumableRunId)" "composer Continue sends the hidden continuation message"
 require packages/shared/src/orchestrationV2Timeline.ts "if (isOrchestrationV2HiddenContinuationMessage(item)) return false;" "timeline visibility hides the continuation message"
-require apps/server/src/orchestration-v2/ProjectionStore.ts "messageId: MessageId.make(row.message_id)" "SQL timeline index carries message ids for the hidden continuation"
+require apps/server/src/orchestration-v2/ProjectionStore.ts "messageId: MessageId.make(meta.message_id)" "SQL timeline index carries message ids for the hidden continuation"
 
 # --- Edit the last user message (PR #7237, ported onto orchestration-v2 2026-10-02) ---
 # Built on upstream's rollback: Send rolls back to before the message (files
@@ -117,12 +117,12 @@ require apps/desktop/src/computerUse/chromeExtensionDriver.ts "Load unpacked" "C
 # create() builds `resolveDesktopMcp` (gated on the Computer Use setting) and
 # the adapter attaches it next to upstream's t3-code server.
 V2=apps/server/src/orchestration-v2/Adapters
-require $V2/ClaudeAdapterV2.ts "makeResolveEnabledDesktopMcp" "Claude driver resolves the desktop MCP"
-require $V2/ClaudeAdapterV2.ts "withClaudeDesktopMcp(" "desktop MCP injected into Claude sessions"
-require $V2/ClaudeAdapterV2.ts "userDefinesDesktopMcp" "user-config-wins guard on Claude desktop MCP injection"
-require $V2/CodexAdapterV2.ts "makeResolveEnabledDesktopMcp" "Codex driver resolves the desktop MCP"
-require $V2/CodexAdapterV2.ts "codexDesktopMcpAppServerArgs(desktopMcp)" "desktop MCP injected into Codex sessions"
-require $V2/CodexAdapterV2.ts 'argument.includes(`mcp_servers.' "user-config-wins guard on Codex desktop MCP injection (launch args)"
+require $V2/ClaudeAdapter.ts "makeResolveEnabledDesktopMcp" "Claude driver resolves the desktop MCP"
+require $V2/ClaudeAdapter.ts "withClaudeDesktopMcp(" "desktop MCP injected into Claude sessions"
+require $V2/ClaudeAdapter.ts "userDefinesDesktopMcp" "user-config-wins guard on Claude desktop MCP injection"
+require $V2/CodexAdapter.ts "makeResolveEnabledDesktopMcp" "Codex driver resolves the desktop MCP"
+require $V2/CodexAdapter.ts "codexDesktopMcpAppServerArgs(desktopMcp)" "desktop MCP injected into Codex sessions"
+require $V2/CodexAdapter.ts 'argument.includes(`mcp_servers.' "user-config-wins guard on Codex desktop MCP injection (launch args)"
 require apps/server/src/provider/ProviderHostLive.ts "makeOptionalResolveEnabledDesktopMcp()" "server hands provider packages the desktop MCP via ProviderHost"
 require packages/provider-cursor/src/server/adapter.ts "hostDesktopMcp?.resolve" "Cursor driver resolves the desktop MCP"
 require packages/provider-cursor/src/server/adapter.ts "export function cursorDesktopMcpServers(" "desktop MCP server entry for Cursor"
@@ -207,7 +207,7 @@ require apps/web/src/components/sidebar/SidebarUpdatePill.tsx 'return showUpdate
 # The 2026-09-01 sync silently broke auto-install when upstream turned
 # installDownloadedUpdate into a function (the fork line yielded the function).
 require apps/desktop/src/updates/DesktopUpdates.ts 'const fullChangelog = true;' "release notes fetched on every update channel"
-require apps/desktop/src/updates/DesktopUpdates.ts 'const downloadResult = yield\* downloadAvailableUpdate(false);' "auto-download when an update becomes available"
+require apps/desktop/src/updates/DesktopUpdates.ts 'const downloadResult = yield\* downloadAvailableUpdate("background");' "auto-download when an update becomes available"
 require apps/desktop/src/updates/DesktopUpdates.ts 'yield\* installDownloadedUpdate(info.version);' "auto-install pinned to the downloaded version"
 # Remote-update flow must treat the fork's in-flight auto-install as prepared.
 require apps/desktop/src/updates/DesktopRemoteUpdates.ts 'ready-to-install' "remote update publishes ready-to-install"

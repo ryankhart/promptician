@@ -10,11 +10,10 @@ import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import Constants from "expo-constants";
 import * as Notifications from "expo-notifications";
-import { msg } from "gt-react-native";
+import { getMessages, msg } from "gt-react-native";
 import { AppState, Platform } from "react-native";
 
 import { connectionAtomRuntime } from "../../connection/runtime";
-import { m } from "../../i18n/messages";
 import type { SavedRemoteConnection } from "../../lib/connection";
 import { loadOrCreateAgentAwarenessDeviceId, loadPreferences } from "../../persistence/imperative";
 import { appAtomRegistry } from "../../state/atom-registry";
@@ -188,6 +187,7 @@ async function currentRegistration(): Promise<
   // The native handler shows only pushes addressed to this device and this stand-in user.
   configureAndroidAgentNotifications(deviceId, SELF_HOSTED_PUSH_USER_ID, false);
   setStatus("enabled");
+  const m = await getMessages();
   return {
     deviceId,
     pushToken: token,

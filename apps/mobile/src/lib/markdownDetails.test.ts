@@ -117,6 +117,14 @@ describe("splitMarkdownDetails", () => {
       ]);
     }
   });
+
+  it("reads a summary whose tags hold a quoted `>`", () => {
+    expect(
+      splitMarkdownDetails(
+        `<details>\n<summary title="a > b"><b title='c > d'>Step &amp; check</b></summary>\n\nBody\n\n</details>`,
+      ),
+    ).toMatchObject([{ kind: "details", summary: "Step & check", body: "\n\nBody\n\n" }]);
+  });
 });
 
 describe("withReferenceDefinitions", () => {
