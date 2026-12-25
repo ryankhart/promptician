@@ -587,7 +587,7 @@ export default defineConfig(({ command, mode }) => {
         },
       },
     },
-    worker: { format: "es", plugins: () => [wholeCjkFontsOnlyPlugin()] },
+    worker: { format: "es", plugins: () => [productNamePlugin(), wholeCjkFontsOnlyPlugin()] },
     test: {
       projects: [
         ...(namesUnitTest === false ? [] : [defineProject(unitTestProject)]),

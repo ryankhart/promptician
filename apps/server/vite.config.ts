@@ -6,7 +6,8 @@ import * as NodePath from "node:path";
 import { defineConfig, mergeConfig } from "vite-plus";
 
 import baseConfig from "../../vite.config.ts";
-import { productNameSwapPlugin } from "../../scripts/lib/product-name-swap.ts";
+import { resolveDesktopDistroIdentity } from "../../scripts/lib/desktop-distro.ts";
+import { productNameSwapPlugin, swapProductName } from "../../scripts/lib/product-name-swap.ts";
 import { loadRepoEnv } from "../../scripts/lib/public-config.ts";
 import { resolveTaggedSourceVersion } from "../../scripts/lib/tagged-source-version.ts";
 import rootPackageJson from "../../package.json" with { type: "json" };
@@ -23,12 +24,16 @@ import {
 export { shouldBundleCliDependency };
 
 const sourceDir = NodePath.join(import.meta.dirname, "src");
+// Vite injects these files through define after the module transforms have run.
+const productName = resolveDesktopDistroIdentity().productName;
+const brandEmbeddedText = (text: string) =>
+  swapProductName(text, productName, { keepBareName: false });
 const serverAssets = Object.fromEntries(
   NodeFS.globSync("**/*.raw.{html,js,mjs,cjs}", { cwd: sourceDir })
     .sort()
     .map((file) => [
       file.replaceAll("\\", "/"),
-      NodeFS.readFileSync(NodePath.join(sourceDir, file), "utf8"),
+      brandEmbeddedText(NodeFS.readFileSync(NodePath.join(sourceDir, file), "utf8")),
     ]),
 );
 
@@ -165,9 +170,11 @@ export default mergeConfig(
       define: {
         __T3CODE_SERVER_ASSETS__: JSON.stringify(serverAssets),
         __T3CODE_PI_MCP_EXTENSION__: JSON.stringify(
-          NodeFS.readFileSync(
-            new URL("../../packages/provider-pi/src/server/mcpExtension.ts", import.meta.url),
-            "utf8",
+          brandEmbeddedText(
+            NodeFS.readFileSync(
+              new URL("../../packages/provider-pi/src/server/mcpExtension.ts", import.meta.url),
+              "utf8",
+            ),
           ),
         ),
         __T3CODE_BUILD_CHANNEL__: JSON.stringify(cliBuildChannel),
