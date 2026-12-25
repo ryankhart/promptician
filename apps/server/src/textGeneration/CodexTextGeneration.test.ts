@@ -1,4 +1,5 @@
-import { symlinkSync } from "node:fs";
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- FileSystem.symlink cannot request an unprivileged Windows junction.
+import * as NodeFS from "node:fs";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { it } from "@effect/vitest";
 import * as Cause from "effect/Cause";
@@ -488,8 +489,7 @@ it.layer(layerCodexTextGenerationTest)("CodexTextGeneration", (it) => {
       const realTemp = yield* fs.makeTempDirectoryScoped({ prefix: "t3code-codex-real-" });
       const linkParent = yield* fs.makeTempDirectoryScoped({ prefix: "t3code-codex-link-" });
       const linkedTemp = path.join(linkParent, "tmp");
-      if (process.platform === "win32") symlinkSync(realTemp, linkedTemp, "junction");
-      else yield* fs.symlink(realTemp, linkedTemp);
+      NodeFS.symlinkSync(realTemp, linkedTemp, "junction");
       const restoreTempDirectory = setTempDirectory(linkedTemp);
       yield* Effect.addFinalizer(() => Effect.sync(restoreTempDirectory));
       yield* withFakeCodexEnv(
