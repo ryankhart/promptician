@@ -56,6 +56,8 @@ Pushing a new commit to `main` also builds and publishes a release, unless nothi
 
 When a new MT Code release needs merging by hand, set the repository variable `MTCODE_MERGE_PAUSED` to `true` (`gh variable set MTCODE_MERGE_PAUSED --body true`): runs then skip step 1 and keep releasing the fork's own commits on the MT Code release already merged. Push the hand-made merge to `main`, then delete the variable.
 
+This fork gets T3 Code changes only through MT Code releases. Once a day, [MT Code keeps up with T3 Code](.github/workflows/mtcode-lag-check.yml) checks how far MT Code's newest release trails T3 Code's `main`. If it trails by more than 10 days, it opens an issue labelled `mtcode-lag`, and it closes that issue once MT Code catches up.
+
 ## Branches and versions
 
 - `main` (default): the latest MT Code release merged with this fork's commits. Commit IDs and dates on it never change, so a link to a commit keeps working.

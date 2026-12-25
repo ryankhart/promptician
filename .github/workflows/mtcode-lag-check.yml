@@ -1,0 +1,48 @@
+# Personal fork: this fork only takes T3 Code changes through MT Code
+# releases, so check daily that MT Code's newest release still carries
+# recent T3 Code `main`. Opens an `mtcode-lag` issue when it falls behind and
+# closes it once MT Code catches up.
+name: MT Code keeps up with T3 Code
+
+on:
+  schedule:
+    - cron: "41 16 * * *"
+  workflow_dispatch:
+
+permissions:
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      # MT Code has released every 3-6 days, each time with all of T3 Code main.
+      MAX_LAG_DAYS: 10
+    steps:
+      - name: Compare MT Code's newest release with T3 Code main
+        run: |
+          set -euo pipefail
+          tag=$(git ls-remote --tags --refs https://github.com/munimtechnologies/mtcode.git 'munim-v*' \
+            | sed 's#.*refs/tags/##' | grep -E '^munim-v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)
+          read -r behind base_sha base_date < <(gh api "repos/munimtechnologies/mtcode/compare/pingdotgg:t3code:main...$tag" \
+            --jq '"\(.behind_by) \(.merge_base_commit.sha) \(.merge_base_commit.commit.committer.date)"')
+          lag_days=$(( ( $(date -u +%s) - $(date -u -d "$base_date" +%s) ) / 86400 ))
+          echo "$tag includes T3 Code main up to ${base_sha:0:11} ($base_date); $behind commits behind, $lag_days days."
+
+          existing=$(gh issue list -R "$GITHUB_REPOSITORY" --label mtcode-lag --state open --json number --jq '.[0].number // empty')
+          if [ "$behind" -gt 0 ] && [ "$lag_days" -gt "$MAX_LAG_DAYS" ]; then
+            body="MT Code's newest release, \`$tag\`, includes T3 Code \`main\` only up to [${base_sha:0:11}](https://github.com/pingdotgg/t3code/commit/$base_sha) from $base_date: $lag_days days and $behind commits behind.
+
+          Promptician only takes T3 Code changes through MT Code releases, so those changes won't arrive until MT Code catches up (or this fork starts merging T3 Code directly).
+
+          Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+            if [ -n "$existing" ]; then
+              echo "Already reported in #$existing"
+            else
+              gh label create mtcode-lag -R "$GITHUB_REPOSITORY" --color FBCA04 --force >/dev/null
+              gh issue create -R "$GITHUB_REPOSITORY" --title "MT Code is behind T3 Code" --label mtcode-lag --body "$body"
+            fi
+          elif [ -n "$existing" ]; then
+            gh issue close "$existing" -R "$GITHUB_REPOSITORY" --comment "Caught up: \`$tag\` includes T3 Code main up to ${base_sha:0:11} ($base_date)."
+          fi
