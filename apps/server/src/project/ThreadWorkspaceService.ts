@@ -3,6 +3,7 @@ import {
   type OrchestrationV2ThreadShell,
   ProjectId,
   type ThreadId,
+  type RunId,
   type ThreadWorkspaceDestination,
 } from "@t3tools/contracts";
 import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
@@ -10,6 +11,7 @@ import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -56,6 +58,13 @@ const workspaceFailure = (fallback: string) => (cause: unknown) =>
 export class ThreadWorkspaceService extends Context.Service<
   ThreadWorkspaceService,
   {
+    readonly fileAfterRun: (input: {
+      readonly threadId: ThreadId;
+      readonly projectId: ProjectId;
+      readonly worktreePath: string;
+      readonly runId: RunId;
+      readonly destination: { readonly id: ProjectId; readonly workspaceRoot: string };
+    }) => Effect.Effect<boolean>;
     readonly moveWorkspace: (input: {
       readonly threadId: ThreadId;
       readonly target: ThreadWorkspaceDestination;
@@ -398,7 +407,67 @@ const make = Effect.gen(function* () {
     (effect, input) => moves.withLock(input.threadId, effect),
   );
 
-  return ThreadWorkspaceService.of({ promote, moveWorkspace });
+  const scope = yield* Effect.scope;
+  const pending = new Set<ThreadId>();
+  const fileAfterRun: ThreadWorkspaceService["Service"]["fileAfterRun"] = Effect.fn(
+    "ThreadWorkspaceService.fileAfterRun",
+  )(function* (input) {
+    const { threadId, projectId, runId, worktreePath, destination } = input;
+    const requestedAt = yield* DateTime.now;
+    if (pending.has(threadId)) return false;
+    pending.add(threadId);
+    const file = Effect.gen(function* () {
+      const { run, timedOut } = yield* threads.waitForThread({
+        projectId,
+        threadId,
+        runId,
+        timeoutMs: 24 * 60 * 60 * 1000,
+        untilDelegatedWorkSettled: true,
+      });
+      if (timedOut || run?.id !== runId || run.status !== "completed") return;
+      yield* moves.withLock(
+        threadId,
+        Effect.gen(function* () {
+          if (!(yield* managedFolders.isScratchProject(projectId))) return;
+          const { turnItems } = yield* threads.getThreadRecords(threadId, ["turnItems"], {
+            turnItemRunIds: [runId],
+            turnItemTypes: ["user_message"],
+          });
+          if (
+            turnItems.some(
+              (item) =>
+                item.type === "user_message" &&
+                (item.inputIntent === "steer" || item.inputIntent === "promoted_queued_to_steer") &&
+                item.completedAt !== null &&
+                !DateTime.isLessThan(DateTime.makeUnsafe(item.completedAt), requestedAt),
+            )
+          )
+            return;
+          // Filing must never retarget an existing automation.
+          if ((yield* scheduledTasks.list()).tasks.some((task) => task.threadId === threadId))
+            return;
+          yield* threads.dispatch({
+            type: "thread.workspace.move",
+            commandId: CommandId.make(`file-own-thread:${runId}`),
+            threadId,
+            projectId: destination.id,
+            worktreePath,
+            expectedProjectId: projectId,
+            expectedWorktreePath: worktreePath,
+            filing: { runId, workspaceRoot: destination.workspaceRoot },
+          });
+        }),
+      );
+    });
+    yield* file.pipe(
+      Effect.ensuring(Effect.sync(() => pending.delete(threadId))),
+      Effect.ignoreCause({ log: true }),
+      Effect.forkIn(scope),
+    );
+    return true;
+  });
+
+  return ThreadWorkspaceService.of({ promote, moveWorkspace, fileAfterRun });
 });
 
 export const layer = Layer.effect(ThreadWorkspaceService, make);

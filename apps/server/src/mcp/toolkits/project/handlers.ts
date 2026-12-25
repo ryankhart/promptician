@@ -33,6 +33,7 @@ import * as Claims from "../../../orchestration-v2/AttachmentClaims.ts";
 import * as Project from "../../../project/ProjectService.ts";
 import * as ProjectCloneTracker from "../../../project/ProjectCloneTracker.ts";
 import { mutateProjectWithClone } from "../../../project/ProjectMutation.ts";
+import { ThreadWorkspaceService } from "../../../project/ThreadWorkspaceService.ts";
 import * as ManagedProjectFolders from "../../../project/ManagedProjectFolders.ts";
 import * as Repositories from "../../../sourceControl/SourceControlRepositoryService.ts";
 import * as GitVcsDriver from "../../../vcs/GitVcsDriver.ts";
@@ -904,9 +905,29 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
     }),
   ),
   t3_project_create: McpToolAccess.writesEnvironment(
-    ({ workspaceRoot, ...input }) =>
+    ({ workspaceRoot, fileCurrentThread, ...input }, check) =>
       Effect.gen(function* () {
         const projects = yield* Project.ProjectService;
+        const caller = fileCurrentThread ? (yield* check).caller : undefined;
+        if (
+          fileCurrentThread &&
+          (workspaceRoot === undefined ||
+            caller === undefined ||
+            caller.activeRunId === null ||
+            caller.worktreePath === null ||
+            caller.linkOrigin !== undefined ||
+            caller.lineage.sideChat ||
+            caller.lineage.relationshipToParent === "subagent" ||
+            !(yield* (yield* ManagedProjectFolders.ManagedProjectFolders).isScratchProject(
+              caller.projectId,
+            )))
+        ) {
+          return yield* new OrchestratorMcpFailure({
+            code: "invalid_request",
+            message:
+              "Filing requires a local active No project chat and an explicit workspaceRoot.",
+          });
+        }
         if (workspaceRoot === undefined) {
           // Only updates record model defaults; reject defaults that creation would silently drop.
           if (
@@ -958,7 +979,21 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
         const created = yield* projects
           .create({ ...input, workspaceRoot, commandId, projectId: ProjectId.make(commandId) })
           .pipe(Effect.mapError(projectFailure));
-        return (yield* withSavedProjectSettingsAfterCreate)(created);
+        const project = (yield* withSavedProjectSettingsAfterCreate)(created);
+        if (!caller || !caller.activeRunId || !caller.worktreePath) return project;
+        const current = yield* check.pipe(Effect.option);
+        const pending =
+          Option.isSome(current) &&
+          current.value.caller?.id === caller.id &&
+          current.value.caller.activeRunId === caller.activeRunId &&
+          (yield* (yield* ThreadWorkspaceService).fileAfterRun({
+            threadId: caller.id,
+            projectId: caller.projectId,
+            worktreePath: caller.worktreePath,
+            runId: caller.activeRunId,
+            destination: created,
+          }));
+        return { ...project, filing: pending ? ("pending" as const) : ("skipped" as const) };
       }),
     // Linked work may bring the repository it works in; an existing
     // registered workspace is still refused.

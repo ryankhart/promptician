@@ -1043,6 +1043,52 @@ it.effect("a client launches with the fallback for an exhausted default", () =>
   ),
 );
 
+it.effect("a client cannot file a chat by creating a project", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const { call } = yield* clientLaunchHarness({
+        runtimeModeCeiling: "full-access",
+        launched: [],
+      });
+      const result = yield* call("t3_project_create", {
+        title: "New project",
+        workspaceRoot: "/projects/new",
+        fileCurrentThread: true,
+      });
+      expect(result.at(-1)?.result).toMatchObject({ code: "invalid_request" });
+    }),
+  ),
+);
+
+it.effect("a live scratch chat can request filing only with the project it creates", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const root = yield* (yield* FileSystem.FileSystem).makeTempDirectoryScoped({
+        prefix: "t3-file-project-",
+      });
+      const { call } = yield* clientLaunchHarness({
+        runtimeModeCeiling: "full-access",
+        launched: [],
+        isScratchProject: () => true,
+        callerThread: {
+          ...liveThreadShell(ThreadId.make("thread:scratch"), {
+            runtimeMode: "full-access",
+            interactionMode: "default",
+            activeRunId: RunId.make("run:scratch"),
+          }),
+          worktreePath: "/scratch/chat",
+        },
+      });
+      const result = yield* call("t3_project_create", {
+        title: "New project",
+        workspaceRoot: root,
+        fileCurrentThread: true,
+      });
+      expect(result.at(-1)?.result).toMatchObject({ filing: "pending" });
+    }).pipe(Effect.provide(NodeServices.layer)),
+  ),
+);
+
 it.effect("an agent cannot delete the built-in scratch project, even with force", () =>
   Effect.scoped(
     Effect.gen(function* () {

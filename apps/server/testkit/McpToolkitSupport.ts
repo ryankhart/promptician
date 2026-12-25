@@ -48,6 +48,7 @@ import * as RemoteDelegation from "../src/peer/RemoteDelegation.ts";
 import * as SqlitePersistence from "../src/persistence/Sqlite.ts";
 import * as ManagedPolicy from "../src/policy/ManagedPolicy.ts";
 import * as ProcessRunner from "../src/processRunner.ts";
+import * as ThreadWorkspaceService from "../src/project/ThreadWorkspaceService.ts";
 import * as ManagedProjectFolders from "../src/project/ManagedProjectFolders.ts";
 import * as ProjectCloneTracker from "../src/project/ProjectCloneTracker.ts";
 import * as ProjectEnrichmentService from "../src/project/ProjectEnrichmentService.ts";
@@ -164,8 +165,8 @@ const layerLaunch = ThreadLaunch.layer.pipe(Layer.provideMerge(layerProjectOrche
  * environment's own SQLite database, settings, secrets, orchestration, and peer-link layers.
  * Tests that customize a service can provide their override before providing this layer.
  */
-export const layerMcpToolkitSupport = ScheduledTaskService.layer.pipe(
-  Layer.provideMerge(layerLaunch),
+export const layerMcpToolkitSupport = ThreadWorkspaceService.layer.pipe(
+  Layer.provideMerge(ScheduledTaskService.layer.pipe(Layer.provideMerge(layerLaunch))),
 );
 
 const defaultEnvironmentDescriptor: ExecutionEnvironmentDescriptor = {

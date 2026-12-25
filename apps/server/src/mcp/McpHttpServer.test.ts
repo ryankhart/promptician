@@ -74,6 +74,7 @@ import * as ThreadIssueService from "../orchestration-v2/ThreadIssueService.ts";
 import * as PreviewBrowser from "../preview/PreviewBrowser.ts";
 import * as ComputerTaskBroker from "./ComputerTaskBroker.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
+import * as ThreadWorkspaceService from "../project/ThreadWorkspaceService.ts";
 import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
 import * as HandoffImport from "../peer/handoff/HandoffImport.ts";
 import * as ThreadHandoff from "../peer/handoff/ThreadHandoff.ts";
@@ -1041,6 +1042,7 @@ it.effect("HTTP tool discovery only advertises monitors to monitoring credential
         ),
         Layer.provideMerge(NodeHttpServer.layerTest),
         Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
+        (dependencies) => ThreadWorkspaceService.layer.pipe(Layer.provideMerge(dependencies)),
       ),
     ),
   ),

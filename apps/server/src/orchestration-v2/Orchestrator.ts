@@ -5793,6 +5793,25 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       const records = yield* loadProjectionForCommand(command, ["runs", "runtimeRequests"], {
         turnItemTypes: [],
       });
+      if (command.filing !== undefined) {
+        const source = yield* projects.get(thread.projectId).pipe(mapDispatchError(command));
+        const run = latestStartedRun(records.runs);
+        if (
+          Option.isNone(source) ||
+          source.value.deletedAt !== null ||
+          source.value.archivedAt != null ||
+          run?.id !== command.filing.runId ||
+          run.status !== "completed" ||
+          records.runs.some((candidate) => candidate.ordinal > run.ordinal) ||
+          thread.runtimeMode !== "full-access" ||
+          thread.interactionMode !== "default" ||
+          thread.linkOrigin !== undefined ||
+          thread.worktreePath !== command.worktreePath ||
+          thread.worktreePath === null
+        ) {
+          return yield* reject("The filing request is no longer current.");
+        }
+      }
       const blocker = yield* getWorkspaceMoveBlocker(records);
       if (blocker !== null) {
         return yield* reject(
@@ -5808,6 +5827,16 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         target.value.archivedAt != null
       ) {
         return yield* reject("The destination project is unavailable.");
+      }
+      if (
+        command.filing !== undefined &&
+        (target.value.workspaceRoot !== command.filing.workspaceRoot ||
+          !(yield* fileSystem.stat(target.value.workspaceRoot).pipe(
+            Effect.map((stat) => stat.type === "Directory"),
+            Effect.orElseSucceed(() => false),
+          )))
+      ) {
+        return yield* reject("The registered project folder changed or is unavailable.");
       }
       const cwd = command.worktreePath ?? target.value.workspaceRoot;
       if (
@@ -19951,6 +19980,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       command.sourcePoint.type === "latest_stable"
     ) {
       yield* awaitLatestRunCapture(command.sourceThreadId);
+    }
+    if (command.type === "thread.workspace.move" && command.filing !== undefined) {
+      yield* awaitLatestRunCapture(command.threadId);
     }
     if (
       command.type === "message.dispatch" &&

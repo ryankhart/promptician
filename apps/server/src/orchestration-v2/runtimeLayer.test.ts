@@ -5673,6 +5673,114 @@ it.layer(layerScratchPromotionTest)("turning a No project thread into a project"
     }),
   );
 
+  it.effect(
+    "files only the requesting scratch chat after completion and keeps its working folder",
+    () =>
+      Effect.gen(function* () {
+        const workspace = yield* ThreadWorkspaceService.ThreadWorkspaceService;
+        const projects = yield* ProjectService.ProjectService;
+        const orchestrator = yield* Orchestrator.OrchestratorV2;
+        const eventSink = yield* EventSink.EventSinkV2;
+        const fs = yield* FileSystem.FileSystem;
+        const cwd = yield* fs.makeTempDirectoryScoped({ prefix: "t3-self-file-" });
+        const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-new-project-" });
+        const destination = yield* projects.create({
+          commandId: CommandId.make("filing-create"),
+          projectId: ProjectId.make("filing-target"),
+          title: "Destination",
+          workspaceRoot: root,
+        });
+        const { createThread } = yield* setup("self-file");
+        const threadId = yield* createThread("caller", cwd);
+        const sibling = yield* createThread("sibling", cwd);
+        const send = (id: string) =>
+          orchestrator.dispatch({
+            type: "message.dispatch",
+            commandId: CommandId.make(id),
+            threadId,
+            messageId: MessageId.make(id),
+            text: "Register the project",
+            attachments: [],
+            modelSelection,
+            dispatchMode: { type: "start_immediately" },
+            createdBy: "user",
+            creationSource: "web",
+          });
+        yield* send("file-message");
+        const run = (yield* orchestrator.getThreadProjection(threadId)).runs[0];
+        assert.isDefined(run);
+        const request = {
+          threadId,
+          projectId: SCRATCH_PROJECT_ID,
+          worktreePath: cwd,
+          runId: run.id,
+          destination,
+        };
+        const moved = yield* orchestrator
+          .streamStoredEventsFrom({
+            threadId,
+            afterSequence: 0,
+            eventType: "thread.metadata-updated",
+          })
+          .pipe(
+            Stream.filter(
+              ({ event }) =>
+                event.type === "thread.metadata-updated" &&
+                event.payload.projectId === destination.id,
+            ),
+            Stream.runHead,
+            Effect.forkChild,
+          );
+        assert.isTrue(yield* workspace.fileAfterRun(request));
+        assert.isFalse(yield* workspace.fileAfterRun(request));
+        assert.equal((yield* shellOf(threadId))?.projectId, SCRATCH_PROJECT_ID);
+        const now = yield* DateTime.now;
+        yield* eventSink.write({
+          commandId: CommandId.make("file-completed"),
+          events: [
+            {
+              id: EventId.make("file-completed"),
+              type: "run.updated",
+              threadId,
+              runId: run.id,
+              occurredAt: now,
+              payload: { ...run, status: "completed", startedAt: now, completedAt: now },
+            },
+          ],
+        });
+        yield* Fiber.join(moved);
+        assert.equal((yield* shellOf(threadId))?.projectId, destination.id);
+        assert.equal((yield* shellOf(sibling))?.projectId, SCRATCH_PROJECT_ID);
+        const refused = (id: string, expectedProjectId: ProjectId, workspaceRoot: string) =>
+          orchestrator
+            .dispatch({
+              type: "thread.workspace.move",
+              commandId: CommandId.make(id),
+              threadId,
+              projectId: destination.id,
+              expectedProjectId,
+              worktreePath: cwd,
+              expectedWorktreePath: cwd,
+              filing: { runId: run.id, workspaceRoot },
+            })
+            .pipe(Effect.flip);
+        const stale = yield* refused("stale-filing", SCRATCH_PROJECT_ID, root);
+        assert.instanceOf(stale, Orchestrator.OrchestratorDispatchError);
+        assert.equal(stale.cause, "The thread's workspace changed. Try again.");
+        const changed = yield* refused("changed-folder", destination.id, cwd);
+        assert.instanceOf(changed, Orchestrator.OrchestratorDispatchError);
+        assert.equal(changed.cause, "The registered project folder changed or is unavailable.");
+        yield* send("file-followup");
+        const later = yield* refused("later-run", destination.id, root);
+        assert.instanceOf(later, Orchestrator.OrchestratorDispatchError);
+        assert.equal(later.cause, "The filing request is no longer current.");
+        assert.equal(
+          (yield* orchestrator.getThreadProjection(threadId)).checkpointScopes.at(-1)?.cwd,
+          cwd,
+        );
+      }).pipe(Effect.scoped),
+  );
+
   it.effect("moves a thread and its schedule and starts the next run in the destination", () =>
     Effect.gen(function* () {
       const workspace = yield* ThreadWorkspaceService.ThreadWorkspaceService;
