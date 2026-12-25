@@ -64,11 +64,11 @@ jobs:
           # .github/workflows (every MT Code release does); GITHUB_TOKEN can't.
           token: ${{ secrets.FORK_PUSH_TOKEN || github.token }}
 
-      - name: Keep only this workflow enabled
+      - name: Disable inherited upstream workflows
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh workflow list --all --json id,path,state --jq '.[] | select(.path != ".github/workflows/fork-build.yml" and .state == "active") | .id' |
+          gh workflow list --all --json id,path,state --jq '.[] | select(.path != ".github/workflows/fork-build.yml" and .path != ".github/workflows/mtcode-lag-check.yml" and .state == "active") | .id' |
             while read -r id; do gh workflow disable "$id" || true; done
 
       - name: Fetch MT Code releases
