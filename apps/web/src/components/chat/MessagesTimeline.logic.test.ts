@@ -1333,18 +1333,30 @@ describe("deriveMessagesTimelineRows", () => {
         turnDiffSummaries: [],
         supportsConversationRollback: false,
       });
-      return rows.flatMap((row, index) =>
-        row.kind === "viewed-images"
-          ? [{ after: rows[index - 1]?.kind, paths: row.images.map(({ path }) => path) }]
-          : [],
-      );
+      return rows.flatMap((row, index) => {
+        if (row.kind === "viewed-images") {
+          return [{ after: rows[index - 1]?.kind, paths: row.images.map(({ path }) => path) }];
+        }
+        const entries =
+          row.kind === "image-batch" ? row.entries : row.kind === "work" ? row.groupedEntries : [];
+        const paths = entries.flatMap((entry) =>
+          entry.viewedImagePath ? [entry.viewedImagePath] : [],
+        );
+        return paths.length ? [{ after: rows[index - 1]?.kind, paths }] : [];
+      });
     };
     const paths = ["/repo/docs/sidebar.png", "/repo/docs/topbar.png"];
 
     expect(viewedImages(false)).toEqual([{ after: "work-live", paths }]);
-    // A settled turn's fold keeps hiding its work, images included, until it is opened.
-    expect(viewedImages(true)).toEqual([]);
-    expect(viewedImages(true, new Set([runId]))).toEqual([{ after: "work-toggle", paths }]);
+    expect(viewedImages(true)).toEqual([
+      { after: "turn-fold", paths: [paths[0]] },
+      { after: "work", paths: [paths[1]] },
+    ]);
+    // Expanding reveals the second read of sidebar.png next to topbar.png.
+    expect(viewedImages(true, new Set([runId]))).toEqual([
+      { after: "turn-fold", paths: [paths[0]] },
+      { after: "work-toggle", paths },
+    ]);
   });
 
   it("reuses one activity row for initial thinking and the latest tool", () => {

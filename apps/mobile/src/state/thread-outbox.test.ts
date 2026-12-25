@@ -90,12 +90,7 @@ import {
 import { createThreadOutboxManager, ThreadOutboxManagerError } from "./thread-outbox-manager";
 import { appAtomRegistry } from "./atom-registry";
 import { armTalkModeNote, enqueueThreadOutboxMessage, threadOutboxManager } from "./thread-outbox";
-import {
-  expoThreadOutboxStorage,
-  ThreadOutboxStorageError,
-  type ThreadOutboxLoadResult,
-  type ThreadOutboxStorage,
-} from "./thread-outbox-storage";
+import { expoThreadOutboxStorage, type ThreadOutboxStorage } from "./thread-outbox-storage";
 
 function queuedMessage(input: {
   readonly environmentId?: string;

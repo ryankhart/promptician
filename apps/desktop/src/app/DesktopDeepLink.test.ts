@@ -10,6 +10,7 @@ import {
   DEEP_LINK_CHANNEL,
   DEEP_LINK_SUBSCRIBE_CHANNEL,
   DEEP_LINK_UNSUBSCRIBE_CHANNEL,
+  SYNC_HTML_FULLSCREEN_CHANNEL,
 } from "../ipc/channels.ts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as DesktopIpc from "../ipc/DesktopIpc.ts";
@@ -393,6 +394,7 @@ describe("DesktopDeepLink", () => {
         );
         renderer.send.mockImplementation((channel, ...args) => events.emit(channel, {}, ...args));
         preloadElectron.invoke.mockImplementation((channel: string, raw: unknown) => {
+          if (channel === SYNC_HTML_FULLSCREEN_CHANNEL) return Promise.resolve();
           const handler = harness.ipcHandlers.get(channel);
           assert.isDefined(handler);
           const delayReply = channel === DEEP_LINK_SUBSCRIBE_CHANNEL && first;
@@ -407,7 +409,15 @@ describe("DesktopDeepLink", () => {
           calls.push(call);
           return call;
         });
-        yield* Effect.promise(() => import("../preload.ts"));
+        yield* Effect.promise(async () => {
+          vi.stubGlobal("__T3CODE_BUILD_CONNECT_CONFIG__", null);
+          vi.stubGlobal("document", Object.assign(new EventTarget(), { fullscreenElement: null }));
+          try {
+            await import("../preload.ts");
+          } finally {
+            vi.unstubAllGlobals();
+          }
+        });
         const bridge = preloadElectron.exposeInMainWorld.mock.calls.find(
           ([name]) => name === "desktopBridge",
         )?.[1] as DesktopBridge;
