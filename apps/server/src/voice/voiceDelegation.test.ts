@@ -1,12 +1,10 @@
 import { expect, it } from "@effect/vitest";
-import {
-  MessageId,
-  type OrchestrationV2ConversationMessage,
-  type OrchestrationV2Run,
-  type OrchestrationV2ThreadShell,
-  RunId,
-  ThreadId,
-} from "@t3tools/contracts";
+import { MessageId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type {
+  OrchestrationV2ConversationMessage,
+  OrchestrationV2Run,
+  OrchestrationV2ThreadShell,
+} from "@t3tools/contracts/orchestrationV2";
 import * as Effect from "effect/Effect";
 
 import type { ThreadManagementSendInput } from "../orchestration-v2/ThreadManagementService.ts";

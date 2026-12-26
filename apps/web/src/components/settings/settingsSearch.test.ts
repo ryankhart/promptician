@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { EnvironmentId } from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { mSource, type Msg } from "gt-react";
 
 import {
@@ -11,7 +11,6 @@ import {
   movedSettingsPath,
   searchSettings,
   settingsNavGroups,
-  visibleSettingsTabs,
   SETTINGS_NAV_LABELS,
   SETTINGS_SECTION_LABELS,
   type SettingsSearchItem,
@@ -87,25 +86,21 @@ describe("searchSettings", () => {
     }
   });
 
-  it("shows MCP servers in Extensions tabs and search only when an environment has the Labs MCP gateway on", () => {
+  it("shows MCP servers in Extensions tabs and search", () => {
     const extensionsGroup = getSettingsTabGroup("/settings/plugins")!;
-    for (const enabled of [false, true]) {
-      const tabPaths = visibleSettingsTabs(extensionsGroup, enabled).map((tab) => tab.to);
-      const searchPaths = searchSettings(
-        "mcp",
-        filterAvailableSettingsSearchItems({
-          hasCloudPublicConfig: false,
-          hasEnvironment: true,
-          hasProviderSettingsEnvironment: true,
-          canManageLocalBackend: false,
-          isWslSettingsRowVisible: false,
-          hasThreadAutoSettlement: false,
-          hasMcpGatewayEnvironment: enabled,
-        }),
-      ).map((item) => item.to);
-      expect(tabPaths.includes("/settings/tools")).toBe(enabled);
-      expect(searchPaths.includes("/settings/tools")).toBe(enabled);
-    }
+    expect(extensionsGroup.tabs.map((tab) => tab.to)).toContain("/settings/tools");
+    const searchPaths = searchSettings(
+      "mcp",
+      filterAvailableSettingsSearchItems({
+        hasCloudPublicConfig: false,
+        hasEnvironment: true,
+        hasProviderSettingsEnvironment: true,
+        canManageLocalBackend: false,
+        isWslSettingsRowVisible: false,
+        hasThreadAutoSettlement: false,
+      }),
+    ).map((item) => item.to);
+    expect(searchPaths).toContain("/settings/tools");
   });
 
   it("finds settings by the section heading they sit under", () => {
@@ -120,6 +115,7 @@ describe("searchSettings", () => {
     expect(ids("confirmations")).toEqual(
       expect.arrayContaining(["unpin-confirmation", "terminal-close-confirmation"]),
     );
+    expect(ids("opening threads")).toEqual(["open-threads-at-last-user-message"]);
   });
 
   it("matches query words across fields and ranks the strongest result first", () => {
@@ -212,7 +208,6 @@ describe("searchSettings", () => {
       hasAgentFeedbackEnvironment: true,
       hasTextGeneratorsEnvironment: true,
       hasSecretProvidersEnvironment: true,
-      hasMcpGatewayEnvironment: true,
     }).filter((item) => item.to === "/settings/labs");
 
     const blockedInAllScope = labsItems

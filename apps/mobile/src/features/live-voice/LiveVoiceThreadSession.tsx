@@ -1,5 +1,5 @@
 import { useIsFocused } from "@react-navigation/native";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { AppState, BackHandler, Keyboard, Platform } from "react-native";

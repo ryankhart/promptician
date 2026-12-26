@@ -1,10 +1,7 @@
 // Custom build: next-prompt suggestion buttons above the composer.
-import type {
-  EnvironmentId,
-  OrchestrationV2NextPromptCommand,
-  RunId,
-  ServerProvider,
-} from "@t3tools/contracts";
+import type { EnvironmentId, RunId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2NextPromptCommand } from "@t3tools/contracts/orchestrationV2";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import { isNextPromptInDraft } from "@t3tools/client-runtime/next-prompt-draft";
 import { useState, useSyncExternalStore } from "react";
 

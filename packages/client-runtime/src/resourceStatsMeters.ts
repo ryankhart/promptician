@@ -1,5 +1,5 @@
-import type { ResourceStatsSample } from "@t3tools/contracts";
-import { resourceStatsLevel } from "@t3tools/contracts";
+import type { ResourceStatsSample } from "@t3tools/contracts/resourceStats";
+import { resourceStatsLevel } from "@t3tools/contracts/resourceStats";
 
 export interface ResourceStatsMeter {
   readonly key: "cpu" | "ram" | "gpu" | "vram";

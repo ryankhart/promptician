@@ -1,5 +1,8 @@
 import { assert, describe, it } from "@effect/vitest";
-import { appendResourceStatsSamples, type ResourceStatsSample } from "@t3tools/contracts";
+import {
+  appendResourceStatsSamples,
+  type ResourceStatsSample,
+} from "@t3tools/contracts/resourceStats";
 
 import { cpuPercentBetween, parseNvidiaSmi } from "./ResourceStats.ts";
 

@@ -97,7 +97,11 @@ export function AutoWorktreeModelRow() {
     selection.model,
   );
   const instanceEntry = instanceEntries.find((entry) => entry.instanceId === selection.instanceId);
-  const modelDisabledReason = useScopedModelDisabledReason(settings, instanceEntries, true);
+  const modelDisabledReason = useScopedModelDisabledReason(
+    "autoWorktreeModelSelection",
+    settings,
+    instanceEntries,
+  );
   const setModel = (next: ReturnType<typeof createModelSelection>) => {
     const reason = modelDisabledReason(next.instanceId, next.model);
     if (reason) {

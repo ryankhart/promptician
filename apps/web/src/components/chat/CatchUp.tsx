@@ -1,7 +1,8 @@
 // This private recap only requests model output when opened.
 import { catchUpBriefLines, wholeThreadBrief } from "@t3tools/client-runtime/catch-up";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
-import type { EnvironmentId, ScopedThreadRef, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { T, useGT } from "gt-react";
 import { LoaderCircleIcon, ScrollTextIcon, XIcon } from "lucide-react";
 import { useState } from "react";

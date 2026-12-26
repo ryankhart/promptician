@@ -4,8 +4,8 @@ import {
   type ResourceStatsMeter,
   resourceStatsMeters,
 } from "@t3tools/client-runtime/resource-stats-meters";
-import type { EnvironmentId } from "@t3tools/contracts";
-import { AsyncResult } from "effect/reactivity";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useGT } from "gt-react";
 import { memo } from "react";
 

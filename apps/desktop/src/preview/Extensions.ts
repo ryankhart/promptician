@@ -1,5 +1,8 @@
-// @effect-diagnostics nodeBuiltinImport:off globalConsole:off globalTimers:off -- Adapter over electron-chrome-extensions, whose callbacks and loaders run outside the Effect runtime.
-import type { DesktopPreviewExtension, DesktopPreviewExtensionsState } from "@t3tools/contracts";
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-console, effecttsgo/global-timers -- Adapter over electron-chrome-extensions, whose callbacks and loaders run outside the Effect runtime.
+import type {
+  DesktopPreviewExtension,
+  DesktopPreviewExtensionsState,
+} from "@t3tools/contracts/ipc";
 import { app, BrowserWindow, type Session, type WebContents, nativeImage } from "electron";
 import type { ElectronChromeExtensions } from "electron-chrome-extensions";
 import * as NodePath from "node:path";

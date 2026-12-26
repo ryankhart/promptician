@@ -1,6 +1,8 @@
+import { scopedIdleCompaction } from "@t3tools/client-runtime/provider-advanced";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 
 import { useAtomValue } from "@effect/atom-react";
+import { TelemetrySettings } from "./TelemetrySettings";
 import { useHiddenNavigationEntries } from "../../hooks/useHiddenNavigationEntries";
 import {
   DEFAULT_RESIZE_IMAGE_ATTACHMENTS,
@@ -11,16 +13,12 @@ import { CheckIcon } from "lucide-react";
 import { msg, T, useGT, useMessages, plural, part, type Msg } from "gt-react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
+import type { DesktopUpdateChannel } from "@t3tools/contracts/ipc";
+import { ProviderDriverKind, type ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import {
   AgentFeedbackMode,
-  type DesktopUpdateChannel,
   IDLE_COMPACTION_MODES,
-  type IdleCompactionMode,
   globalIdleCompaction,
-  ProviderDriverKind,
-  type ProviderInstanceId,
-} from "@t3tools/contracts";
-import {
   DEFAULT_UNIFIED_SETTINGS,
   type DiffLayout,
   type EffortDisplay,
@@ -31,6 +29,7 @@ import {
   type QuitConfirmationMode,
   ScreenReaderAnnouncements,
   ToolCallVisibility,
+  type IdleCompactionMode,
 } from "@t3tools/contracts/settings";
 import {
   managedUpdatesDenial,
@@ -76,7 +75,6 @@ import {
 import { useScopedModelDisabledReason } from "./useScopedModelAvailability";
 import { useOptionalSettingsScope, useSettingsScope } from "./SettingsScopeContext";
 import { localSidebarRowLayoutSetAt } from "../../hooks/useDefaultTheme";
-import { scopedIdleCompaction } from "./scopedSettings";
 import { ProjectDefaultsSettings } from "./ProjectDefaultsSettings";
 import { ThreadTitleInstructionsSettings } from "./ThreadTitleInstructionsSettings";
 import { SnoozePresetsRow, sameSnoozePresets } from "./SnoozePresetsSettings";
@@ -658,6 +656,9 @@ export function useSettingsRestore(onRestored?: () => void) {
     ...(settings.sideThreadOpenTarget !== DEFAULT_UNIFIED_SETTINGS.sideThreadOpenTarget
       ? [gt`Open subagents and side chats in`]
       : []),
+    ...(settings.fileLinkOpenTarget !== DEFAULT_UNIFIED_SETTINGS.fileLinkOpenTarget
+      ? [gt`Open file links in`]
+      : []),
     ...(settings.toolCallVisibility !== DEFAULT_UNIFIED_SETTINGS.toolCallVisibility
       ? [gt`Tool calls in chat`]
       : []),
@@ -806,6 +807,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       sendShortcut: DEFAULT_UNIFIED_SETTINGS.sendShortcut,
       followUpBehavior: DEFAULT_UNIFIED_SETTINGS.followUpBehavior,
       sideThreadOpenTarget: DEFAULT_UNIFIED_SETTINGS.sideThreadOpenTarget,
+      fileLinkOpenTarget: DEFAULT_UNIFIED_SETTINGS.fileLinkOpenTarget,
       toolCallVisibility: DEFAULT_UNIFIED_SETTINGS.toolCallVisibility,
       openThreadsAtLastUserMessage: DEFAULT_UNIFIED_SETTINGS.openThreadsAtLastUserMessage,
       screenReaderAnnouncements: DEFAULT_UNIFIED_SETTINGS.screenReaderAnnouncements,
@@ -1378,6 +1380,10 @@ export function GeneralSettingsPanel() {
       </SettingsSection>
 
       <ExternalTerminalSetting />
+
+      <SettingsSection id="privacy" title={gt`Privacy & telemetry`}>
+        <TelemetrySettings />
+      </SettingsSection>
     </SettingsPageContainer>
   );
 }
@@ -1702,6 +1708,53 @@ export function ChatSettingsPanel() {
                 </SelectItem>
                 <SelectItem value="main">
                   <T>Main view</T>
+                </SelectItem>
+              </SelectPopup>
+            </Select>
+          }
+        />
+      </SettingsSection>
+
+      <SettingsSection id="file-links" title={gt`File links`}>
+        <SettingsRow
+          {...setting("file-link-open-target")}
+          description={gt`Where a click on a file in the chat opens it. The dialog leaves the side panel as it is.`}
+          resetAction={
+            settings.fileLinkOpenTarget !== DEFAULT_UNIFIED_SETTINGS.fileLinkOpenTarget ? (
+              <SettingResetButton
+                ariaLabel={gt`Reset where file links open to default`}
+                onClick={() =>
+                  updateSettings({
+                    fileLinkOpenTarget: DEFAULT_UNIFIED_SETTINGS.fileLinkOpenTarget,
+                  })
+                }
+              />
+            ) : null
+          }
+          control={
+            <Select
+              value={settings.fileLinkOpenTarget}
+              onValueChange={(value) => {
+                if (value === "dialog" || value === "panel") {
+                  updateSettings({ fileLinkOpenTarget: value });
+                }
+              }}
+            >
+              <SelectTrigger
+                size="sm"
+                className="w-auto min-w-0"
+                aria-label={gt`Open file links in`}
+              >
+                <SelectValue>
+                  {settings.fileLinkOpenTarget === "dialog" ? gt`Dialog` : gt`Side panel`}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectPopup align="end" alignItemWithTrigger={false}>
+                <SelectItem value="dialog">
+                  <T>Dialog</T>
+                </SelectItem>
+                <SelectItem value="panel">
+                  <T>Side panel</T>
                 </SelectItem>
               </SelectPopup>
             </Select>
@@ -2293,9 +2346,9 @@ export function ThreadsSettingsPanel() {
     DEFAULT_UNIFIED_SETTINGS.textGenerationModelSelection ?? null,
   );
   const textGenerationModelDisabledReason = useScopedModelDisabledReason(
+    "textGenerationModelSelection",
     settings,
     textGenerationModelInstanceEntries,
-    true,
   );
   const mixedTextGenerationModel = useScopedSettingsMixed(["textGenerationModelSelection"]);
 

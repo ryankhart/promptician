@@ -4,8 +4,10 @@ import {
   type ResourceStatsMeter,
   resourceStatsMeters,
 } from "@t3tools/client-runtime/resource-stats-meters";
-import type { EnvironmentId, ResourceStatsSample } from "@t3tools/contracts";
-import { AsyncResult, Atom } from "effect/reactivity";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ResourceStatsSample } from "@t3tools/contracts/resourceStats";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { View } from "react-native";
 
 import { AppText as Text } from "../../components/ui/AppText";

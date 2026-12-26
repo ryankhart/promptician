@@ -1,4 +1,5 @@
-import type { OrchestrationV2TurnItem, ServerProviderSkill } from "@t3tools/contracts";
+import type { OrchestrationV2TurnItem } from "@t3tools/contracts/orchestrationV2";
+import type { ServerProviderSkill } from "@t3tools/contracts/server";
 import { SKILL_MENTION_PATTERN } from "./composerInlineTokens.ts";
 
 export type InlineSkill = Pick<ServerProviderSkill, "name" | "displayName">;

@@ -1,6 +1,7 @@
 import { assert, describe, it } from "@effect/vitest";
 import type { CatchUpBriefInput } from "@t3tools/provider-core/server/catchUpBrief";
-import { DEFAULT_SERVER_SETTINGS, ProjectId, ThreadId } from "@t3tools/contracts";
+import { ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 

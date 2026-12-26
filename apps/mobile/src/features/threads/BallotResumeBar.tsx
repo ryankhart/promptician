@@ -1,6 +1,6 @@
 // Custom build: compact Resume shortcut above the message box for unfinished ballots in this thread.
 import { useNavigation } from "@react-navigation/native";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   htmlRenderFileName,
   ballotDisplayTitle,

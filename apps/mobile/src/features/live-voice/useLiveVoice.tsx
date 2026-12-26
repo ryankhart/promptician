@@ -6,7 +6,7 @@ import {
   type VoicePeer,
 } from "@t3tools/client-runtime/live-voice";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { encode as encodeBase64 } from "effect/encoding/Base64";
 import { requireOptionalNativeModule } from "expo";
 import { useEffect, useMemo, useSyncExternalStore } from "react";

@@ -1,6 +1,6 @@
 import { BookOpenIcon, CheckIcon, ChevronRightIcon, CopyIcon, RefreshCwIcon } from "lucide-react";
 import { useGT } from "gt-react";
-import type { SkillInventory, SkillInventoryInstallation } from "@t3tools/contracts";
+import type { SkillInventory, SkillInventoryInstallation } from "@t3tools/contracts/skillInventory";
 import * as Option from "effect/Option";
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
 

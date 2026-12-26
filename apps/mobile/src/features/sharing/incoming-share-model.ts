@@ -1,4 +1,4 @@
-import { attachmentByteLimit } from "@t3tools/contracts";
+import { attachmentByteLimit } from "@t3tools/contracts/chatAttachment";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { fileAttachmentTooLargeMessage } from "@t3tools/client-runtime/state/attachments";
 import {
@@ -6,7 +6,7 @@ import {
   MAX_VIDEO_BYTES,
   PROVIDER_SEND_TURN_MAX_FILE_BYTES,
   PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/chatAttachment";
 import { imageMimeType } from "@t3tools/shared/image";
 import * as Schema from "effect/Schema";
 import type { ResolvedSharePayload, SharePayload } from "expo-sharing";

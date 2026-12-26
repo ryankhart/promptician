@@ -5,7 +5,7 @@ import type {
   OrchestrationV2CatchUpBrief,
   OrchestrationV2CatchUpBriefInput,
   OrchestrationV2ConversationMessage,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
 import type { CatchUpBriefInput } from "@t3tools/provider-core/server/catchUpBrief";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import * as Context from "effect/Context";

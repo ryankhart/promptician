@@ -1,8 +1,6 @@
-import {
-  type DesktopNotificationEvent,
-  SELF_HOSTED_PUSH_USER_ID,
-  type ThreadId,
-} from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import { SELF_HOSTED_PUSH_USER_ID } from "@t3tools/contracts/environmentHttp";
+import type { DesktopNotificationEvent } from "@t3tools/contracts/ipc";
 import {
   type AgentAwarenessState,
   formatAgentNotificationContent,

@@ -11,12 +11,14 @@ import {
   pinnedThreadsByGroup,
   threadGroupPinTargets,
 } from "./threadGroups.ts";
-import type { EnvironmentId, ProjectId, ScopedProjectRef, ThreadGroup } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedProjectRef } from "@t3tools/contracts/environment";
 import {
+  type ThreadGroup,
   sameThreadGroup,
   isListedThreadLineage,
   isProviderNativeSubagentThread,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
 import type { SnoozePresetSetting } from "@t3tools/contracts/settings";
 import { foldSearchQuery } from "@t3tools/shared/paletteSearch";
 import * as Schema from "effect/Schema";
@@ -35,6 +37,7 @@ import {
   partitionThreadList,
   resolveThreadListSection,
   searchThreadList,
+  type ThreadListMessageMatches,
   type ThreadListSection,
 } from "./threadList.ts";
 import type { ThreadListProvider } from "./threadListEnvironments.ts";
@@ -83,7 +86,7 @@ export type ThreadListMenuGroup<A> =
 
 export const threadListInboxReturns = createInboxReturnTracker();
 
-function resolveThreadListProviderStack(
+export function resolveThreadListProviderStack(
   thread: Pick<EnvironmentThreadShell, "providerInstanceHistory" | "modelSelection" | "runtime">,
   providers: ReadonlyArray<ThreadListProvider> | undefined,
 ): ReadonlyArray<ThreadListProvider> {
@@ -393,7 +396,7 @@ export function threadListLayoutTime(input: {
 
 export { hasUnseenCompletion as threadHasUnseenCompletion };
 
-function resolveThreadListWokeAt(
+export function resolveThreadListWokeAt(
   thread: EnvironmentThreadShell,
   options: { readonly now: string },
 ): string | null {
@@ -409,6 +412,41 @@ function resolveThreadListWokeAt(
 }
 
 export { resolveThreadListStatus, resolveThreadListRowStatus };
+
+/** The minute snooze menus resolve their times against. */
+export function threadListMinute(now: string) {
+  return `${now.slice(0, 16)}:00.000Z`;
+}
+
+/** A row with a status word: it asks for the user, failed, or finished a run they haven't opened. */
+export function threadListNeedsAttention(
+  thread: Parameters<typeof resolveThreadListRowStatus>[0],
+): boolean {
+  const status = resolveThreadListRowStatus(thread);
+  if (status === "ready") return hasUnseenCompletion(thread);
+  return status !== "working" && status !== "waiting";
+}
+
+/** How many threads the pinned list shows that need attention, for the badge on its button. */
+export function countPinnedThreadsNeedingAttention(
+  input: Omit<Parameters<typeof getThreadListOrderedSection>[0], "section"> & {
+    readonly environmentId: EnvironmentId | null;
+    readonly projectRefs: ReadonlyArray<{
+      readonly environmentId: EnvironmentId;
+      readonly projectId: ProjectId;
+    }> | null;
+  },
+): number {
+  const projectKeys = input.projectRefs
+    ? new Set(input.projectRefs.map((ref) => `${ref.environmentId}:${ref.projectId}`))
+    : null;
+  return getThreadListOrderedSection({ ...input, section: "pinned" }).filter(
+    (thread) =>
+      (input.environmentId === null || thread.environmentId === input.environmentId) &&
+      (projectKeys === null || projectKeys.has(`${thread.environmentId}:${thread.projectId}`)) &&
+      threadListNeedsAttention(thread),
+  ).length;
+}
 
 export function getThreadListOrderedSection(input: {
   readonly threads: readonly EnvironmentThreadShell[];
@@ -492,7 +530,7 @@ export function resolveProjectFolderDot(
 }
 
 /** Group active threads into boring-mode project folders and slice each folder's preview. */
-export function buildProjectFolderSections(input: {
+function buildProjectFolderSections(input: {
   readonly projectFolders: ThreadListProjectFolders;
   readonly activeThreads: ReadonlyArray<EnvironmentThreadShell>;
   readonly startIndex: number;
@@ -689,7 +727,7 @@ export function threadGroupHeadingsEqual(a: ThreadListGroupHeading, b: ThreadLis
  * theirs. A collapsed group still lists the selected thread. `loaded` is every loaded thread of
  * the shelf when `threads` shows part of it.
  */
-export function layoutThreadGroupSection(input: {
+function layoutThreadGroupSection(input: {
   readonly groupIcons: ReturnType<typeof threadGroupIcons>;
   readonly threads: ReadonlyArray<EnvironmentThreadShell>;
   readonly loaded?: ReadonlyArray<EnvironmentThreadShell>;
@@ -777,6 +815,8 @@ export interface ThreadListLayout {
   /** The settled rows the shelf may list, before its visible limit. */
   readonly listedSettledThreads: ReadonlyArray<EnvironmentThreadShell>;
   readonly workingCount: number;
+  /** Every thread on the Working shelf, listed or not, so its header can count stalled ones. */
+  readonly workingThreads?: ReadonlyArray<EnvironmentThreadShell>;
   readonly workingShelfHeaderIndex: number | null;
   readonly snoozedCount: number;
   readonly snoozedShelfHeaderIndex: number | null;
@@ -803,7 +843,6 @@ export interface ThreadListThreadRow {
   readonly item: ThreadListItem;
   readonly snoozeWakeLabelText: string | undefined;
   readonly timeLabel: string;
-  readonly snoozePresetMinute: string | undefined;
   readonly showTrailingDivider: boolean;
   /** Include queued state in item equality; outbox writes do not update thread shells. */
   readonly hasQueuedMessages: boolean;
@@ -823,6 +862,7 @@ export interface ThreadListWorkingShelfListItem {
   readonly type: "list-working-shelf";
   readonly key: "list-working-shelf";
   readonly count: number;
+  readonly threads: ReadonlyArray<EnvironmentThreadShell>;
   readonly expanded: boolean;
   readonly disabled: boolean;
 }
@@ -871,7 +911,103 @@ export type ThreadListRowItem<P extends ThreadListPendingTask = ThreadListPendin
   | ThreadListSnoozedShelfListItem
   | ThreadListSettledShelfListItem;
 
-export function spliceProjectFolderListItems<Item>(
+/** The clearer list's foldable header above pinned threads. */
+export interface ThreadListPinnedHeaderListItem {
+  readonly type: "list-pinned-header";
+  readonly key: "list-pinned-header";
+  readonly count: number;
+  readonly expanded: boolean;
+  readonly attentionCount: number;
+}
+
+/** Marks where unpinned threads start in the clearer list. */
+export interface ThreadListThreadsHeaderListItem {
+  readonly type: "list-threads-header";
+  readonly key: "list-threads-header";
+  readonly count: number;
+}
+
+/** The clearer list: pinned threads under a foldable header, with independent scrolling. */
+export interface ThreadListPinnedBand {
+  readonly expanded: boolean;
+  readonly attentionCount: number;
+}
+
+/** Rows of a list that may carry the clearer list's two headers. */
+export type ThreadListBandedRowItem<P extends ThreadListPendingTask = ThreadListPendingTask> =
+  | ThreadListRowItem<P>
+  | ThreadListPinnedHeaderListItem
+  | ThreadListThreadsHeaderListItem;
+
+/** Threads a row stands for: one, or every member of a collapsed group heading. */
+function threadRowCount(entry: ThreadListRowItem): number {
+  if (entry.type === "list-thread") return 1;
+  return entry.type === "list-group" && entry.heading.collapsed ? entry.heading.count : 0;
+}
+
+/** Puts the pinned rows of `buildThreadListRowItems` under the clearer list's headers. */
+export function withThreadListPinnedBand<P extends ThreadListPendingTask>(
+  rows: ReadonlyArray<ThreadListRowItem<P>>,
+  band: ThreadListPinnedBand,
+): ThreadListBandedRowItem<P>[] {
+  const firstListed = rows.findIndex((entry) => entry.type !== "list-pending");
+  const start = firstListed < 0 ? rows.length : firstListed;
+  // A pinned group lists its unpinned members under its heading in Pinned.
+  let end = start;
+  let pinnedGroupId: string | null = null;
+  while (end < rows.length) {
+    const entry = rows[end]!;
+    if (entry.type === "list-group") {
+      if (entry.heading.section !== "pinned") break;
+      pinnedGroupId = entry.heading.group.id;
+    } else if (entry.type !== "list-thread") {
+      break;
+    } else if (!entry.item.pinned && entry.item.thread.group?.id !== pinnedGroupId) {
+      break;
+    }
+    end += 1;
+  }
+  const pinnedRows = rows.slice(start, end);
+  if (pinnedRows.length === 0) return [...rows];
+  let activeCount = 0;
+  for (const entry of rows.slice(end)) {
+    if (entry.type === "list-thread" && entry.item.variant !== "slim") activeCount += 1;
+    if (
+      entry.type === "list-group" &&
+      (entry.heading.section === "active" || entry.heading.section === "working")
+    ) {
+      activeCount += threadRowCount(entry);
+    }
+  }
+  // The band's last row has a header below it, not another row.
+  const banded = pinnedRows.map((entry, index) =>
+    index === pinnedRows.length - 1 && entry.type === "list-thread" && entry.showTrailingDivider
+      ? { ...entry, showTrailingDivider: false }
+      : entry,
+  );
+  const above = rows
+    .slice(0, start)
+    .map((entry, index) =>
+      index === start - 1 && entry.type === "list-pending" && entry.showTrailingDivider
+        ? { ...entry, showTrailingDivider: false }
+        : entry,
+    );
+  return [
+    ...above,
+    {
+      type: "list-pinned-header",
+      key: "list-pinned-header",
+      count: pinnedRows.reduce((count, entry) => count + threadRowCount(entry), 0),
+      expanded: band.expanded,
+      attentionCount: band.attentionCount,
+    },
+    ...(band.expanded ? banded : []),
+    { type: "list-threads-header", key: "list-threads-header", count: activeCount },
+    ...rows.slice(end),
+  ];
+}
+
+function spliceProjectFolderListItems<Item>(
   threadItems: ReadonlyArray<Item>,
   activeEnd: number,
   folders: ReadonlyArray<ThreadListProjectFolder>,
@@ -902,7 +1038,7 @@ export function spliceProjectFolderListItems<Item>(
   return out;
 }
 
-export function projectFolderListItemsAreEqual(
+function projectFolderListItemsAreEqual(
   previous: { readonly type: string },
   item: ThreadListProjectFolderListItem | ThreadListProjectFolderMoreListItem,
 ): boolean {
@@ -929,7 +1065,7 @@ export function projectFolderListItemsAreEqual(
  * Interleaves group headings with the thread rows of one or more adjacent sections, the rows
  * at `start` up to `end` of `rows`. Headings of other sections are left out.
  */
-export function withThreadGroupHeadings<Row>(
+function withThreadGroupHeadings<Row>(
   rows: ReadonlyArray<Row>,
   start: number,
   end: number,
@@ -953,10 +1089,19 @@ export function withThreadGroupHeadings<Row>(
 
 /** Compare rebuilt items by content so minute ticks and partition runs do not re-render every mounted row. */
 export function threadListRowsAreEqual<P extends ThreadListPendingTask>(
-  previous: ThreadListRowItem<P>,
-  item: ThreadListRowItem<P>,
+  previous: ThreadListBandedRowItem<P>,
+  item: ThreadListBandedRowItem<P>,
 ): boolean {
   switch (item.type) {
+    case "list-pinned-header":
+      return (
+        previous.type === "list-pinned-header" &&
+        previous.count === item.count &&
+        previous.expanded === item.expanded &&
+        previous.attentionCount === item.attentionCount
+      );
+    case "list-threads-header":
+      return previous.type === "list-threads-header" && previous.count === item.count;
     case "list-thread":
       return (
         previous.type === "list-thread" &&
@@ -971,7 +1116,6 @@ export function threadListRowsAreEqual<P extends ThreadListPendingTask>(
         previous.item.wokeAt === item.item.wokeAt &&
         previous.snoozeWakeLabelText === item.snoozeWakeLabelText &&
         previous.timeLabel === item.timeLabel &&
-        previous.snoozePresetMinute === item.snoozePresetMinute &&
         previous.showTrailingDivider === item.showTrailingDivider &&
         previous.hasQueuedMessages === item.hasQueuedMessages
       );
@@ -996,6 +1140,8 @@ export function threadListRowsAreEqual<P extends ThreadListPendingTask>(
       return (
         previous.type === "list-working-shelf" &&
         previous.count === item.count &&
+        previous.threads.length === item.threads.length &&
+        previous.threads.every((thread, index) => thread === item.threads[index]) &&
         previous.expanded === item.expanded &&
         previous.disabled === item.disabled
       );
@@ -1051,7 +1197,7 @@ function threadTimeLabelTimestamp(
  * Resolves row time labels for one list build. Rows share few distinct elapsed times, so each
  * is translated once per resolver; make a new one per build so the clock and language stay current.
  */
-export function createThreadListTimeLabelResolver(resolve: M) {
+function createThreadListTimeLabelResolver(resolve: M) {
   const elapsedLabels = new Map<number, string>();
   return (item: ThreadListItem, showSnoozeWakeLabel: boolean): string => {
     if (showSnoozeWakeLabel || (item.variant !== "slim" && item.wokeAt !== null)) return "";
@@ -1073,6 +1219,7 @@ export function buildThreadListRowItems<P extends ThreadListPendingTask>(input: 
   readonly pendingTasks: ReadonlyArray<P>;
   readonly projectFolders?: ThreadListLayout["projectFolders"];
   readonly workingCount?: number;
+  readonly workingThreads?: ReadonlyArray<EnvironmentThreadShell>;
   readonly workingShelfExpanded?: boolean;
   readonly workingShelfHeaderIndex?: number | null;
   readonly snoozedCount?: number;
@@ -1082,7 +1229,6 @@ export function buildThreadListRowItems<P extends ThreadListPendingTask>(input: 
   readonly settledShelfExpanded?: boolean;
   readonly settledShelfHeaderIndex?: number | null;
   readonly snoozeLabelNow?: string;
-  readonly snoozeEnvironmentIds?: ReadonlySet<EnvironmentId>;
   readonly queuedThreadKeys?: ReadonlySet<string>;
   readonly shelfPreferencesLoading?: boolean;
   readonly groupHeadings?: ThreadListLayout["groupHeadings"];
@@ -1104,21 +1250,12 @@ export function buildThreadListRowItems<P extends ThreadListPendingTask>(input: 
       !(item.thread.group && sharedWakeGroups.has(item.thread.group.id))
         ? snoozeWakeLabel(item.thread.snoozedUntil, { now: input.snoozeLabelNow }, resolve)
         : undefined;
-    // Put the clock on items so recycler equality limits ticks to rows displaying snooze preset times.
-    const snoozePresetMinute =
-      !item.snoozed &&
-      input.snoozeLabelNow !== undefined &&
-      (input.snoozeEnvironmentIds?.has(item.thread.environmentId) ?? true) &&
-      canSnooze(item.thread, { now: input.snoozeLabelNow })
-        ? input.snoozeLabelNow
-        : undefined;
     return {
       type: "list-thread",
       key: `list-thread:${item.thread.environmentId}:${item.thread.id}`,
       item,
       snoozeWakeLabelText,
       timeLabel: timeLabel(item, snoozeWakeLabelText !== undefined),
-      snoozePresetMinute,
       showTrailingDivider: false,
       hasQueuedMessages:
         queuedThreadKeys?.has(`${item.thread.environmentId}:${item.thread.id}`) === true,
@@ -1171,6 +1308,7 @@ export function buildThreadListRowItems<P extends ThreadListPendingTask>(input: 
       type: "list-working-shelf",
       key: "list-working-shelf",
       count: workingCount,
+      threads: input.workingThreads ?? [],
       expanded: input.workingShelfExpanded === true,
       disabled: shelfDisabled,
     });
@@ -1215,6 +1353,12 @@ let sortSettledThreadsReusingLast:
 
 const NO_CONTENT_ONLY_KEYS: ReadonlySet<string> = new Set();
 
+/**
+ * Where pinned threads list: at the top, left out, or alone. "active" lists only unpinned
+ * threads outside the shelves, and "shelves" only the Working, Snoozed and Settled shelves.
+ */
+export type ThreadListPinnedSection = "include" | "exclude" | "only" | "active" | "shelves";
+
 export function buildThreadListItems(input: {
   readonly threads: ReadonlyArray<EnvironmentThreadShell>;
   readonly environmentId: EnvironmentId | null;
@@ -1224,7 +1368,7 @@ export function buildThreadListItems(input: {
   }> | null;
   readonly delegatedUnderParent?: ReadonlySet<string>;
   readonly searchQuery: string;
-  readonly matchedThreadKeys?: ReadonlySet<string>;
+  readonly messageMatches?: ThreadListMessageMatches;
   /** Titles a search also matches, by `environmentId:projectId`; leave scratch projects out. */
   readonly projectTitleByKey?: ReadonlyMap<string, string>;
   readonly environmentLabelById?: ReadonlyMap<EnvironmentId, string>;
@@ -1243,10 +1387,13 @@ export function buildThreadListItems(input: {
   readonly isListedSettled?: (thread: EnvironmentThreadShell) => boolean;
   /** Settled threads in scope that are not local (older settled threads not loaded). */
   readonly unloadedSettledCount?: number;
+  /** Android's phone list moves pinned threads into their own sidebar; a search still lists them. */
+  readonly pinnedSection?: ThreadListPinnedSection;
   /** Groups toggled away from how their section starts (see threadGroupCollapseKey). */
   readonly toggledGroupKeys?: ReadonlySet<string>;
 }): ThreadListLayout {
   const now = input.now;
+  const pinnedSection = input.pinnedSection ?? "include";
   const scopedProjectKeys = input.projectRefs
     ? new Set(input.projectRefs.map((ref) => `${ref.environmentId}:${ref.projectId}`))
     : null;
@@ -1268,14 +1415,13 @@ export function buildThreadListItems(input: {
   });
 
   if (foldSearchQuery(input.searchQuery).length > 0) {
-    // Searching lists every match by rank across shelves, as the palette and
-    // the web sidebar do, then threads listed for their messages in the
-    // server's order. Each row keeps its shelf's look.
+    // Searching lists every match across shelves, in the order the palette and
+    // the web sidebar use. Each row keeps its shelf's look.
     const { projectTitleByKey, environmentLabelById } = input;
-    const { titleMatches, contentMatches } = searchThreadList(
+    const { results, contentMatches } = searchThreadList(
       filterSearchableThreads(partition.searchableThreads),
       input.searchQuery,
-      input.matchedThreadKeys,
+      input.messageMatches,
       Date.parse(now),
       {
         ...(projectTitleByKey === undefined
@@ -1300,7 +1446,6 @@ export function buildThreadListItems(input: {
     const slim = new Set([...partition.snoozedThreads, ...partition.settledThreads]);
     const snoozedThreads = new Set(partition.snoozedThreads);
     const pinnedThreads = new Set(partition.pinnedThreads);
-    const results = [...titleMatches, ...contentMatches];
     return {
       items: results.map((thread, index) => ({
         thread,
@@ -1376,19 +1521,43 @@ export function buildThreadListItems(input: {
       });
     }
   };
-  push("pinned", orderedPinned, { variant: "card", snoozed: false, pinned: true });
+  if (pinnedSection === "include" || pinnedSection === "only") {
+    push("pinned", orderedPinned, { variant: "card", snoozed: false, pinned: true });
+  }
+  const pinnedEnd = items.length;
   let folders: ThreadListProjectFolder[] | null = null;
-  if (projectFolders !== null) {
-    const built = buildProjectFolderSections({
-      projectFolders,
-      activeThreads: orderedActive,
-      startIndex: items.length,
-      selectedThreadKey,
-    });
-    folders = built.folders;
-    push("active", built.visibleThreads, { variant: "folder", snoozed: false, pinned: false });
-  } else {
-    push("active", orderedActive, { variant: "card", snoozed: false, pinned: false });
+  if (pinnedSection !== "shelves") {
+    if (projectFolders !== null) {
+      const built = buildProjectFolderSections({
+        projectFolders,
+        activeThreads: orderedActive,
+        startIndex: items.length,
+        selectedThreadKey,
+      });
+      folders = built.folders;
+      push("active", built.visibleThreads, { variant: "folder", snoozed: false, pinned: false });
+    } else {
+      push("active", orderedActive, { variant: "card", snoozed: false, pinned: false });
+    }
+  }
+  if (pinnedSection === "active") {
+    const lastActive = items.at(-1);
+    if (lastActive) items[items.length - 1] = { ...lastActive, isLast: true };
+    return {
+      items,
+      groupHeadings,
+      projectFolders: folders,
+      hiddenSettledCount: 0,
+      listedSettledThreads: [],
+      workingCount: 0,
+      workingShelfHeaderIndex: null,
+      snoozedCount: 0,
+      snoozedShelfHeaderIndex: null,
+      settledCount: 0,
+      settledShelfHeaderIndex: null,
+      nextSnoozeWakeAt: partition.nextSnoozeWakeAt,
+      contentOnlyThreadKeys: NO_CONTENT_ONLY_KEYS,
+    };
   }
   const workingShelfHeaderIndex = shelves.workingCount > 0 ? items.length : null;
   push(
@@ -1411,6 +1580,25 @@ export function buildThreadListItems(input: {
     { variant: "slim", snoozed: false, pinned: false },
     input.settledShelfExpanded !== false ? partition.settledThreads : null,
   );
+  if (pinnedSection === "only") {
+    const pinnedItems = items.slice(0, pinnedEnd);
+    const lastPinned = pinnedItems.at(-1);
+    if (lastPinned) pinnedItems[pinnedItems.length - 1] = { ...lastPinned, isLast: true };
+    return {
+      items: pinnedItems,
+      hiddenSettledCount: 0,
+      listedSettledThreads: [],
+      workingCount: 0,
+      workingShelfHeaderIndex: null,
+      snoozedCount: 0,
+      snoozedShelfHeaderIndex: null,
+      settledCount: 0,
+      settledShelfHeaderIndex: null,
+      nextSnoozeWakeAt: partition.nextSnoozeWakeAt,
+      contentOnlyThreadKeys: NO_CONTENT_ONLY_KEYS,
+      groupHeadings: groupHeadings.filter(({ heading }) => heading.section === "pinned"),
+    };
+  }
   const last = items.at(-1);
   if (last) {
     items[items.length - 1] = { ...last, isLast: true };
@@ -1421,6 +1609,7 @@ export function buildThreadListItems(input: {
     hiddenSettledCount: shelves.hiddenSettledCount,
     listedSettledThreads: shelves.listedSettledThreads,
     workingCount: shelves.workingCount,
+    workingThreads: partition.workingThreads,
     workingShelfHeaderIndex,
     snoozedCount: shelves.snoozedCount,
     snoozedShelfHeaderIndex,

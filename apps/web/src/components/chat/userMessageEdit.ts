@@ -1,4 +1,4 @@
-import type { MessageId } from "@t3tools/contracts";
+import type { MessageId } from "@t3tools/contracts/baseSchemas";
 import { stripTalkModeInstruction } from "@t3tools/shared/composerContextReferences";
 
 import type { TimelineEntry } from "../../session-logic";

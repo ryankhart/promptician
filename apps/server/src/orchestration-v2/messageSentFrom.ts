@@ -2,14 +2,13 @@ import * as NodeNet from "node:net";
 import * as NodeOS from "node:os";
 
 import * as Schema from "effect/Schema";
-import {
-  ClientOs,
-  ClientSurface,
-  type MessageClient,
-  type MessageSentFrom,
-  type OrchestrationMessageContext,
-  type OrchestrationV2Command,
-} from "@t3tools/contracts";
+import { ClientOs, ClientSurface } from "@t3tools/contracts/baseSchemas";
+import type {
+  MessageClient,
+  MessageSentFrom,
+  OrchestrationMessageContext,
+} from "@t3tools/contracts/composerContext";
+import type { OrchestrationV2Command } from "@t3tools/contracts/orchestrationV2";
 import type * as HttpServerRequest from "effect/http/HttpServerRequest";
 
 import { resolveClientIpAddress } from "../auth/utils.ts";

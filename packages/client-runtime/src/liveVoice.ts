@@ -1,6 +1,7 @@
 // @effect-diagnostics globalTimers:off globalDate:off
 // The WebRTC peer and its timers share one synchronous teardown on both clients.
-import type { CodexVoiceSessionInput, CodexVoiceSessionResult, ThreadId } from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { CodexVoiceSessionInput, CodexVoiceSessionResult } from "@t3tools/contracts/voice";
 import { truncate } from "@t3tools/shared/String";
 import { mSource, msg, type M } from "gt-i18n";
 export { voiceWave } from "./liveVoiceWave.ts";

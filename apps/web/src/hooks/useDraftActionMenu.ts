@@ -1,6 +1,6 @@
 import { buildDraftActionMenuItems } from "@t3tools/client-runtime/thread-action-menu";
 import { settlePromise } from "@t3tools/client-runtime/state/runtime";
-import type { ContextMenuSource } from "@t3tools/contracts";
+import type { ContextMenuSource } from "@t3tools/contracts/ipc";
 import { msg } from "gt-react";
 
 import { stackedThreadToast, toastManager } from "../components/ui/toast";

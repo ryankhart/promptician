@@ -2,8 +2,8 @@ import { DEFAULT_RETURN_BLINK_COUNT, DEFAULT_RETURN_PULSE_MS } from "../home/ret
 import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
 import { msg, useGT, useMessages } from "gt-react-native";
 import { useAtomValue } from "@effect/atom-react";
-import type { SidebarProjectGroupingMode } from "@t3tools/contracts";
-import { AsyncResult } from "effect/reactivity";
+import type { SidebarProjectGroupingMode } from "@t3tools/contracts/settings";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 

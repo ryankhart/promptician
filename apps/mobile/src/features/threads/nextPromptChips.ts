@@ -1,11 +1,11 @@
 // Custom build: next-prompt suggestion buttons above the composer, as on desktop
 // (apps/web/src/components/chat/NextPromptSuggestionChips.tsx).
+import type { RunId } from "@t3tools/contracts/baseSchemas";
 import type {
   OrchestrationV2NextPromptCommand,
   OrchestrationV2NextPromptSuggestions,
-  RunId,
-  ServerProvider,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+import type { ServerProvider } from "@t3tools/contracts/server";
 
 export interface NextPromptChip {
   readonly kind: "prompt" | "skill" | "command";

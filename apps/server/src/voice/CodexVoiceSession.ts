@@ -3,7 +3,7 @@
 import * as NodeChildProcess from "node:child_process";
 import * as NodeCrypto from "node:crypto";
 import * as NodeReadline from "node:readline";
-import { messageClientNote, type MessageClient } from "@t3tools/contracts";
+import { messageClientNote, type MessageClient } from "@t3tools/contracts/composerContext";
 import * as Schema from "effect/Schema";
 
 const Envelope = Schema.Struct({

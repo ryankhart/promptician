@@ -1,14 +1,14 @@
 // Custom build: next-prompt suggestion buttons above the composer.
 import * as NodeOS from "node:os";
 
+import type { RunId } from "@t3tools/contracts/baseSchemas";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import {
   isDelegatedAppThread,
-  type ModelSelection,
   type OrchestrationV2NextPromptCommand,
   type OrchestrationV2NextPromptSuggestions,
   type OrchestrationV2SuggestNextPromptsInput,
-  type RunId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
 import { parseReplyOptions } from "@t3tools/provider-core/server/nextPromptSuggestions";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import * as Context from "effect/Context";

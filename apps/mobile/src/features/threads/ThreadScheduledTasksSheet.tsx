@@ -4,12 +4,9 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import {
-  AuthOrchestrationOperateScope,
-  type EnvironmentId,
-  type ScheduledTask,
-  type ThreadId,
-} from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import { type EnvironmentId, type ThreadId } from "@t3tools/contracts/baseSchemas";
+import { type ScheduledTask } from "@t3tools/contracts/scheduledTask";
 import { part, plural, T, useGT, useLocale, useMessages, Var } from "gt-react-native";
 import { useCallback, useState } from "react";
 import { Keyboard, Pressable, ScrollView, View } from "react-native";

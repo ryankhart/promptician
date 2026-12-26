@@ -1,9 +1,9 @@
+import { type EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
-  type EnvironmentId,
   SELF_HOSTED_PUSH_USER_ID,
   type SelfHostedPushDeviceRegistration,
   type SelfHostedPushTestResult,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/environmentHttp";
 import { executeConnectedEnvironmentHttpRequest } from "@t3tools/client-runtime/state/environmentHttpAuth";
 import { createEnvironmentCommand } from "@t3tools/client-runtime/state/runtime";
 import * as Effect from "effect/Effect";

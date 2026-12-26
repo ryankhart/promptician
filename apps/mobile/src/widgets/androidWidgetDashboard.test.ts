@@ -5,18 +5,11 @@ import {
 } from "@t3tools/client-runtime/connection";
 import type { EnvironmentPresentationWithProviders } from "@t3tools/client-runtime/state/presentation";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import {
-  EnvironmentId,
-  ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  RunId,
-  ThreadId,
-  type HostResourcesSnapshot,
-  type ResourceStatsSample,
-  type ServerConfig,
-  type ServerProvider,
-} from "@t3tools/contracts";
+import { EnvironmentId, ProjectId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { type ResourceStatsSample } from "@t3tools/contracts/resourceStats";
+import { type HostResourcesSnapshot } from "@t3tools/contracts/resourceTelemetry";
+import { type ServerConfig, type ServerProvider } from "@t3tools/contracts/server";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

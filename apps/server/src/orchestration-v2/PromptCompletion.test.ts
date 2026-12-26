@@ -1,6 +1,7 @@
 import { assert, describe, it } from "@effect/vitest";
 import type { PromptCompletionInput } from "@t3tools/provider-core/server/promptCompletion";
-import { DEFAULT_SERVER_SETTINGS, ProjectId, RunId, ThreadId } from "@t3tools/contracts";
+import { ProjectId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 

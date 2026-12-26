@@ -1,9 +1,8 @@
 import {
-  CodexSettings,
   defaultInstanceIdForDriver,
   ProviderDriverKind,
-  type ServerSettings,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/providerInstance";
+import { CodexSettings, type ServerSettings } from "@t3tools/contracts/settings";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
