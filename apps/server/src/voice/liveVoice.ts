@@ -2,6 +2,7 @@ import * as Schema from "effect/Schema";
 import {
   CommandId,
   type ThreadId,
+  type RunId,
   VoiceApiError,
   type MessageClient,
   type CodexVoiceSessionInput,
@@ -15,7 +16,7 @@ import { ThreadManagementService } from "../orchestration-v2/ThreadManagementSer
 import { ServerSettingsService } from "../serverSettings.ts";
 import { CodexVoiceSession } from "./CodexVoiceSession.ts";
 import { resolveCodexVoiceCommand } from "./codexVoiceCommand.ts";
-import { delegateVoiceRequest } from "./voiceDelegation.ts";
+import { delegateVoiceRequest, voiceTaskStatus } from "./voiceDelegation.ts";
 
 const isVoiceError = Schema.is(VoiceApiError);
 const unavailable = (message: string) =>
@@ -77,6 +78,7 @@ export const makeLiveVoice = Effect.gen(function* () {
       const needsTitle =
         thread.title === "New thread" && (yield* threads.getMessageCount(input.threadId)) === 0;
       calls.get(clientId)?.session.close();
+      const announced = new Set<RunId>();
       const session: CodexVoiceSession = new CodexVoiceSession({
         client,
         command: launch.command,
@@ -87,10 +89,15 @@ export const makeLiveVoice = Effect.gen(function* () {
         onClose: () => {
           if (calls.get(clientId)?.session === session) calls.delete(clientId);
         },
+        checkStatus: (signal) =>
+          run(voiceTaskStatus(threads, input.threadId, instanceId), { signal }),
         askAgent: (prompt, signal) =>
-          run(delegateVoiceRequest(threads, input.threadId, instanceId, prompt, client), {
-            signal,
-          }),
+          run(
+            delegateVoiceRequest(threads, input.threadId, instanceId, prompt, client, announced),
+            {
+              signal,
+            },
+          ),
       });
       calls.set(clientId, { session, untitled: needsTitle ? input.threadId : null });
       const sdp = yield* Effect.tryPromise({

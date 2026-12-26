@@ -1,4 +1,3 @@
-// @effect-diagnostics nodeBuiltinImport:off
 import { expect, it } from "@effect/vitest";
 import { CodexVoiceSession, type CodexVoiceOptions } from "./CodexVoiceSession.ts";
 
@@ -9,7 +8,7 @@ function fixture(
   const appServer = `
  const expected="Promptician session: current frontend mobile, client OS Android, mode live voice, server OS Windows";
  const send=v=>console.log(JSON.stringify(v));
- const ask=id=>send({id,method:"item/tool/call",params:{tool:"ask_selected_agent",arguments:{prompt:"Check playback"}}});
+ const ask=(id,prompt="Check playback")=>send({id,method:"item/tool/call",params:{tool:"ask_selected_agent",arguments:{prompt}}});
  require("node:readline").createInterface({input:process.stdin}).on("line",line=>{
    const m=JSON.parse(line);
    if ((m.method==="thread/start" && !m.params.baseInstructions.includes(expected)) ||
@@ -23,11 +22,12 @@ function fixture(
     case "thread/realtime/start":
       send({id:m.id,result:{}});
       if("${mode}"==="denied")send({method:"thread/realtime/error",params:{message:"Voice unavailable"}});
-      else {ask("first"); ask("repeat");}
+      else {ask("first"); ask("correction","Focus on performers"); ask("repeat");}
       break;
     case "thread/realtime/stop":process.exit(0);
     default:
-      if(m.id==="repeat") send({method:"thread/realtime/sdp",params:{sdp:"answer"}});
+      if(m.id==="repeat") send({id:"status",method:"item/tool/call",params:{tool:"check_task_status",arguments:{}}});
+      if(m.id==="status" && m.result.contentItems[0].text==="Checking performers") send({method:"thread/realtime/sdp",params:{sdp:"answer"}});
    }
  });
  `;
@@ -36,11 +36,12 @@ function fixture(
     command: process.execPath,
     args: ["-e", appServer],
     cwd: process.cwd(),
+    checkStatus: async () => "Checking performers",
     askAgent,
   });
 }
 
-it("hands duplicate requests to the agent once and cancels its wait on hangup", async () => {
+it("passes a correction during work, suppresses the original retry and cancels its wait on hangup", async () => {
   const asked: string[] = [];
   const pending = Promise.withResolvers<string>();
   let waiting: AbortSignal | undefined;
@@ -51,7 +52,7 @@ it("hands duplicate requests to the agent once and cancels its wait on hangup", 
   });
   try {
     expect(await session.start("offer")).toBe("answer");
-    expect(asked).toEqual(["Check playback"]);
+    expect(asked).toEqual(["Check playback", "Focus on performers"]);
   } finally {
     session.close();
     pending.resolve("done");

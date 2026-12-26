@@ -62,3 +62,4 @@ points ahead of weekly pace
 Recording index complete.
 DocumentText.transcript
 fileCurrentThread
+The active task must use the same Codex account as this call.

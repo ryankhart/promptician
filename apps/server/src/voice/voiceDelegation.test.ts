@@ -10,7 +10,11 @@ import {
 import * as Effect from "effect/Effect";
 
 import type { ThreadManagementSendInput } from "../orchestration-v2/ThreadManagementService.ts";
-import { delegateVoiceRequest, type VoiceDelegationThreads } from "./voiceDelegation.ts";
+import {
+  delegateVoiceRequest,
+  voiceTaskStatus,
+  type VoiceDelegationThreads,
+} from "./voiceDelegation.ts";
 
 const THREAD_ID = ThreadId.make("thread-voice");
 const RUN_ID = RunId.make("run-voice");
@@ -27,7 +31,12 @@ const makeShell = (overrides: Record<string, unknown> = {}): OrchestrationV2Thre
   }) as unknown as OrchestrationV2ThreadShell;
 
 const makeRun = (status: OrchestrationV2Run["status"]): OrchestrationV2Run =>
-  ({ id: RUN_ID, threadId: THREAD_ID, status }) as unknown as OrchestrationV2Run;
+  ({
+    id: RUN_ID,
+    threadId: THREAD_ID,
+    providerInstanceId: "codex",
+    status,
+  }) as unknown as OrchestrationV2Run;
 
 const assistant = (
   text: string,
@@ -44,6 +53,7 @@ const assistant = (
 
 const makeThreads = (input: {
   readonly shell: OrchestrationV2ThreadShell | null;
+  readonly provider?: string;
   readonly finalShell?: OrchestrationV2ThreadShell;
   readonly finalStatus?: OrchestrationV2Run["status"];
   readonly timedOut?: boolean;
@@ -71,6 +81,13 @@ const makeThreads = (input: {
     getThreadRecords: (_threadId, _fields, filter) =>
       Effect.succeed({
         thread: {},
+        runs: [
+          {
+            id: RUN_ID,
+            status: input.finalStatus ?? "completed",
+            providerInstanceId: input.provider ?? "codex",
+          },
+        ],
         messages: (input.messages ?? []).filter(
           (message) =>
             filter?.messageRunIds === undefined ||
@@ -161,19 +178,40 @@ it.effect("surfaces a failed turn instead of speaking a made-up answer", () =>
   }),
 );
 
-it.effect("refuses to queue a second request while the agent is still working", () =>
+it.effect("steers a running task and announces its combined answer only once per call", () =>
+  Effect.gen(function* () {
+    const sent: Array<ThreadManagementSendInput> = [];
+    const threads = makeThreads({
+      shell: makeShell({ activeRunId: RUN_ID }),
+      messages: [assistant("Combined answer")],
+      onSend: (send) => sent.push(send),
+    });
+    const announced = new Set<RunId>();
+    const ask = (text: string) =>
+      delegateVoiceRequest(threads, THREAD_ID, "codex", text, undefined, announced);
+    expect(yield* ask("Investigate")).toBe("Combined answer");
+    expect(yield* ask("Focus on performers")).toBe("");
+    expect(sent.map(({ text, mode }) => [text, mode])).toEqual([
+      ["Investigate", "auto"],
+      ["Focus on performers", "auto"],
+    ]);
+  }),
+);
+
+it.effect("refuses to steer a run on another account", () =>
   Effect.gen(function* () {
     const sent: Array<ThreadManagementSendInput> = [];
     const failure = yield* delegateVoiceRequest(
       makeThreads({
-        shell: makeShell({ activeRunId: RunId.make("run-busy") }),
+        shell: makeShell({ activeRunId: RUN_ID }),
+        provider: "other",
         onSend: (send) => sent.push(send),
       }),
       THREAD_ID,
       "codex",
       "Anything",
     ).pipe(Effect.flip);
-    expect(failure.message).toContain("already working");
+    expect(failure.message).toContain("same Codex account");
     expect(sent).toHaveLength(0);
   }),
 );
@@ -209,6 +247,30 @@ it.effect("does not dispatch a spoken turn to a different provider", () =>
       "Check the build",
     ).pipe(Effect.flip);
     expect(failure.message).toContain("Codex account");
+    expect(sent).toHaveLength(0);
+  }),
+);
+
+it.effect("reads the latest same-account answer after reconnect without sending a turn", () =>
+  Effect.gen(function* () {
+    const sent: Array<ThreadManagementSendInput> = [];
+    const read = (provider: string) =>
+      voiceTaskStatus(
+        makeThreads({
+          shell: makeShell({ latestRunId: RUN_ID }),
+          provider,
+          messages: [
+            assistant("Progress"),
+            assistant("Done"),
+            assistant("Unrelated", RunId.make("other")),
+          ],
+          onSend: (send) => sent.push(send),
+        }),
+        THREAD_ID,
+        "codex",
+      );
+    expect(yield* read("codex")).toBe("completed\nDone");
+    expect(yield* read("other")).not.toContain("Done");
     expect(sent).toHaveLength(0);
   }),
 );
