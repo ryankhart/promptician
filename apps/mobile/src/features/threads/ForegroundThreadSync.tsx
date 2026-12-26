@@ -1,5 +1,5 @@
 import { useAtomMount } from "@effect/atom-react";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import { useAppForeground } from "../../lib/appState";
 import { foregroundThreadSyncAtom } from "../../state/threads";

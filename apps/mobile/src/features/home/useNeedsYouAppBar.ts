@@ -1,7 +1,7 @@
 // Custom build: the Needs you button for the Android thread list bars (Home and the split-view sidebar).
 import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useGT, useMessages } from "gt-react-native";
 import { Platform } from "react-native";
 

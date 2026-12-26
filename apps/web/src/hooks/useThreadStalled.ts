@@ -4,7 +4,8 @@ import {
   threadStallDeadlineMs,
   type ThreadStallInput,
 } from "@t3tools/client-runtime/state/thread-stall";
-import { DEFAULT_SERVER_SETTINGS, type EnvironmentId } from "@t3tools/contracts";
+import { type EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
 
 import { serverEnvironment } from "~/state/server";
 import { useDeadlinePassed } from "./useDeadline";

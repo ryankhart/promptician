@@ -1,4 +1,6 @@
-import type { ContextMenuItem, KeybindingCommand, ThreadGroup } from "@t3tools/contracts";
+import type { ContextMenuItem } from "@t3tools/contracts/ipc";
+import type { KeybindingCommand } from "@t3tools/contracts/keybindings";
+import type { ThreadGroup } from "@t3tools/contracts/orchestrationV2";
 import type { SnoozePreset } from "./state/threadSettled.ts";
 import { mSource, msg, type M } from "gt-i18n";
 

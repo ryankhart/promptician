@@ -1,5 +1,6 @@
 import { availableScratchWorkspaceRoot } from "@t3tools/client-runtime/operations/projects";
-import type { EnvironmentId, ServerConfig } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ServerConfig } from "@t3tools/contracts/server";
 import type { NewThreadButtonTarget } from "@t3tools/contracts/settings";
 
 export const DEFAULT_NEW_THREAD_BUTTON_TARGET: NewThreadButtonTarget = "pick-project";

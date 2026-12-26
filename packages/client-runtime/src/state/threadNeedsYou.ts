@@ -1,5 +1,5 @@
 // Custom build: one list of every thread that waits on the user, across all projects.
-import { isListedThreadLineage } from "@t3tools/contracts";
+import { isListedThreadLineage } from "@t3tools/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 
 import type { EnvironmentThreadShell } from "./models.ts";

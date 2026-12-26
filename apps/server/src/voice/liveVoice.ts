@@ -1,12 +1,7 @@
 import * as Schema from "effect/Schema";
-import {
-  CommandId,
-  type ThreadId,
-  type RunId,
-  VoiceApiError,
-  type MessageClient,
-  type CodexVoiceSessionInput,
-} from "@t3tools/contracts";
+import { CommandId, type ThreadId, type RunId } from "@t3tools/contracts/baseSchemas";
+import type { MessageClient } from "@t3tools/contracts/composerContext";
+import { VoiceApiError, type CodexVoiceSessionInput } from "@t3tools/contracts/voice";
 import { truncate } from "@t3tools/shared/String";
 import { resolveSpawnCommand } from "@t3tools/shared/shell";
 import * as Effect from "effect/Effect";

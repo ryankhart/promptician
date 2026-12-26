@@ -1,4 +1,4 @@
-import { ThreadId } from "@t3tools/contracts";
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
 import { hashTelemetryId } from "@t3tools/shared/telemetryId";
 // @ts-expect-error Vitest is provided by the repository test runner, not this package.
 import { describe, expect, it } from "vitest";

@@ -9,7 +9,7 @@ import {
   QUEUED_TURN_START_GRACE_MS,
   resolveSnoozePresets,
 } from "@t3tools/client-runtime/state/thread-settled";
-import { AuthOrchestrationOperateScope } from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
 import { msg, useMessages } from "gt-react-native";
 import { useState, type ComponentProps } from "react";
 import { Platform } from "react-native";
@@ -25,7 +25,7 @@ import { threadCanArchive } from "../home/threadArchive";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
 import { CustomSnoozeSheet } from "./CustomSnoozeSheet";
 import { menuActionsFromThreadMenu } from "./thread-action-menu";
-import { resolveThreadListSnoozeMenuSelection } from "./threadList";
+import { resolveThreadListSnoozeMenuSelection } from "@t3tools/client-runtime/state/thread-list";
 import { ThreadHeader } from "./ThreadHeader";
 import { turnThreadIntoProject, useThreadProjectActions } from "./turnThreadIntoProject";
 import { useCanMoveThreadWorkspace } from "./useThreadWorkspace";
@@ -117,15 +117,13 @@ export function OpenThreadHeader(
       setCustomSnoozeOpen(true);
       return;
     }
-    const snoozeSelection = resolveThreadListSnoozeMenuSelection(
-      {
-        event,
-        displayedPresets: snoozePresets,
-        now: readClock(),
-        presets: presetSettings,
-      },
-      m,
-    );
+    const snoozeSelection = resolveThreadListSnoozeMenuSelection({
+      event,
+      displayedPresets: snoozePresets,
+      now: readClock(),
+      presets: presetSettings,
+      resolve: m,
+    });
     if (snoozeSelection._tag === "selected") {
       void actions.snoozeThread(thread, snoozeSelection.preset.snoozedUntil);
       return;

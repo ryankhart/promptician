@@ -5,16 +5,14 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import { CommandId, ThreadId, type EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { type ModelSelection } from "@t3tools/contracts/modelSelection";
 import {
-  AuthOrchestrationOperateScope,
-  CommandId,
   DEFAULT_PROVIDER_INTERACTION_MODE,
   DEFAULT_RUNTIME_MODE,
-  ThreadId,
-  type EnvironmentId,
-  type ModelSelection,
   type RuntimeMode,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/providerPolicy";
 import { resolveNewThreadRuntimeMode as resolveConfiguredRuntimeMode } from "@t3tools/shared/serverSettings";
 import { getMessages, msg } from "gt-react-native";
 

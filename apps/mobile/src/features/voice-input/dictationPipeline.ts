@@ -3,7 +3,7 @@ import type {
   VoiceDraftSnapshot,
   VoiceTranscriber,
 } from "@t3tools/client-runtime/voice-input";
-import type { SpeechPostProcessingOptions } from "@t3tools/contracts";
+import type { SpeechPostProcessingOptions } from "@t3tools/contracts/speech";
 
 import {
   buildDictationCleanupInstructions,

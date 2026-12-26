@@ -1,5 +1,5 @@
 import type { VoiceTranscriber } from "@t3tools/client-runtime/voice-input";
-import type { SpeechPostProcessingOptions } from "@t3tools/contracts";
+import type { SpeechPostProcessingOptions } from "@t3tools/contracts/speech";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { createDictationPostProcess, withDictationTidy } from "./dictationPipeline";

@@ -1,7 +1,7 @@
 // Custom build: next-prompt suggestion buttons. Kept in one file so rebases touch little else.
 import * as Schema from "effect/Schema";
 
-import type { ModelSelection } from "@t3tools/contracts";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 
 import { limitSection } from "./textGenerationUtils.ts";
 

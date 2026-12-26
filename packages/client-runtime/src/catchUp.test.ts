@@ -1,5 +1,5 @@
 import { expect, it } from "vite-plus/test";
-import { ThreadId } from "@t3tools/contracts";
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
 import { wholeThreadBrief } from "./catchUp.ts";
 
 it("requests the whole conversation even on a return visit", () => {

@@ -1,5 +1,5 @@
 import { elapsedShare, windowLimitsModel } from "@t3tools/shared/usageLimits";
-import type { ServerProvider } from "@t3tools/contracts";
+import type { ServerProvider } from "@t3tools/contracts/server";
 export const routingInstructions = `Astra automatic routing is enabled by the owner. On top-level tasks only, immediately delegate independent work that saves time or adds a useful second perspective. Keep trivial work local. Respect explicit model pins, project restrictions, privacy and requests to work alone. Use delegate_task with target.model="auto", a concise title and role. Use role design or research for visual or document work, implementation for edits, review for critique, test for verification. Use research only for read-only work. Research helpers share the parent folder. Use implementation for any edits. All other automatic helpers get separate checkouts. Pass only necessary context. Explain the chosen helper and reason briefly as it runs, without pausing. Follow the normal delegation lifecycle. If the router declines, continue yourself and explain why. Never substitute an API or enable overages. Review helper diffs, integrate only accepted changes, test together, and deliver one answer. Never recursively delegate from a child.`;
 
 export function helperWorkspace(

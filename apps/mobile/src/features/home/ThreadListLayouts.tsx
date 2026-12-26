@@ -1,8 +1,10 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import { DEFAULT_SIDEBAR_CHIP_LINES } from "@t3tools/contracts";
-import type { SidebarThreadListLayout } from "@t3tools/contracts/settings";
-import { AsyncResult } from "effect/reactivity";
+import {
+  DEFAULT_SIDEBAR_CHIP_LINES,
+  type SidebarThreadListLayout,
+} from "@t3tools/contracts/settings";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useGT } from "gt-react-native";
 import { useEffectEvent, useState, type ReactNode } from "react";
 import { Pressable, ScrollView, View } from "react-native";
@@ -17,7 +19,7 @@ import type {
 } from "../../persistence/mobile-preferences";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { threadListNeedsAttention } from "../threads/threadList";
+import { threadListNeedsAttention } from "@t3tools/client-runtime/state/thread-list";
 
 export const DEFAULT_PHONE_THREAD_LIST_LAYOUT: SidebarThreadListLayout = "drawer";
 const DEFAULT_BOX_SIZES: ThreadListBoxSizes = { pinned: 0.3, tray: 0.22 };

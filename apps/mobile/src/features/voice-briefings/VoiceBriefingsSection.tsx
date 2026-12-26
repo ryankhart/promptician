@@ -1,6 +1,6 @@
 // Custom build: Settings > Voice > Voice briefings (Android).
 import { useAtomValue } from "@effect/atom-react";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Notifications from "expo-notifications";
 import { useGT } from "gt-react-native";
 import { Platform } from "react-native";

@@ -1,4 +1,5 @@
-import type { ScheduledTask, ThreadId } from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ScheduledTask } from "@t3tools/contracts/scheduledTask";
 import { mSource, msg, part, plural } from "gt-react-native";
 
 import type { MessageResolver } from "../../i18n/messages";

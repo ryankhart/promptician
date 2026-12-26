@@ -2,7 +2,7 @@ import { msg, mSource, type M } from "gt-i18n";
 import {
   ORCHESTRATION_V2_WORKSPACE_PREPARATION_FAILURE_CODE,
   type OrchestrationV2Run,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
 import type { ThreadStructureTurnItem } from "./state/models.ts";
 
 export interface AutoWorkspaceOutcome {

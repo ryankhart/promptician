@@ -1,13 +1,8 @@
 // oxlint-disable effecttsgo/node-builtin-import -- Thread dispatch needs unique command and message IDs from Node crypto.
 import * as NodeCrypto from "node:crypto";
-import {
-  CommandId,
-  MessageId,
-  VoiceApiError,
-  type MessageClient,
-  type ThreadId,
-  type RunId,
-} from "@t3tools/contracts";
+import { CommandId, MessageId, type ThreadId, type RunId } from "@t3tools/contracts/baseSchemas";
+import type { MessageClient } from "@t3tools/contracts/composerContext";
+import { VoiceApiError } from "@t3tools/contracts/voice";
 import { truncate } from "@t3tools/shared/String";
 import * as Effect from "effect/Effect";
 

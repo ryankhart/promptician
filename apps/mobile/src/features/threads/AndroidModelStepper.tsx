@@ -5,9 +5,10 @@ import {
   isReasoningSelect,
   selectableProviderOptionChoices,
 } from "@t3tools/client-runtime/model-traits";
-import type { ModelSelection, ServerConfig } from "@t3tools/contracts";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { ServerConfig } from "@t3tools/contracts/server";
 import { useAtomValue } from "@effect/atom-react";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { mobilePreferencesAtom } from "../../state/preferences";
 import { resolveModelFavoriteSlug } from "@t3tools/shared/serverSettings";
 import { useMemo } from "react";

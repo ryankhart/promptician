@@ -1,6 +1,6 @@
 import type { MenuAction } from "@react-native-menu/menu";
 import type { ThreadActionMenuId } from "@t3tools/client-runtime/thread-action-menu";
-import type { ContextMenuItem } from "@t3tools/contracts";
+import type { ContextMenuItem } from "@t3tools/contracts/ipc";
 
 // SF Symbol names; AppSymbol maps each to its Android icon. Only actions the phone offers.
 const SYMBOL_BY_ACTION_ID: Readonly<Record<string, string>> = {

@@ -3,7 +3,7 @@ import {
   type SpeechSynthesisCatalog,
   type SpeechSynthesisRequest,
   type SpeechSynthesisWord,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/readAloud";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";

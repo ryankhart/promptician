@@ -8,7 +8,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { scopedThreadKey } from "../../lib/scopedEntities";
-import type { ThreadListThreadRow } from "../threads/threadList";
+import type { ThreadListThreadRow } from "@t3tools/client-runtime/state/thread-list";
 import { clearPendingReveal, startReturnPulse, usePendingReveal } from "./return-pulse";
 import { SwipeableScrollGateProvider, useSwipeableScrollGate } from "./thread-swipe-actions";
 

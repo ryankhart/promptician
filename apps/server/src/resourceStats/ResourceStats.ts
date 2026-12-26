@@ -6,7 +6,7 @@ import {
   type ResourceStatsGpu,
   type ResourceStatsSample,
   type ResourceStatsUpdate,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/resourceStats";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -14,7 +14,8 @@ import * as Layer from "effect/Layer";
 import * as Ref from "effect/Ref";
 import * as Schedule from "effect/Schedule";
 import * as Stream from "effect/Stream";
-import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import * as ChildProcess from "effect/process/ChildProcess";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 export class ResourceStats extends Context.Service<
   ResourceStats,

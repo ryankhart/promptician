@@ -13,17 +13,16 @@ import {
   type NeedsYouKind,
 } from "@t3tools/client-runtime/state/thread-needs-you";
 import { effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
+import { type EnvironmentId, type ThreadId } from "@t3tools/contracts/baseSchemas";
+import { PROVIDER_DISPLAY_NAMES } from "@t3tools/contracts/model";
+import { isListedThreadLineage } from "@t3tools/contracts/orchestrationV2";
+import { type ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import { type ServerProviderUsageWindow } from "@t3tools/contracts/providerUsageLimits";
+import { type ResourceStatsSample } from "@t3tools/contracts/resourceStats";
 import {
-  isListedThreadLineage,
-  PROVIDER_DISPLAY_NAMES,
-  type EnvironmentId,
   type HostDiskSnapshot,
   type HostResourcesSnapshot,
-  type ProviderDriverKind,
-  type ResourceStatsSample,
-  type ServerProviderUsageWindow,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/resourceTelemetry";
 import { ballotDisplayTitle, type UnfinishedBallot } from "@t3tools/shared/htmlRender";
 import {
   collectHttpQuotaSources,

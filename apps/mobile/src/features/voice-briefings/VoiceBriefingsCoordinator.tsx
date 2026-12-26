@@ -2,14 +2,14 @@
 // a spoken reply into that thread's message box. Settings > Voice > Voice briefings.
 import { useAtomValue } from "@effect/atom-react";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
 import {
-  AuthOrchestrationOperateScope,
   CommandId,
   MessageId,
   type EnvironmentId,
   type ThreadId,
-} from "@t3tools/contracts";
-import { AsyncResult } from "effect/reactivity";
+} from "@t3tools/contracts/baseSchemas";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Option from "effect/Option";
 import { getRecordingPermissionsAsync } from "expo-audio";
 import * as Notifications from "expo-notifications";

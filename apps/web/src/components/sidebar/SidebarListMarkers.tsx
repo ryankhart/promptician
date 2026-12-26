@@ -75,9 +75,9 @@ export function SidebarSectionHeader(props: {
       className={cn("relative h-8 px-0.5", props.className)}
     >
       <CollapsibleSectionHeader
-        data-sidebar-row={`shelf:${shelf}`}
-        onClick={props.toggle.onToggle}
-        expanded={props.toggle.expanded}
+        data-sidebar-row={props.count > 0 ? `shelf:${shelf}` : undefined}
+        onClick={props.count > 0 ? props.toggle.onToggle : undefined}
+        expanded={props.count > 0 ? props.toggle.expanded : undefined}
         variant="shelf"
         tone={
           props.isDropTarget
@@ -86,7 +86,7 @@ export function SidebarSectionHeader(props: {
               ? "emphasized"
               : "muted"
         }
-        data-testid={`sidebar-${shelf}-shelf-toggle`}
+        data-testid={props.count > 0 ? `sidebar-${shelf}-shelf-toggle` : undefined}
         accessory={
           props.note ? (
             <span className="inline-flex shrink-0 items-center gap-2">

@@ -2,7 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { toServerClock } from "@t3tools/client-runtime/clock";
 import { resolveThreadListStatus } from "@t3tools/client-runtime/state/thread-status";
 import { isThreadStalled } from "@t3tools/client-runtime/state/thread-stall";
-import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts";
+import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
 import { useGT } from "gt-react";
 import { TriangleAlertIcon } from "lucide-react";
 

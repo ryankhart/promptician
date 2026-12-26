@@ -1,4 +1,4 @@
-import { EnvironmentId, RuntimeRequestId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, RuntimeRequestId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { useRef, type ReactNode } from "react";
 import { useInlineQuestion } from "./useInlineQuestion";
 import { ScrollToEndButton } from "./TimelineOverlays";

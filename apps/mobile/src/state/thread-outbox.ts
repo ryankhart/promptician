@@ -1,4 +1,4 @@
-import type { ModelSelection } from "@t3tools/contracts";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import { TALK_MODE_INSTRUCTION } from "@t3tools/shared/composerContextReferences";
 
 import { appAtomRegistry } from "./atom-registry";

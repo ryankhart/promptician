@@ -4,7 +4,7 @@ import * as NodeOS from "node:os";
 import type {
   OrchestrationV2CompletePromptInput,
   OrchestrationV2PromptCompletion,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
 import type { PromptCompletionInput } from "@t3tools/provider-core/server/promptCompletion";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import * as Context from "effect/Context";

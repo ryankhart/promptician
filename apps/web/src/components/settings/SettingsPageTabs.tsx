@@ -3,8 +3,7 @@ import { useGT, useMessages } from "gt-react";
 import type { KeyboardEvent } from "react";
 
 import { cn } from "../../lib/utils";
-import { getSettingsTabGroup, visibleSettingsTabs, type SettingsPath } from "./settingsSearch";
-import { useHasMcpGatewayEnvironment } from "./useAvailableSettingsSearchItems";
+import { getSettingsTabGroup, type SettingsPath } from "./settingsSearch";
 import { useSettingsSectionPrefetch } from "./useSettingsSectionPrefetch";
 
 export function SettingsPageTabs({ pathname }: { readonly pathname: string }) {
@@ -12,11 +11,10 @@ export function SettingsPageTabs({ pathname }: { readonly pathname: string }) {
   const m = useMessages();
   const navigate = useNavigate();
   const preloadSection = useSettingsSectionPrefetch();
-  const hasMcpGateway = useHasMcpGatewayEnvironment();
   const group = getSettingsTabGroup(pathname);
   if (group === null) return null;
 
-  const tabs = visibleSettingsTabs(group, hasMcpGateway, pathname);
+  const { tabs } = group;
   if (tabs.length < 2) return null;
 
   const activeIndex = tabs.findIndex(

@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { EXTERNAL_TERMINALS, ExternalTerminalId } from "@t3tools/contracts";
+import { EXTERNAL_TERMINALS, ExternalTerminalId } from "@t3tools/contracts/externalTerminal";
 import { useGT } from "gt-react";
 import { useClientSettings, useClientSettingsHydrated } from "~/hooks/useSettings";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";

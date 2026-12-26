@@ -5,9 +5,10 @@ import type {
   EnvironmentThreadShell,
 } from "@t3tools/client-runtime/state/shell";
 import { environmentIdsKey } from "@t3tools/client-runtime/state/usage";
-import { EnvironmentId, type ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, type ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { UnfinishedBallot } from "@t3tools/shared/htmlRender";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import * as Linking from "expo-linking";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { AppState, Platform } from "react-native";
@@ -15,7 +16,7 @@ import { AppState, Platform } from "react-native";
 import { environmentCatalog } from "../connection/catalog";
 import { useAppearancePreferences } from "../features/settings/appearance/AppearancePreferencesProvider";
 import { subscribeUnfinishedIndex } from "../features/threads/ballotDrafts";
-import { nextSnoozeWakeAfter } from "../features/threads/threadList";
+import { nextSnoozeWakeAfter } from "@t3tools/client-runtime/state/thread-list";
 import { useNowAfter, useNowMinuteMs } from "../lib/clock";
 import { environmentPresentations, threadListEnvironmentsAtom } from "../state/presentation";
 import { environmentProjects } from "../state/projects";

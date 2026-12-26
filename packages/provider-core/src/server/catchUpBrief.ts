@@ -1,7 +1,8 @@
 // Custom build: "Catch me up", a short brief of what happened in a thread.
 import * as Schema from "effect/Schema";
 
-import type { ModelSelection, ProjectId } from "@t3tools/contracts";
+import type { ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 
 import { limitSection } from "./textGenerationUtils.ts";
 

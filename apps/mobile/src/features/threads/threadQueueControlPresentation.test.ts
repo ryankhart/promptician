@@ -1,4 +1,4 @@
-import { ComposerContextId } from "@t3tools/contracts";
+import { ComposerContextId } from "@t3tools/contracts/composerContext";
 import { formatAssistantCitationHref } from "@t3tools/shared/assistantCitations";
 import {
   formatComposerContextReference,

@@ -7,7 +7,7 @@ import {
   remainingPromptCompletion,
   type PromptCompletionRequest,
 } from "@t3tools/client-runtime/prompt-completion";
-import type { EnvironmentId, ProjectId, RunId, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { useEffect, useState } from "react";
 
 import { orchestrationEnvironment } from "../../state/orchestration";

@@ -1,4 +1,7 @@
-import type { DesktopPreviewExtension, DesktopPreviewExtensionsState } from "@t3tools/contracts";
+import type {
+  DesktopPreviewExtension,
+  DesktopPreviewExtensionsState,
+} from "@t3tools/contracts/ipc";
 import { chromeWebStoreExtensionId } from "@t3tools/shared/chromeWebStore";
 import { Puzzle } from "lucide-react";
 import { type MouseEvent, useEffect, useState } from "react";

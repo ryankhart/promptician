@@ -1,8 +1,8 @@
-// @effect-diagnostics nodeBuiltinImport:off -- FFmpeg needs bounded binary output and cancellation.
 import * as Schema from "effect/Schema";
 import * as Option from "effect/Option";
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- FFmpeg needs bounded binary output and cancellation.
 import * as NodeChildProcess from "node:child_process";
-import { DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS } from "@t3tools/contracts";
+import { DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS } from "@t3tools/contracts/speech";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import type { SpeechService } from "../speech/SpeechService.ts";
