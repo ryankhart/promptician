@@ -6,6 +6,7 @@ import * as Layer from "effect/Layer";
 import * as LogLevel from "effect/LogLevel";
 import * as Path from "effect/Path";
 import type * as Redacted from "effect/Redacted";
+import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 
 import type { OtlpEndpointSource } from "@t3tools/contracts/server";
@@ -237,12 +238,23 @@ const makeTest = Effect.fn("ServerConfig.makeTest")(function* (
 ) {
   const devUrl = undefined;
   const fs = yield* FileSystem.FileSystem;
+  // Windows can briefly keep a Git process's working directory locked after exit.
+  // Retry only cleanup of directories we allocate, never caller-supplied paths.
   const baseDir =
     typeof baseDirOrPrefix === "string"
       ? baseDirOrPrefix
-      : // macOS temp dirs live under the /var -> /private/var symlink; storage cleanup's
-        // symlink guards compare resolved paths, so generated test dirs must be real paths.
-        yield* fs.realPath(yield* fs.makeTempDirectoryScoped({ prefix: baseDirOrPrefix.prefix }));
+      : yield* Effect.acquireRelease(
+          fs.makeTempDirectory({ prefix: baseDirOrPrefix.prefix }),
+          (dir) =>
+            fs.remove(dir, { recursive: true, force: true }).pipe(
+              Effect.retry({
+                times: 5,
+                schedule: Schedule.exponential("100 millis"),
+                while: (error) => error.reason._tag === "Busy",
+              }),
+              Effect.orDie,
+            ),
+        ).pipe(Effect.flatMap((dir) => fs.realPath(dir)));
   const derivedPaths = yield* deriveServerPaths(baseDir, devUrl);
   yield* ensureServerDirectories(derivedPaths);
 
