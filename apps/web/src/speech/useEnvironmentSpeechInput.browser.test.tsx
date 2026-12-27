@@ -14,6 +14,7 @@ import type {
 } from "@t3tools/contracts/speech";
 
 import { act, render, stubGlobal } from "../../test/render";
+import { ComposerLiveTranscript } from "../components/chat/ComposerSpeechButton";
 import { GlobalVoiceInputIndicator } from "../components/chat/GlobalVoiceInputIndicator";
 import { VoiceInputSetup } from "../components/chat/VoiceInputSetup";
 import type { createBrowserVoiceInputPlatform } from "./browserVoiceInput";
@@ -59,6 +60,9 @@ const mocks = vi.hoisted(() => ({
   appleSpeech: false,
   storedDraft: "" as string | null,
   renders: 0,
+  capture: undefined as
+    | Omit<Parameters<typeof createBrowserVoiceInputPlatform>[0], "prepared">
+    | undefined,
   onLevel: undefined as ((level: number) => void) | undefined,
 }));
 
@@ -209,6 +213,7 @@ function mockPlatform(
   input: Omit<Parameters<typeof createBrowserVoiceInputPlatform>[0], "prepared">,
 ) {
   mocks.platforms.push(environmentId);
+  mocks.capture = input;
   mocks.onLevel = input.onLevel;
   return {
     recorder: {
@@ -333,7 +338,9 @@ function Probe(props: {
       onCancelDownload={value.setup.cancelDownload}
       onStartRecording={value.setup.startRecording}
     />
-  ) : null;
+  ) : (
+    <ComposerLiveTranscript preview={value.preview} />
+  );
 }
 
 function expectNoAudioSent() {
@@ -730,6 +737,37 @@ it("keeps a raw recording when the transcription connection changes", async () =
   } finally {
     localStorage.removeItem(key);
   }
+});
+
+it("shows live dictation revisions before stop without editing the draft", async () => {
+  setup({ destination: THREAD_ENV });
+  await using screen = await render(<Probe />);
+  await act(() => mocks.voice.start());
+  const capture = mocks.capture!;
+  expect(capture.getPartialText?.()).toBe(true);
+  const preview = screen.getByRole("region", { name: "Live transcription" });
+  await act(() => capture.onText({ committed: "Hello ", tentative: "word" }));
+  await expect.element(preview).toHaveTextContent("Hello word");
+  await act(() => capture.onText({ committed: "Hello world", tentative: "!" }));
+  await expect.element(preview).toHaveTextContent("Hello world!");
+  expect(mocks.committed).not.toHaveBeenCalled();
+  await act(() => mocks.voice.stop());
+  await expect.element(preview).not.toBeInTheDocument();
+  expect(mocks.committed).toHaveBeenCalledExactlyOnceWith("dictated", expect.anything());
+});
+
+it("keeps live dictation out of a different draft", async () => {
+  setup({ destination: THREAD_ENV });
+  await using screen = await render(<Probe persistent ownerKey="first" />);
+  await act(() => mocks.voice.start());
+  await act(() => mocks.capture!.onText({ committed: "Private words", tentative: "" }));
+  await expect.element(screen.getByText("Private words")).toBeInTheDocument();
+  await screen.rerender(<Probe persistent ownerKey="second" />);
+  await expect.element(screen.getByText("Private words")).not.toBeInTheDocument();
+  await screen.rerender(<Probe persistent ownerKey="first" />);
+  await act(() => mocks.voice.cancel());
+  await expect.element(screen.getByText("Private words")).not.toBeInTheDocument();
+  expect(mocks.committed).not.toHaveBeenCalled();
 });
 
 it("does not re-render the recording editor for microphone levels", async () => {

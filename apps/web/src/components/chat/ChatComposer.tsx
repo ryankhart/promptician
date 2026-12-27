@@ -217,6 +217,7 @@ import {
 } from "../../speech/useEnvironmentSpeechInput";
 import {
   ComposerDictationLevelPill,
+  ComposerLiveTranscript,
   ComposerSpeechControls,
   ComposerSpeechNotice,
 } from "./ComposerSpeechButton";
@@ -2451,7 +2452,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     label: activeThread?.title ?? null,
     presented: !hiddenThread,
     allowDraftEdits: true,
-    readsActivity: false,
+    readsActivity: true,
     offerSetup: false,
     inlineSetup: true,
     persistentDraft: questionAttachmentTarget
@@ -5614,6 +5615,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
             <ComposerPromptLengthValidation
               message={providerInputSubmissionError?.message ?? composerSubmissionError}
             />
+
+            <ComposerLiveTranscript preview={speechInput.preview} />
 
             {isComposerCollapsedMobile &&
             speechInput.state.phase === "idle" &&

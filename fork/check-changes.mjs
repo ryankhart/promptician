@@ -35,8 +35,25 @@ const changed = diff.stdout
   .filter((s) => s && NodeFS.existsSync(s));
 
 const tests = changed.filter((f) => /\.test\.tsx?$/.test(f) && !f.includes("/browser/"));
-const sidebar = "apps/web/src/components/Sidebar.browser.test.tsx";
-if (!tests.includes(sidebar)) tests.push(sidebar);
+// These browser suites must still run if an upstream merge silently drops our edits.
+for (const suite of [
+  "apps/web/src/components/Sidebar.browser.test.tsx",
+  "apps/web/src/speech/useEnvironmentSpeechInput.browser.test.tsx",
+]) {
+  if (!tests.includes(suite)) tests.push(suite);
+}
+// The speech suite exercises a small editor. Check the actual chat composer
+// too: upstream previously kept the speech hook but opted the composer out.
+const composer = NodeFS.readFileSync("apps/web/src/components/chat/ChatComposer.tsx", "utf8");
+for (const binding of [
+  "readsActivity: true",
+  "<ComposerLiveTranscript preview={speechInput.preview}",
+  "<ComposerDictationLevelPill",
+  "<ComposerSpeechControls",
+]) {
+  if (!composer.includes(binding))
+    throw new Error(`Check desktop dictation after merge: missing ${binding}`);
+}
 if (tests.length) {
   const report = NodePath.join(NodeOS.tmpdir(), "fork-test-report.json");
   NodeFS.rmSync(report, { force: true });
@@ -60,6 +77,14 @@ if (tests.length) {
       )
     ) {
       throw new Error(`Missing or failed sidebar regression test: ${layout}`);
+    }
+  }
+  for (const name of [
+    "shows live dictation revisions before stop without editing the draft",
+    "keeps live dictation out of a different draft",
+  ]) {
+    if (!assertions.some((test) => test.status === "passed" && test.fullName.includes(name))) {
+      throw new Error(`Missing or failed dictation regression test: ${name}`);
     }
   }
   if (code !== 0) {

@@ -1,3 +1,4 @@
+import type { SpeechStreamText } from "@t3tools/contracts/speech";
 import type { VoiceInputState } from "@t3tools/client-runtime/voice-input";
 import { speechModelDownloadPercent } from "@t3tools/shared/speech";
 import { mSource, msg, useGT, useMessages } from "gt-react";
@@ -287,6 +288,25 @@ export function ComposerDictationLevel(props: {
         !props.live && "opacity-50",
       )}
     />
+  );
+}
+
+export function ComposerLiveTranscript({ preview }: { preview: SpeechStreamText | null }) {
+  const gt = useGT();
+  if (!preview || (!preview.committed && !preview.tentative)) return null;
+  // Keep the latest words in view without scrolling the draft or moving its caret.
+  return (
+    <div
+      role="region"
+      data-live-dictation-preview="true"
+      aria-label={gt`Live transcription`}
+      className="mx-3 mb-3 flex max-h-32 flex-col-reverse overflow-y-auto rounded-lg border border-border/60 bg-muted/30 px-3 py-2 text-sm leading-relaxed break-words whitespace-pre-wrap sm:mx-4"
+    >
+      <div>
+        <span>{preview.committed}</span>
+        <span className="text-muted-foreground">{preview.tentative}</span>
+      </div>
+    </div>
   );
 }
 
