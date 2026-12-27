@@ -35,6 +35,8 @@ const changed = diff.stdout
   .filter((s) => s && NodeFS.existsSync(s));
 
 const tests = changed.filter((f) => /\.test\.tsx?$/.test(f) && !f.includes("/browser/"));
+const sidebar = "apps/web/src/components/Sidebar.browser.test.tsx";
+if (!tests.includes(sidebar)) tests.push(sidebar);
 if (tests.length) {
   const report = NodePath.join(NodeOS.tmpdir(), "fork-test-report.json");
   NodeFS.rmSync(report, { force: true });
@@ -46,16 +48,26 @@ if (tests.length) {
     "--reporter=json",
     `--outputFile.json=${report}`,
   ]);
+  if (!NodeFS.existsSync(report)) throw new Error(`tests exited (${code}) and wrote no report`);
+  const results = JSON.parse(NodeFS.readFileSync(report, "utf8")).testResults;
+  const assertions = results.flatMap((suite) => suite.assertionResults);
+  for (const layout of ["list", "clear", "boxes", "tabs", "chips", "drawer"]) {
+    if (
+      !assertions.some(
+        (test) =>
+          test.status === "passed" &&
+          test.fullName.includes(`fork layout: ${layout} scrolls a long desktop inbox`),
+      )
+    ) {
+      throw new Error(`Missing or failed sidebar regression test: ${layout}`);
+    }
+  }
   if (code !== 0) {
-    if (!NodeFS.existsSync(report)) throw new Error(`tests failed (${code}) and wrote no report`);
     const known = NodeFS.readFileSync(new URL("./known-test-failures.txt", import.meta.url), "utf8")
       .split("\n")
       .map((s) => s.trim())
       .filter((s) => s && !s.startsWith("#"));
-    const failed = JSON.parse(NodeFS.readFileSync(report, "utf8"))
-      .testResults.flatMap((t) => t.assertionResults)
-      .filter((a) => a.status === "failed")
-      .map((a) => a.fullName);
+    const failed = assertions.filter((a) => a.status === "failed").map((a) => a.fullName);
     const unknown = failed.filter((name) => !known.some((k) => name.includes(k)));
     if (failed.length === 0 || unknown.length) {
       throw new Error(

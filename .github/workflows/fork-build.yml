@@ -131,9 +131,14 @@ jobs:
               -m "MT Code ${LATEST_TAG#munim-v} contains upstream commit $upstream, which replaces it."
           done < "$RUNNER_TEMP/undo.tsv"
           echo "Merging $LATEST_TAG into main (was based on $BASE_TAG)"
+          before_merge=$(git rev-parse HEAD)
           if ! git merge --no-ff --no-edit -m "Merge MT Code ${LATEST_TAG#munim-v}" "$LATEST_TAG"; then
             resolve "merging MT Code release $LATEST_TAG into the fork"
             git commit -q --no-edit --no-verify
+          fi
+          node fork/guard-merge.mjs "$BASE_TAG" "$before_merge"
+          if ! git diff --quiet -- apps/web/src/components/Sidebar.tsx; then
+            git commit --no-verify -m "fix: restore scrolling in desktop thread lists" -- apps/web/src/components/Sidebar.tsx
           fi
           git push --force origin HEAD:refs/heads/main-next
           echo "merged=true" >> "$GITHUB_OUTPUT"
@@ -206,6 +211,9 @@ jobs:
         run: |
           npx -y "$(node -p 'require("./package.json").packageManager')" install --frozen-lockfile
           cygpath -w "$PWD/node_modules/.bin" >> "$GITHUB_PATH"
+
+      - name: Install Chromium for desktop regression tests
+        run: node apps/web/node_modules/playwright/cli.js install chromium --only-shell
 
       - name: Test and typecheck what our commits touch
         run: node fork/check-changes.mjs "$BASE_TAG"
