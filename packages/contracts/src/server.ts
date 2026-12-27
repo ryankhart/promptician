@@ -356,6 +356,8 @@ export const McpStartupFailure = Schema.Struct({
   canDisable: Schema.Boolean,
   definedBy: Schema.Literals(["agent", "settings", "project"]),
   projectId: Schema.NullOr(ProjectId),
+  // Older hosts only identify a thread for sign-in failures.
+  reportingThreadId: Schema.optionalKey(ThreadId),
   // An agent's OAuth flow needs the session that reported the failure.
   signIn: Schema.optionalKey(
     Schema.Struct({ threadId: ThreadId, providerThreadId: ProviderThreadId }),

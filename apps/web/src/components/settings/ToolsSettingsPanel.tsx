@@ -12,18 +12,14 @@ import type { McpGatewayServer } from "@t3tools/contracts/provider";
 import { codexMcpToolApprovalKey, type ServerSettings } from "@t3tools/contracts/settings";
 import { useAtomValue } from "@effect/atom-react";
 import { T3_TOOLS_TITLE, alwaysAllowedCount } from "@t3tools/client-runtime/state/shared-settings";
+import { McpFailureDescription } from "./McpFailureDescription";
 import { FoldedSettingsSection } from "./FoldedSettingsSection";
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { writeAgentMcpServerOff } from "@t3tools/client-runtime/state/server";
 import { isAgentMcpServerOff } from "@t3tools/shared/agentTools";
-import { useNavigate } from "@tanstack/react-router";
 import { T, useGT, useMessages } from "gt-react";
 import { BuildingIcon, CheckIcon, PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 
-import { resolveThreadOpenRoute } from "../../lib/sideChatPane";
-import { readThreadShell } from "../../state/entities";
-import { buildThreadRouteParams } from "../../threadRoutes";
 import { cn } from "../../lib/utils";
 import { useManagedPolicy } from "../../state/managedPolicy";
 import { formatEnvironmentQueryError, useEnvironmentQuery } from "../../state/query";
@@ -45,7 +41,7 @@ import {
   AlertDialogPopup,
   AlertDialogTitle,
 } from "../ui/alert-dialog";
-import { Button, InlineButton } from "../ui/button";
+import { Button } from "../ui/button";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { Spinner } from "../ui/spinner";
@@ -117,7 +113,6 @@ function ToolsSections({ environmentId }: { readonly environmentId: EnvironmentI
   const gt = useGT();
   const m = useMessages();
   const { scope, groups } = useSettingsScope();
-  const navigate = useNavigate();
   const settings = useAtomValue(serverEnvironment.settingsValueAtom(environmentId));
   // Changing servers and reading other agents' configs both need the providers permission.
   const canManage = useAtomValue(
@@ -185,7 +180,7 @@ function ToolsSections({ environmentId }: { readonly environmentId: EnvironmentI
       {canManage && settings && failures.length > 0 ? (
         <SettingsSection id="mcp-failures" title={gt`Needs attention`}>
           {failures.map((failure) => {
-            const { name, provider, signIn, definedBy, projectId } = failure;
+            const { name, signIn, definedBy, projectId } = failure;
             const checkout = projectId ? checkouts.get(projectId) : undefined;
             const source = mcpFailureSource(settings, failure);
             const locked = isManagedSettingPath(policy, mcpFailureSettingPath(failure))
@@ -208,24 +203,11 @@ function ToolsSections({ environmentId }: { readonly environmentId: EnvironmentI
                   </span>
                 }
                 description={
-                  signIn ? (
-                    <span className="flex flex-wrap gap-x-2">
-                      {gt`${{ provider }} needs a sign-in`}
-                      <InlineButton
-                        onClick={() => {
-                          const ref = scopeThreadRef(environmentId, signIn.threadId);
-                          void navigate({
-                            to: "/$environmentId/$threadId",
-                            params: buildThreadRouteParams(
-                              resolveThreadOpenRoute(ref, readThreadShell(ref), false),
-                            ),
-                          });
-                        }}
-                      >{gt`Open thread`}</InlineButton>
-                    </span>
-                  ) : (
-                    gt`Failed to start in ${{ provider }}`
-                  )
+                  <McpFailureDescription
+                    environmentId={environmentId}
+                    failure={failure}
+                    checkouts={checkouts}
+                  />
                 }
                 control={
                   <div className="flex items-center gap-3">

@@ -71,6 +71,15 @@ it.effect("a thread's MCP sign-in stays until that thread recovers or is unloade
     yield* open(a);
     yield* open(b);
 
+    // Two plain failures look identical except for the chat that reported them.
+    yield* sessions.reportStartup(a, instance, name, { canDisable: true });
+    yield* sessions.reportStartup(b, instance, name, { canDisable: true });
+    assert.equal((yield* sessions.startupFailures)[0]?.reportingThreadId, b);
+    yield* sessions.reportStartup(b, instance, name, null);
+    assert.equal((yield* sessions.startupFailures)[0]?.reportingThreadId, a);
+    yield* sessions.reportStartup(a, instance, name, null);
+    assert.deepEqual(yield* sessions.startupFailures, []);
+
     yield* sessions.reportStartup(a, instance, name, signIn(a));
     yield* sessions.reportStartup(b, instance, name, null);
     assert.deepEqual(yield* signInThreads, [a]);

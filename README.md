@@ -49,6 +49,10 @@ You get everything T3 Code and MT Code do, plus the extras here. The app goes by
 
 ## What's new in this fork
 
+### Find the chat behind a tool warning
+
+In **Settings → Tools → Needs attention**, select the chat title to open the conversation that reported a startup failure. The row also shows the project when available. A failed start in one chat can appear here even when the tool works in another.
+
 ### Check where a push goes
 
 Open the thread’s Details panel on desktop or tap **•••** on your phone.

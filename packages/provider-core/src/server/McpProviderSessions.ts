@@ -81,8 +81,6 @@ type StartupFailureScope = Omit<StartupFailure, keyof StartupStatus>;
 
 interface WaitingThreads {
   readonly threads: Map<ThreadId, StartupStatus>;
-  /** Whose report the row shows. */
-  shownBy?: ThreadId;
 }
 
 const sameStatus = (left: StartupStatus | undefined, right: StartupStatus) =>
@@ -314,17 +312,21 @@ const make = Effect.gen(function* () {
     reporter?: ThreadId,
   ): StartupFailure | undefined => {
     // The row offers the latest sign-in, since a thread's plain failure can't use another's.
-    let shown: StartupStatus | undefined;
+    let shown: (StartupStatus & { reportingThreadId: ThreadId }) | undefined;
     for (const [threadId, status] of waiting.threads) {
       if (threadId !== reporter && sessions.get(threadId)?.providerInstanceId !== row.instanceId) {
         waiting.threads.delete(threadId);
       } else if (status.signIn !== undefined || shown?.signIn === undefined) {
-        shown = status;
-        waiting.shownBy = threadId;
+        shown = { ...status, reportingThreadId: threadId };
       }
     }
     if (shown === undefined) return undefined;
-    if ("canDisable" in row && sameStatus(row, shown)) return row;
+    if (
+      "canDisable" in row &&
+      sameStatus(row, shown) &&
+      row.reportingThreadId === shown.reportingThreadId
+    )
+      return row;
     const { instanceId, name, definedBy, projectId } = row;
     const next: StartupFailure = { instanceId, name, definedBy, projectId, ...shown };
     waitingThreads.set(next, waiting);
@@ -386,15 +388,16 @@ const make = Effect.gen(function* () {
           };
           // Another thread's report says nothing about a process that is still running without
           // the server, so the row changes hands only when the thread it shows has gone.
+          const shownBy = row?.reportingThreadId;
           const shownStays =
-            waiting.shownBy !== threadId &&
-            waiting.shownBy !== undefined &&
-            sessions.get(waiting.shownBy)?.providerInstanceId === instanceId;
+            shownBy !== threadId &&
+            shownBy !== undefined &&
+            sessions.get(shownBy)?.providerInstanceId === instanceId;
           if (status === null) {
             waiting.threads.delete(threadId);
             if (shownStays) return Option.none();
           } else if (sameStatus(waiting.threads.get(threadId), status)) {
-            if (shownStays || waiting.shownBy === threadId) return Option.none();
+            if (shownStays || shownBy === threadId) return Option.none();
           } else {
             waiting.threads.delete(threadId);
             waiting.threads.set(threadId, status);
@@ -421,7 +424,16 @@ const make = Effect.gen(function* () {
             let matched = false;
             for (const [waitingThreadId, status] of waiting.threads) {
               const { instanceId, name, definedBy, projectId } = row;
-              if (matches({ instanceId, name, definedBy, projectId, ...status })) {
+              if (
+                matches({
+                  instanceId,
+                  name,
+                  definedBy,
+                  projectId,
+                  ...status,
+                  reportingThreadId: waitingThreadId,
+                })
+              ) {
                 waiting.threads.delete(waitingThreadId);
                 matched = true;
               }
