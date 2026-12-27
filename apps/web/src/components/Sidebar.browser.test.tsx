@@ -1804,3 +1804,92 @@ describe("sidebar thread project name", () => {
       .toBeInTheDocument();
   });
 });
+
+it.each(["list", "clear", "boxes", "tabs", "chips", "drawer"] as const)(
+  "fork layout: %s scrolls a long desktop inbox",
+  async (layout) => {
+    await using _viewport = await useDesktopViewport();
+    using stack = new DisposableStack();
+    const previous = getClientSettings();
+    stack.defer(() => __setClientSettingsForTests(previous));
+    __setClientSettingsForTests({
+      ...DEFAULT_CLIENT_SETTINGS,
+      sidebarThreadListLayout: layout,
+      sidebarBoxesShowTray: true,
+      sidebarWorkingShelfEnabled: true,
+      boringSidebarEnabled: false,
+    });
+    const style = document.createElement("style");
+    style.textContent = appCss;
+    document.head.append(style);
+    stack.defer(() => style.remove());
+    const proj = project("inbox");
+    vi.mocked(useProjects).mockReturnValue([proj]);
+    const rows = Array.from({ length: 60 }, (_, i) => threadShell(proj.id, i));
+    vi.mocked(useThreadRouteTarget).mockReturnValue(null);
+    vi.mocked(useHandleNewThread).mockReturnValue({
+      activeDraftThread: null,
+      activeThread: null,
+      defaultProjectRef: { environmentId: proj.environmentId, projectId: proj.id },
+      defaultProjectFallbackReady: true,
+      handleNewThread: vi.fn().mockResolvedValue(null),
+      routeDraftId: null,
+      routeThreadRef: null,
+    });
+    const active = RunId.make("working");
+    const now = "2026-06-20T00:05:00.000Z";
+    rows.push(
+      makeThreadFixture({
+        environmentId: proj.environmentId,
+        projectId: proj.id,
+        id: ThreadId.make("busy"),
+        title: "Still working",
+        runtime: {
+          status: "running",
+          activeRunId: active,
+          providerInstanceId: ProviderInstanceId.make("codex"),
+          providerName: "codex",
+          lastError: null,
+          updatedAt: now,
+        },
+        latestRun: {
+          runId: active,
+          status: "running",
+          requestedAt: now,
+          startedAt: now,
+          completedAt: null,
+          assistantMessageId: null,
+        },
+      }),
+    );
+    vi.mocked(useQuietThreadShells).mockReturnValue(rows);
+    stack.defer(() => vi.mocked(useQuietThreadShells).mockRestore());
+    await using screen = await render(
+      <SidebarProvider>
+        <div style={{ display: "flex", flexDirection: "column", height: 520, width: 320 }}>
+          <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+        </div>
+      </SidebarProvider>,
+    );
+    await expect.element(screen.getByText("Thread 1", { exact: true })).toBeInTheDocument();
+    const content = document.querySelector<HTMLElement>('[data-sidebar="content"]')!;
+    const scroller =
+      layout === "boxes"
+        ? content.querySelector<HTMLElement>('[data-testid="sidebar-box-main"]')!
+        : layout === "clear"
+          ? content.querySelector<HTMLElement>("[data-clear-list-scroll]")!
+          : content.closest<HTMLElement>('[data-slot="scroll-area-viewport"]')!;
+    expect(scroller.clientHeight).toBeGreaterThan(0);
+    expect(scroller.scrollHeight).toBeGreaterThan(scroller.clientHeight);
+    scroller.scrollTop = 120;
+    expect(scroller.scrollTop).toBeGreaterThan(0);
+    if (layout === "boxes") {
+      const tray = content.querySelector<HTMLElement>('[data-testid="sidebar-box-tray"]')!;
+      expect(tray.textContent).toContain("Working");
+      expect(tray.clientHeight).toBeGreaterThan(0);
+      expect(tray.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+        content.getBoundingClientRect().bottom + 1,
+      );
+    }
+  },
+);

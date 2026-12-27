@@ -3337,7 +3337,13 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           </SidebarGroup>
         }
       >
-        <SidebarGroup className="flex-1" role="presentation">
+        <SidebarGroup
+          className={cn(
+            "flex-1",
+            (threadListLayout === "boxes" || threadListLayout === "clear") && "min-h-0",
+          )}
+          role="presentation"
+        >
           {showRecentSearches ? (
             <>
               <SidebarRecentSearches
