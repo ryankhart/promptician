@@ -14,6 +14,7 @@ const state = vi.hoisted(() => ({
   mode: "notifications",
   inApp: false,
   native: false,
+  standaloneMac: false,
   onlyWhenNeeded: false,
   toast: vi.fn(),
   closeToast: vi.fn(),
@@ -98,12 +99,17 @@ vi.mock(import("../hooks/useSettings"), async (original) => ({
     sidebarProjectGroupingOverrides: {},
   })) as never,
 }));
-vi.mock(import("../threadNotifications"), async (original) => ({
-  ...(await original()),
-  playNotificationSound: state.sound,
-  unlockNotificationAudio: state.unlock,
-  setNotificationBadge: state.badge,
-}));
+vi.mock(import("../threadNotifications"), async (original) => {
+  const actual = await original();
+  return {
+    ...actual,
+    systemAlertSettings: (settings) =>
+      state.standaloneMac ? settings.desktopNotifications : actual.systemAlertSettings(settings),
+    playNotificationSound: state.sound,
+    unlockNotificationAudio: state.unlock,
+    setNotificationBadge: state.badge,
+  };
+});
 
 import { useUiStateStore } from "../uiStateStore";
 import { startThreadNotifications } from "./ThreadNotificationCoordinator";
@@ -234,6 +240,7 @@ function setup() {
   state.mode = "notifications";
   state.inApp = false;
   state.native = false;
+  state.standaloneMac = false;
   state.onlyWhenNeeded = false;
   state.settingsListeners.clear();
   useUiStateStore.setState({ sidebarProjectScopeKeys: [] });
@@ -497,8 +504,24 @@ it("stays quiet for finished turns but still alerts approvals when only notifyin
   expect(state.sound).toHaveBeenCalledWith("input", expect.any(Function));
 });
 
-it("clears the macOS badge on focus without withdrawing the clickable banner", async () => {
+it("hands legacy alerts to native desktop delivery without a duplicate browser banner", async () => {
   await using app = setup();
+  const onNotificationBadgeClear = vi.fn(() => () => {});
+  using _bridge = stubGlobal("desktopBridge", {
+    getClientPlatform: () => "darwin",
+    onNotificationBadgeClear,
+  });
+  app.start();
+  state.shells.set("one", shell({ hasPendingApprovals: true }));
+  await getMessages();
+  expect(onNotificationBadgeClear).not.toHaveBeenCalled();
+  expect(TestNotification.sent).toHaveLength(0);
+});
+
+it("clears the macOS badge on focus without withdrawing the clickable banner", async () => {
+  // Isolate standalone banner handling from the fork's native delivery policy.
+  await using app = setup();
+  state.standaloneMac = true;
   const onNotificationBadgeClear = vi.fn<(_listener: () => void) => () => void>(() => () => {});
   using _bridge = stubGlobal("desktopBridge", {
     getClientPlatform: () => "darwin",
