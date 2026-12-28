@@ -1,4 +1,7 @@
 {
+  "c457420390084256": "Comentario demasiado largo",
+  "6204a22b43f1dcb7": "Dictado no disponible",
+  "208e9a982d23e2cc": "Citar y dictar",
   "ead8c87f20251ded": "Corrección según el contexto",
   "0f29ff293d9ba2dd": "Envía hasta tres fragmentos recientes del chat, los nombres del proyecto y del modelo y pistas del diccionario al modelo de corrección para que elija la ortografía según el contexto.",
   "50b334d6f70f8d11": "Audio original",
@@ -5629,6 +5632,7 @@
   "ca91bde751481f6e": "Ruta no encontrada",
   "fa7ad42d8043440e": "Volver al inicio",
   "398d542a78877bd4": "Comentar la cita",
+  "3e7557045b308d79": "Dictado no disponible",
   "cf063d4a1ffd5c6e": "Este comentario hace que el mensaje sea demasiado largo para enviarlo. Acórtalo para guardar y cerrar.",
   "72204cfcf2944f48": "Superficie de control móvil para tus entornos de código en vivo",
   "4dff75c6cde64b6e": "T3 Code, Hilos",

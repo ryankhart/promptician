@@ -463,6 +463,11 @@ export function MobileEnrichedMarkdownText(props: SelectableMarkdownTextProps) {
                           icon: "quote.bubble",
                           onPress: ({ text }: { text: string }) => props.onCiteText?.(text),
                         },
+                        {
+                          text: gt`Cite & dictate`,
+                          icon: "mic",
+                          onPress: ({ text }: { text: string }) => props.onCiteText?.(text, true),
+                        },
                       ]
                     : []),
                   ...(props.onReadFromSelection

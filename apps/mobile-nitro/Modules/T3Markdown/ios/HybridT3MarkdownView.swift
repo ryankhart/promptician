@@ -123,10 +123,11 @@ final class HybridT3MarkdownView: HybridT3MarkdownViewSpec {
     view.citationText
   }
 
-  func setOnCite(label: String, listener: (any Callback<(String, Double, Double), Void>)?) throws {
+  func setOnCite(label: String, dictateLabel: String, listener: (any Callback<(String, Double, Double, Bool), Void>)?) throws {
     view.citeLabel = label
+    view.dictateLabel = dictateLabel
     view.onCite = listener.map { listener in
-      { text, start, end in listener.callAndForget(text, start, end) }
+      { text, start, end, dictate in listener.callAndForget(text, start, end, dictate) }
     }
   }
 

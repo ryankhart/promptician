@@ -1,4 +1,5 @@
 {
+  "208e9a982d23e2cc": "Citer et dicter",
   "ead8c87f20251ded": "Correction contextuelle",
   "0f29ff293d9ba2dd": "Le modèle de correction reçoit jusqu’à trois extraits récents du chat, les noms du projet et du modèle et des indications du dictionnaire pour choisir l’orthographe selon le contexte.",
   "aba00bc39c08e837": ["Déjà ajouté sur ", ["environments"]],
@@ -4629,6 +4630,7 @@
   "af3f008d527296eb": "Arrêter la saisie vocale",
   "6756ae8537340415": "Esc annule l'enregistrement",
   "44efb3045fac788d": "Annuler le téléchargement",
+  "1729510a38d64340": "Transcription en direct",
   "f0b5887a12663c84": "Appuyez sur le micro pour commencer à dicter.",
   "f2b995a78c426a3c": ["Prompts mis de côté : ", ["count"], ". Ouvrir la réserve."],
   "fdef2f64c0315320": "Réserve",

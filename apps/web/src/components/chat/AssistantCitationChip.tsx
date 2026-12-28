@@ -414,6 +414,7 @@ export function AssistantCitationChip({
                 key={serializeAssistantCitation(citation)}
                 citation={citation}
                 inputRef={commentInputRef}
+                dictate={sourceAnchor?.dictate === true}
                 editorRef={editorRef}
                 speechTarget={commentEditor.speechTarget}
                 onVoiceSetupOpenChange={setVoiceSetupOpen}

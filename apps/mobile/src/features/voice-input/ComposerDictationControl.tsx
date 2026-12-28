@@ -648,6 +648,7 @@ export function ComposerDictationPrimaryAction({
   readonly disabled?: boolean;
   /** A Send button sits beside it, so both say what they do in words. */
   readonly labelled?: boolean;
+  readonly confirmLabel?: string;
   readonly onStart: () => void;
   readonly onConfirm: () => void;
   readonly onCancel: () => void;
@@ -658,9 +659,11 @@ export function ComposerDictationPrimaryAction({
     return (
       <VoiceLabelButton
         size={props.size}
-        accessibilityLabel={skipsCleanup ? gt`Skip cleanup` : gt`Finish dictation and review`}
+        accessibilityLabel={
+          props.confirmLabel ?? (skipsCleanup ? gt`Skip cleanup` : gt`Finish dictation and review`)
+        }
         disabled={!props.presentation.confirmationEnabled}
-        label={skipsCleanup ? gt`Skip cleanup` : gt`Review`}
+        label={props.confirmLabel ?? (skipsCleanup ? gt`Skip cleanup` : gt`Review`)}
         onPress={props.onConfirm}
       />
     );

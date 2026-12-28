@@ -1,4 +1,7 @@
 {
+  "c457420390084256": "Commentaire trop long",
+  "6204a22b43f1dcb7": "Dictée indisponible",
+  "208e9a982d23e2cc": "Citer et dicter",
   "ead8c87f20251ded": "Correction contextuelle",
   "0f29ff293d9ba2dd": "Le modèle de correction reçoit jusqu’à trois extraits récents du chat, les noms du projet et du modèle et des indications du dictionnaire pour choisir l’orthographe selon le contexte.",
   "50b334d6f70f8d11": "Audio brut",
@@ -5655,6 +5658,7 @@
   "ca91bde751481f6e": "Route introuvable",
   "fa7ad42d8043440e": "Retour à l’accueil",
   "398d542a78877bd4": "Commenter la citation",
+  "3e7557045b308d79": "Dictée indisponible",
   "cf063d4a1ffd5c6e": "Avec ce commentaire, le message est trop long pour être envoyé. Raccourcissez-le pour enregistrer et fermer.",
   "72204cfcf2944f48": "Surface de contrôle mobile pour vos environnements de développement actifs",
   "4dff75c6cde64b6e": "T3 Code, Conversations",

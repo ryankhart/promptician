@@ -1,4 +1,5 @@
 {
+  "208e9a982d23e2cc": "Citera och diktera",
   "ead8c87f20251ded": "Kontextbaserad rättning",
   "0f29ff293d9ba2dd": "Skicka upp till tre färska chattutdrag, projekt- och modellnamn samt ordlistetips till rättningsmodellen så att den kan välja stavning utifrån sammanhanget.",
   "aba00bc39c08e837": ["Redan tillagd på ", ["environments"]],
@@ -4356,6 +4357,7 @@
   "af3f008d527296eb": "Stoppa röstinmatning",
   "6756ae8537340415": "Esc kasserar inspelningen",
   "44efb3045fac788d": "Avbryt nedladdning",
+  "1729510a38d64340": "Livetranskribering",
   "f0b5887a12663c84": "Tryck på mikrofonen för att börja diktera.",
   "f2b995a78c426a3c": ["Undanlagda promptar: ", ["count"], ". Öppna listan."],
   "fdef2f64c0315320": "Undanlagt",

@@ -3799,6 +3799,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         cursor,
         spacing.before + text.trimEnd() + spacing.after,
         {
+          expandedCursorAfterReplace: cursor + spacing.before.length + text.trimEnd().length + 1,
           citationComment: {
             start: cursor + spacing.before.length,
             sourceAnchor: options.citationCommentAnchor,

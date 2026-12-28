@@ -77,8 +77,10 @@ export type TextFieldSpeech = ReturnType<typeof useTextFieldSpeech>;
 export function TextFieldSpeechControls({
   speech,
   disabled = false,
+  onStop,
 }: {
   speech: TextFieldSpeech;
+  onStop?: (() => void) | undefined;
   disabled?: boolean;
 }) {
   return (
@@ -91,7 +93,7 @@ export function TextFieldSpeechControls({
           disabled={disabled}
           onStart={() => void speech.start()}
           onPrewarm={speech.prewarm}
-          onStop={() => void speech.stop()}
+          onStop={onStop ?? (() => void speech.stop())}
           onCancel={speech.cancel}
           onSkipPostProcessing={speech.skipPostProcessing}
         />

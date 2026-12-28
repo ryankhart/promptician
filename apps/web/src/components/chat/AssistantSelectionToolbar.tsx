@@ -223,7 +223,7 @@ export function AssistantSelectionToolbar({
     actionsRef.current?.cancel();
     setSelection(null);
   };
-  const cite = (event: MouseEvent<HTMLButtonElement>) => {
+  const cite = (event: MouseEvent<HTMLButtonElement>, dictate = false) => {
     let { sourceAnchor } = selection;
     // Keyboard activation reports detail 0. Keep the editor clear of a tapping finger.
     if (
@@ -236,7 +236,11 @@ export function AssistantSelectionToolbar({
         clickedAt: { x: event.clientX - source.left, y: event.clientY - source.top },
       };
     }
-    if (tooLong || !onCite?.(selection.citation, sourceAnchor)) return false;
+    if (
+      tooLong ||
+      !onCite?.(selection.citation, dictate ? { ...sourceAnchor, dictate: true } : sourceAnchor)
+    )
+      return false;
     view.getSelection()?.removeAllRanges();
     dismiss();
     return true;
@@ -261,6 +265,7 @@ export function AssistantSelectionToolbar({
       citeButtonRef={citeButtonRef}
       tooLong={tooLong}
       onCite={onCite && cite}
+      onCiteAndDictate={onCite && ((event) => cite(event, true))}
       onAskInSideChat={onAskInSideChat && askInSideChat}
       onRead={readable ? read : undefined}
       dismiss={dismiss}

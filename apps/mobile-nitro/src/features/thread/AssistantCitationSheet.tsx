@@ -17,7 +17,8 @@ import {
 import { T3UIKit } from "app-t3uikit";
 import * as Atom from "effect/reactivity/Atom";
 import { msg } from "gt-i18n";
-import { useMemo, useState } from "react";
+import { globalVoiceSession, useGlobalVoiceInput } from "../voice/voiceSession.ts";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { StackNavigationProp } from "nitro-ui-navigation";
 import { MaskedView, renderRoot, Text, TextInput, View, ViewController } from "nitro-ui-renderer";
 
@@ -62,6 +63,12 @@ function contextAfter(suffix: string) {
 }
 
 type CitationSheetTarget =
+  | {
+      readonly kind: "dictate";
+      readonly session: number;
+      readonly citation: AssistantCitation;
+      readonly onQuote: (citation: AssistantCitation) => boolean;
+    }
   | { readonly kind: "file"; readonly session: number; readonly record: ReviewCommentContextRecord }
   | {
       readonly kind: "view";
@@ -259,6 +266,7 @@ function CitationSheetHost() {
   const target = useAtomValue(sheetTargetAtom);
   const theme = useTheme();
   if (target === null) return null;
+  if (target.kind === "dictate") return <DictateQuote key={target.session} target={target} />;
   if (target.kind === "file") {
     return (
       <ScrollPage
@@ -511,12 +519,105 @@ function passageCitation(
 
 export function citeSelection(
   source: CitationSource,
-  onQuote: (citation: AssistantCitation) => void,
+  onQuote: (citation: AssistantCitation) => boolean,
 ) {
-  return (text: string, start: number, end: number) => {
+  return (text: string, start: number, end: number, dictate = false) => {
     const citation = passageCitation(source, text, selectedCitationPassage(text, start, end));
-    if (citation) onQuote(citation);
+    if (!citation) return;
+    if (dictate) {
+      presentCitationSheet(
+        { kind: "dictate", session: ++sessions, citation, onQuote },
+        mNow(msg("Cite & dictate")),
+      );
+    } else onQuote(citation);
   };
+}
+
+function DictateQuote({ target }: { target: Extract<CitationSheetTarget, { kind: "dictate" }> }) {
+  const m = useMessages();
+  const theme = useTheme();
+  const voice = useGlobalVoiceInput();
+  const ownerKey = `quote-comment:${target.session}`;
+  const label = m(msg("Cite & dictate"));
+  const [unsaved, setUnsaved] = useState<string | null>(null);
+  const save = useCallback(
+    (text: string) => {
+      if (appAtomRegistry.get(sheetTargetAtom) !== target) return;
+      if (
+        text.length > ASSISTANT_CITATION_MAX_COMMENT_LENGTH ||
+        !target.onQuote(withAssistantCitationComment(target.citation, text))
+      ) {
+        setUnsaved(text);
+        return;
+      }
+      dismissCitationSheet(target.session);
+    },
+    [target],
+  );
+  const start = useCallback(() => {
+    void globalVoiceSession.start({
+      ownerKey,
+      label,
+      recordingHandler: null,
+      readDraft: () => ({ ownerKey, text: "", selection: { start: 0, end: 0 } }),
+      commitDraft: save,
+    });
+  }, [ownerKey, label, save]);
+  useEffect(() => {
+    globalVoiceSession.setOwnerFocused(ownerKey, true);
+    const frame = requestAnimationFrame(start);
+    return () => {
+      cancelAnimationFrame(frame);
+      globalVoiceSession.setOwnerFocused(ownerKey, false);
+      globalVoiceSession.cancel(ownerKey);
+    };
+  }, [ownerKey, start]);
+  const owns = voice.ownerKey === ownerKey;
+  return (
+    <ScrollPage gap={12} paddingTop={16} paddingHorizontal={20} background={theme.sheet}>
+      <Text color={theme.foreground}>{target.citation.text}</Text>
+      {unsaved !== null ? (
+        <>
+          <TextInput
+            multiline
+            defaultValue={unsaved}
+            onTextChanged={(change) => setUnsaved(change.text)}
+            layout={{ minHeight: 84, height: undefined }}
+          />
+          {unsaved.length > ASSISTANT_CITATION_MAX_COMMENT_LENGTH ? (
+            <Text color={theme.danger}>{m(msg("Comment too long"))}</Text>
+          ) : null}
+          <Button
+            label={m(msg("Save comment"))}
+            tone="primary"
+            onPress={() => save(unsaved)}
+            disabled={unsaved.length > ASSISTANT_CITATION_MAX_COMMENT_LENGTH}
+          />
+        </>
+      ) : owns && voice.isBusy ? (
+        <Button
+          label={m(msg("Done"))}
+          tone="primary"
+          disabled={voice.state.phase !== "recording"}
+          onPress={voice.stop}
+        />
+      ) : (
+        <>
+          {owns && voice.state.error ? (
+            <Text color={theme.danger}>{voice.state.error}</Text>
+          ) : !voice.isAvailable ? (
+            <Text color={theme.muted}>{m(msg("Dictation unavailable"))}</Text>
+          ) : null}
+          <Button
+            label={m(msg("Retry"))}
+            disabled={!voice.isAvailable || voice.isBusy}
+            onPress={owns && voice.canRetry && voice.state.phase === "error" ? voice.retry : start}
+          />
+        </>
+      )}
+      <Button label={m(msg("Cancel"))} onPress={() => dismissCitationSheet(target.session)} />
+    </ScrollPage>
+  );
 }
 
 function QuoteAssistantMessageContent(props: {

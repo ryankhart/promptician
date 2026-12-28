@@ -368,6 +368,51 @@ describe("citation comment voice persistence across thread switches", () => {
     );
   }
 
+  it("starts Cite & dictate automatically and applies the transcript only after Done", async () => {
+    using source = setup();
+    chooseAudioDestination({
+      kind: "environment",
+      environmentId: EnvironmentId.make("environment"),
+    });
+    const finishTranscript = deferTranscript();
+    const storedPrompts: Record<string, string> = {
+      "thread-a": `See ${serializeAssistantCitation(citation)} `,
+      "thread-b": "Thread B draft",
+    };
+    const editorRef = createRef<ComposerPromptEditorHandle>();
+
+    await using _screen = await render(
+      <CitationVoiceHarness
+        activeThread="thread-a"
+        storedPrompts={storedPrompts}
+        editorRef={editorRef}
+      />,
+    );
+    await act(async () =>
+      editorRef.current?.requestCitationComment({
+        previousValue: "See ",
+        value: storedPrompts["thread-a"]!,
+        citationStart: "See ".length,
+        sourceAnchor: { ...source.sourceAnchor, dictate: true },
+        insertedSpaces: { before: "", after: " " },
+      }),
+    );
+    await vi.waitFor(() =>
+      expect(document.querySelector('button[aria-label="Stop voice input"]')).not.toBeNull(),
+    );
+    const done = document.querySelector<HTMLButtonElement>("[data-citation-save]")!;
+    expect(done.textContent).toContain("Done");
+    await act(async () => done.click());
+    expect(textarea()).not.toBeNull();
+    await finishTranscript("Explain this");
+    await vi.waitFor(() =>
+      expect(storedPrompts["thread-a"]).toBe(
+        `See ${serializeAssistantCitation(withAssistantCitationComment(citation, "Explain this"))} `,
+      ),
+    );
+    expect(textarea()).toBeNull();
+  });
+
   it("preserves an in-flight citation comment transcript on thread A after switching to thread B", async () => {
     using source = setup();
     chooseAudioDestination({

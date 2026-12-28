@@ -45,6 +45,7 @@ function contextAfter(suffix: string) {
 
 export function AssistantCitationSheet(props: {
   readonly citation: AssistantCitation;
+  readonly dictate?: boolean;
   readonly onClose: () => void;
   readonly onRemove?: () => void;
   readonly onCommentChange?: (comment: string) => void;
@@ -79,6 +80,26 @@ export function AssistantCitationSheet(props: {
     },
     [ownerKey],
   );
+  const start = voice.start;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Wait for the sheet to register its microphone owner before starting.
+  useEffect(() => {
+    if (!props.dictate) return;
+    const frame = requestAnimationFrame(start);
+    return () => cancelAnimationFrame(frame);
+  }, [props.dictate, start]);
+  const finish = () => {
+    voice.finishAndSubmit(() => {
+      const text = draft.current;
+      if (
+        !text.trim() ||
+        text.length > ASSISTANT_CITATION_MAX_COMMENT_LENGTH ||
+        props.canChangeComment?.(text) === false
+      )
+        return;
+      props.onCommentChange?.(text);
+      props.onClose();
+    });
+  };
   const presentation = resolveVoiceComposerPresentation(
     voice.state,
     useMessages(),
@@ -159,10 +180,17 @@ export function AssistantCitationSheet(props: {
                 presentation={presentation}
                 isAvailable={voice.isAvailable}
                 onStart={voice.start}
-                onConfirm={voice.stop}
+                labelled={props.dictate === true}
+                confirmLabel={gt`Done`}
+                onConfirm={props.dictate ? finish : voice.stop}
                 onCancel={voice.cancel}
               />
             </View>
+            {props.dictate && !voice.isAvailable ? (
+              <Text textRole="body" className="px-4 pb-3 text-foreground-muted">
+                <T>Dictation unavailable</T>
+              </Text>
+            ) : null}
             <ComposerDictationError
               error={voice.state.phase === "error" ? voice.state.error : null}
               onDismiss={voice.cancel}

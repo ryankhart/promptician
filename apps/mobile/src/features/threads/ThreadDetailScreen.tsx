@@ -63,6 +63,8 @@ import {
   type NativeLayoutMetrics,
 } from "../../lib/reserved-regions";
 import { htmlRenderFromToolItem } from "@t3tools/shared/toolOutput";
+import { AssistantCitationSheet } from "../../components/AssistantCitationSheet";
+import { withAssistantCitationComment } from "@t3tools/shared/assistantCitations";
 import type { AssistantCitation } from "@t3tools/contracts/assistantCitations";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
 import type {
@@ -166,6 +168,8 @@ import type { StatusTone } from "../../components/StatusPill";
 import {
   getComposerDraftSnapshot,
   setFreshSessionPending,
+  captureComposerDraftInsertion,
+  composerCitationInsertion,
   insertComposerCitation,
 } from "../../state/use-composer-drafts";
 import type { AttachPreviewFile } from "../../lib/mediaActionsSource";
@@ -1815,18 +1819,34 @@ function ThreadDetailBody(
     !props.draftMode?.interactionLocked;
   const canCiteAssistantText =
     canCiteInThread && !props.isSavingQueuedEdit && pendingSendOwnerKey !== props.composerDraftKey;
-  const handleCiteAssistantText = useStableCallback((citation: AssistantCitation) => {
-    if (!canCiteAssistantText || props.composerDraftKey === null) return false;
-    if (!insertComposerCitation(props.composerDraftKey, citation)) {
-      Dialog.alert(
-        gt`Could not add quote`,
-        gt`This quote would make the message too long to send. Shorten the draft or select less text.`,
-      );
-      return false;
-    }
-    composerEditorRef.current?.focus();
-    return true;
-  });
+  const [dictatedQuote, setDictatedQuote] = useState<{
+    draftKey: string;
+    citation: AssistantCitation;
+    target: ReturnType<typeof captureComposerDraftInsertion>;
+  } | null>(null);
+  if (dictatedQuote && dictatedQuote.draftKey !== props.composerDraftKey) setDictatedQuote(null);
+  const handleCiteAssistantText = useStableCallback(
+    (citation: AssistantCitation, dictate = false) => {
+      if (!canCiteAssistantText || props.composerDraftKey === null) return false;
+      if (dictate && composerCitationInsertion(props.composerDraftKey, citation)) {
+        setDictatedQuote({
+          draftKey: props.composerDraftKey,
+          citation,
+          target: captureComposerDraftInsertion(props.composerDraftKey),
+        });
+        return true;
+      }
+      if (dictate || !insertComposerCitation(props.composerDraftKey, citation)) {
+        Dialog.alert(
+          gt`Could not add quote`,
+          gt`This quote would make the message too long to send. Shorten the draft or select less text.`,
+        );
+        return false;
+      }
+      composerEditorRef.current?.focus();
+      return true;
+    },
+  );
 
   const handleUseArtifactTemplate = useStableCallback((template: CodexArtifactTemplate) => {
     const draftMessage =
@@ -2113,6 +2133,27 @@ function ThreadDetailBody(
   return (
     <View className="flex-1" onLayout={handleScreenLayout}>
       <ThreadViewEffects threadRef={props.selectedThreadDetailRef} />
+      {dictatedQuote && canCiteAssistantText ? (
+        <AssistantCitationSheet
+          citation={dictatedQuote.citation}
+          dictate
+          onClose={() => setDictatedQuote(null)}
+          canChangeComment={(comment) =>
+            composerCitationInsertion(
+              dictatedQuote.draftKey,
+              withAssistantCitationComment(dictatedQuote.citation, comment),
+              dictatedQuote.target,
+            ) !== null
+          }
+          onCommentChange={(comment) => {
+            insertComposerCitation(
+              dictatedQuote.draftKey,
+              withAssistantCitationComment(dictatedQuote.citation, comment),
+              dictatedQuote.target,
+            );
+          }}
+        />
+      ) : null}
       {!usesNativeWorkspaceColumns ? <NativeLayoutObserver onChange={setScreenMetrics} /> : null}
       {props.draftMode ? (
         props.draftMode.content(

@@ -1434,16 +1434,19 @@ static void T3AppendCitationText(NSArray<UIView *> *views, NSMutableString *text
   if (_onCite && range.length > 0) {
     __weak UITextView *selected = textView;
     __weak T3NitroMarkdownView *weakSelf = self;
-    UIAction *cite = [UIAction actionWithTitle:_citeLabel image:[UIImage systemImageNamed:@"quote.bubble"]
-                                    identifier:nil handler:^(__unused UIAction *action) {
+    void (^applyQuote)(BOOL) = ^(BOOL dictate) {
       T3NitroMarkdownView *owner = weakSelf;
       UITextView *leaf = selected;
       if (!owner.onCite || !leaf || !NSEqualRanges(leaf.selectedRange, range)) return;
       NSMutableString *text = [NSMutableString string];
       NSRange selection = NSMakeRange(NSNotFound, 0);
       T3AppendCitationText(owner->_segmentViews, text, leaf, &selection);
-      if (selection.length > 0) owner.onCite(text, selection.location, NSMaxRange(selection));
-    }];
+      if (selection.length > 0) owner.onCite(text, selection.location, NSMaxRange(selection), dictate);
+    };
+    UIAction *cite = [UIAction actionWithTitle:_citeLabel image:[UIImage systemImageNamed:@"quote.bubble"]
+                                    identifier:nil handler:^(__unused UIAction *action) { applyQuote(NO); }];
+    UIAction *dictate = [UIAction actionWithTitle:_dictateLabel image:[UIImage systemImageNamed:@"mic"]
+                                       identifier:nil handler:^(__unused UIAction *action) { applyQuote(YES); }];
     // Enriched Markdown puts Copy in the standard edit group, or first at the root without that group.
     NSMutableArray<UIMenuElement *> *items = [menu.children mutableCopy];
     for (NSUInteger i = 0; i < items.count; i++) {
@@ -1455,11 +1458,14 @@ static void T3AppendCitationText(NSArray<UIView *> *views, NSMutableString *text
           ^BOOL(UIMenuElement *item, __unused NSUInteger idx, __unused BOOL *stop) {
             return [item isKindOfClass:UIAction.class] && [item.title isEqualToString:copyLabel];
           }];
-      [children insertObject:cite atIndex:copyIndex == NSNotFound ? children.count : copyIndex + 1];
+      NSUInteger index = copyIndex == NSNotFound ? children.count : copyIndex + 1;
+      [children insertObject:cite atIndex:index];
+      [children insertObject:dictate atIndex:index + 1];
       items[i] = [group menuByReplacingChildren:children];
       return [menu menuByReplacingChildren:items];
     }
     [items insertObject:cite atIndex:1];
+    [items insertObject:dictate atIndex:2];
     return [menu menuByReplacingChildren:items];
   }
   return menu;

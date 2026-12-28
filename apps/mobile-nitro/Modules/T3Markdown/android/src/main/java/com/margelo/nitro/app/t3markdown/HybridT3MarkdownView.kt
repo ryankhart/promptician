@@ -166,10 +166,11 @@ private constructor(
 
   override fun citationText(): String = container.citationText()
 
-  override fun setOnCite(label: String, listener: Callback<(text: String, start: Double, end: Double) -> Unit>?) {
+  override fun setOnCite(label: String, dictateLabel: String, listener: Callback<(text: String, start: Double, end: Double, dictate: Boolean) -> Unit>?) {
     container.callbacks.citeLabel = label
+    container.callbacks.dictateLabel = dictateLabel
     container.callbacks.onCite = listener?.let { callback ->
-      { text, start, end -> callback.callAndForget(text, start.toDouble(), end.toDouble()) }
+      { text, start, end, dictate -> callback.callAndForget(text, start.toDouble(), end.toDouble(), dictate) }
     }
   }
 

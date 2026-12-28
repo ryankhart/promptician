@@ -1643,14 +1643,28 @@ export function setComposerDraftText(draftKey: string, value: string): void {
   scheduleUnusedComposerAttachmentCleanup(removed);
 }
 
-export function insertComposerCitation(draftKey: string, citation: AssistantCitation) {
-  const target = captureComposerDraftInsertion(draftKey);
+export function composerCitationInsertion(
+  draftKey: string,
+  citation: AssistantCitation,
+  captured?: ComposerDraftInsertion,
+) {
+  const draft = getComposerDraftSnapshot(draftKey);
+  const target = { text: draft.text, ...contextInsertionRange(draftKey, draft, captured) };
   const { before, after } = citationSpacing(target.text, target.start, target.end);
   const value = `${before}${serializeAssistantCitation(citation)}${after}`;
   const text = target.text.slice(0, target.start) + value + target.text.slice(target.end);
-  if (!assistantCitationDraftWithinLimit(text)) return false;
-  // Typing resumes on the line after the quote, ahead of any paragraph that follows it.
-  const caret = target.start + value.length - after.length + 1;
+  if (!assistantCitationDraftWithinLimit(text)) return null;
+  return { text, caret: target.start + value.length - after.length + 1 };
+}
+
+export function insertComposerCitation(
+  draftKey: string,
+  citation: AssistantCitation,
+  captured?: ComposerDraftInsertion,
+) {
+  const insertion = composerCitationInsertion(draftKey, citation, captured);
+  if (!insertion) return false;
+  const { text, caret } = insertion;
   setComposerDraftText(draftKey, text);
   rememberComposerDraftSelection(draftKey, text, { start: caret, end: caret });
   return true;

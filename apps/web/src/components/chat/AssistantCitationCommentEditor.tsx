@@ -48,6 +48,7 @@ export type AssistantCitationSpeechTarget = {
 
 export function AssistantCitationCommentEditor({
   citation,
+  dictate,
   inputRef,
   speechTarget,
   onSubmit,
@@ -58,6 +59,7 @@ export function AssistantCitationCommentEditor({
   editorRef,
 }: {
   citation: AssistantCitation;
+  dictate?: boolean;
   inputRef?: RefObject<HTMLTextAreaElement | null>;
   speechTarget?: AssistantCitationSpeechTarget | undefined;
   onSubmit: (comment: string) => boolean;
@@ -106,6 +108,13 @@ export function AssistantCitationCommentEditor({
     textareaRef,
     onTextChange: updateComment,
   });
+  const start = speech.start;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Start once when the selection action opens this microphone owner.
+  useEffect(() => {
+    if (!dictate) return;
+    const frame = requestAnimationFrame(() => void start());
+    return () => cancelAnimationFrame(frame);
+  }, [dictate, start]);
   const setupOpen = speech.setup.open;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keeps the citation popover open while the voice setup dialog owns focus
   useEffect(() => {
@@ -237,7 +246,7 @@ export function AssistantCitationCommentEditor({
             size="compact"
           />
         ) : null}
-        <TextFieldSpeechControls speech={speech} />
+        <TextFieldSpeechControls speech={speech} onStop={dictate ? submit : undefined} />
         {/* Wrap as a pair so the recording pill never pushes Save alone onto a new row under Cancel. */}
         {confirmingDiscard ? (
           <div className="flex flex-wrap justify-end gap-2">
@@ -277,7 +286,9 @@ export function AssistantCitationCommentEditor({
                 gt`Shorten comment`
               ) : (
                 <>
-                  {gt({ context: "verb, saves the comment" })`Save`}
+                  {dictate && speech.blocksSubmission
+                    ? gt`Done`
+                    : gt({ context: "verb, saves the comment" })`Save`}
                   {canSend ? (
                     <span
                       aria-hidden="true"

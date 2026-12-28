@@ -580,7 +580,7 @@ export interface ThreadFeedProps {
   readonly skills?: ReadonlyArray<SelectableMarkdownSkill>;
   readonly onUseArtifactTemplate?: (template: CodexArtifactTemplate) => void;
   readonly canCiteInThread?: boolean;
-  readonly onCiteAssistantText?: (citation: AssistantCitation) => boolean;
+  readonly onCiteAssistantText?: (citation: AssistantCitation, dictate?: boolean) => boolean;
   readonly onAttachPreviewFile?: AttachPreviewFile | undefined;
 }
 
@@ -1524,7 +1524,7 @@ const AssistantMarkdownContent = memo(function AssistantMarkdownContent(props: {
   readonly environmentId: EnvironmentId;
   readonly citationSource?: Pick<AssistantCitation, "threadId" | "messageId">;
   readonly onCopyThought?: () => void;
-  readonly onCiteAssistantText?: (citation: AssistantCitation) => void;
+  readonly onCiteAssistantText?: (citation: AssistantCitation, dictate?: boolean) => void;
   readonly markdownStyles: MarkdownStyleSet;
   readonly linkHandlers: MarkdownLinkHandlers;
   readonly reply?: MarkdownLinkReply | undefined;
@@ -1550,19 +1550,23 @@ const AssistantMarkdownContent = memo(function AssistantMarkdownContent(props: {
   );
   const [quoteSelection, setQuoteSelection] = useState<{
     markdown: string;
+    dictate: boolean;
     selectors: ReturnType<typeof collectMobileAssistantTextSelectors>;
   } | null>(null);
   if (quoteSelection !== null && quoteSelection.markdown !== liveMarkdown) setQuoteSelection(null);
   const quoteChoices = quoteSelection?.selectors ?? [];
-  const cite = ({ selector }: (typeof quoteChoices)[number]) => {
+  const cite = ({ selector }: (typeof quoteChoices)[number], dictate: boolean) => {
     if (!props.citationSource || !props.onCiteAssistantText) return;
     setQuoteSelection(null);
-    props.onCiteAssistantText({
-      version: 1,
-      environmentId: props.environmentId,
-      ...props.citationSource,
-      ...selector,
-    });
+    props.onCiteAssistantText(
+      {
+        version: 1,
+        environmentId: props.environmentId,
+        ...props.citationSource,
+        ...selector,
+      },
+      dictate,
+    );
   };
   const models = useModelMentions(props.environmentId, props.markdown);
   const threadIcons = useThreadChipIcons(props.environmentId, liveMarkdown);
@@ -1587,7 +1591,7 @@ const AssistantMarkdownContent = memo(function AssistantMarkdownContent(props: {
         onCopyThought={props.onCopyThought}
         onCiteText={
           props.onCiteAssistantText && props.citationSource
-            ? (text, path) => {
+            ? (text, path, dictate = false) => {
                 if (!text.trim()) return;
                 if (text.length > ASSISTANT_CITATION_MAX_TEXT_LENGTH) {
                   Dialog.alert(
@@ -1604,8 +1608,8 @@ const AssistantMarkdownContent = memo(function AssistantMarkdownContent(props: {
                   );
                   return;
                 }
-                if (selectors.length === 1) cite(selectors[0]!);
-                else setQuoteSelection({ markdown: liveMarkdown, selectors });
+                if (selectors.length === 1) cite(selectors[0]!, dictate);
+                else setQuoteSelection({ markdown: liveMarkdown, selectors, dictate });
               }
             : undefined
         }
@@ -1639,7 +1643,7 @@ const AssistantMarkdownContent = memo(function AssistantMarkdownContent(props: {
                   key={choice.selector.start}
                   label={gt`Occurrence ${{ index: choice.index + 1 }} of ${{ count: choice.count }}`}
                   description={`${choice.selector.prefix}${choice.selector.text}${choice.selector.suffix}`}
-                  onPress={() => cite(choice)}
+                  onPress={() => cite(choice, quoteSelection?.dictate ?? false)}
                 />
               ))}
             </ListSection>
@@ -1654,7 +1658,7 @@ const AssistantMarkdownContent = memo(function AssistantMarkdownContent(props: {
 function AssistantMarkdownBlocks(props: {
   readonly markdown: string;
   readonly citationPath?: string;
-  readonly onCiteText?: (text: string, path: string) => void;
+  readonly onCiteText?: (text: string, path: string, dictate?: boolean) => void;
   readonly onCopyThought?: () => void;
   /** The reply's reference definitions, passed down by the enclosing fold. */
   readonly definitions?: ReadonlyArray<string> | undefined;
@@ -1722,8 +1726,12 @@ function AssistantMarkdownBlocks(props: {
         textStyle: props.markdownStyles.nativeTextStyle,
         onCopyThought: props.onCopyThought,
         onCiteText: props.onCiteText
-          ? (text: string) =>
-              props.onCiteText?.(text, `${props.citationPath ?? ""}${blockIndex}:${segmentIndex}`)
+          ? (text: string, dictate?: boolean) =>
+              props.onCiteText?.(
+                text,
+                `${props.citationPath ?? ""}${blockIndex}:${segmentIndex}`,
+                dictate,
+              )
           : undefined,
         ...props.linkHandlers,
         renderImage: props.renderImage,
@@ -2273,7 +2281,7 @@ type AssistantMessageRowProps = {
   readonly markdownLinkHandlers: MarkdownLinkHandlers;
   readonly renderMarkdownImage: MarkdownImageRenderer;
   readonly skills?: ReadonlyArray<SelectableMarkdownSkill>;
-  readonly onCiteAssistantText?: (citation: AssistantCitation) => void;
+  readonly onCiteAssistantText?: (citation: AssistantCitation, dictate?: boolean) => void;
   readonly onUseArtifactTemplate?: (template: CodexArtifactTemplate) => void;
   readonly onPressPreview: (source: FilePreviewSource) => void;
   readonly onPlaybackStart: () => void;

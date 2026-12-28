@@ -1,4 +1,7 @@
 {
+  "c457420390084256": "Komentarz jest za długi",
+  "6204a22b43f1dcb7": "Dyktowanie jest niedostępne",
+  "208e9a982d23e2cc": "Cytuj i dyktuj",
   "ead8c87f20251ded": "Korekta kontekstowa",
   "0f29ff293d9ba2dd": "Model korekty otrzymuje maksymalnie trzy ostatnie fragmenty czatu, nazwy projektu i modelu oraz wskazówki ze słownika, aby dobrać pisownię do kontekstu.",
   "50b334d6f70f8d11": "Oryginalne audio",
@@ -6036,6 +6039,7 @@
   "ca91bde751481f6e": "Nie znaleziono trasy",
   "fa7ad42d8043440e": "Wróć na stronę główną",
   "398d542a78877bd4": "Skomentuj cytat",
+  "3e7557045b308d79": "Dyktowanie jest niedostępne",
   "cf063d4a1ffd5c6e": "Ten komentarz sprawia, że wiadomość jest za długa, by ją wysłać. Skróć go, aby zapisać i zamknąć.",
   "72204cfcf2944f48": "Mobilna powierzchnia sterowania dla Twoich środowisk kodowania na żywo",
   "4dff75c6cde64b6e": "T3 Code, Wątki",

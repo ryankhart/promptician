@@ -1,5 +1,5 @@
 import { useGT } from "gt-react";
-import { MessagesSquareIcon, QuoteIcon, Volume2Icon } from "lucide-react";
+import { MessagesSquareIcon, MicIcon, QuoteIcon, Volume2Icon } from "lucide-react";
 import { Button } from "../ui/button";
 import { use, type ComponentPropsWithRef, type MouseEventHandler, type Ref } from "react";
 import { HiddenThreadContext } from "./backgroundThread";
@@ -12,12 +12,14 @@ export function AssistantSelectionMenu({
   citeButtonRef,
   tooLong,
   onCite,
+  onCiteAndDictate,
   onAskInSideChat,
   onRead,
   dismiss,
 }: Pick<ComponentPropsWithRef<"div">, "ref" | "className" | "onBlur" | "onKeyUp"> & {
   citeButtonRef?: Ref<HTMLButtonElement>;
   tooLong: boolean;
+  onCiteAndDictate?: MouseEventHandler<HTMLButtonElement> | undefined;
   onCite: MouseEventHandler<HTMLButtonElement> | undefined;
   onAskInSideChat: (() => void) | undefined;
   onRead?: (() => void) | undefined;
@@ -58,6 +60,12 @@ export function AssistantSelectionMenu({
           {tooLong
             ? gt`Shorten selection`
             : gt({ context: "verb, button that quotes the selected text" })`Cite`}
+        </Button>
+      ) : null}
+      {onCiteAndDictate && !tooLong ? (
+        <Button type="button" size="sm" variant="ghost" onClick={onCiteAndDictate}>
+          <MicIcon aria-hidden="true" />
+          {gt`Cite & dictate`}
         </Button>
       ) : null}
       {onAskInSideChat ? (

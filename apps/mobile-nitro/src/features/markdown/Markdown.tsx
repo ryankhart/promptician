@@ -147,7 +147,9 @@ export interface MarkdownProps {
    * other link gets Open, Copy and (on iOS) Share.
    */
   readonly linkMenusJson?: string;
-  readonly onCite?: ((text: string, start: number, end: number) => void) | undefined;
+  readonly onCite?:
+    | ((text: string, start: number, end: number, dictate: boolean) => void)
+    | undefined;
   /** An item of a link's own menu chosen, by its id. */
   readonly onLinkMenuAction?: (url: string, id: string) => void;
   /** More `linksJson` entries for this document (thread and mention chips), ahead of its file links. */
@@ -296,7 +298,7 @@ const MarkdownText = memo(function MarkdownText(props: {
       if (view === null) return;
       citationGroup?.views.set(partIndex, view);
       const cite = citationGroup
-        ? (text: string, start: number, end: number) => {
+        ? (text: string, start: number, end: number, dictate: boolean) => {
             const range = markdownCitationRange(
               citationGroup.parts,
               partIndex,
@@ -304,10 +306,15 @@ const MarkdownText = memo(function MarkdownText(props: {
               start,
               end,
             );
-            citationGroup.cite?.(range.text, range.start, range.end);
+            citationGroup.cite?.(range.text, range.start, range.end, dictate);
           }
         : onCite;
-      if (cite) view.setOnCite(m(msg({ context: "verb, quote selected text" })`Cite`), cite);
+      if (cite)
+        view.setOnCite(
+          m(msg({ context: "verb, quote selected text" })`Cite`),
+          m(msg("Cite & dictate")),
+          cite,
+        );
       if (onLinkPress !== undefined) {
         view.setOnLinkPress(onLinkPress);
       }
@@ -325,7 +332,7 @@ const MarkdownText = memo(function MarkdownText(props: {
       }
       return () => {
         citationGroup?.views.delete(partIndex);
-        if (cite) view.setOnCite("", undefined);
+        if (cite) view.setOnCite("", "", undefined);
         view.setOnLinkPress(undefined);
         view.setOnLinkMenuAction(undefined);
         view.setOnImagePress(undefined);

@@ -61,7 +61,8 @@ NS_ASSUME_NONNULL_BEGIN
 
 @property (nonatomic, readonly) NSString *citationText;
 @property (nonatomic, copy, nullable) NSString *citeLabel;
-@property (nonatomic, copy, nullable) void (^onCite)(NSString *text, double start, double end);
+@property (nonatomic, copy, nullable) NSString *dictateLabel;
+@property (nonatomic, copy, nullable) void (^onCite)(NSString *text, double start, double end, BOOL dictate);
 /** A link tapped or opened from its menu; without it, web links open in Safari. */
 @property (nonatomic, copy, nullable) void (^onLinkPress)(NSString *url);
 /** An item of a link's own menu (`applyLinkMenusJSON:`) chosen, by its id. */

@@ -883,7 +883,9 @@ function InlineResolvedMarkdown(props: {
 }
 
 interface MessageMarkdownProps {
-  readonly onCite?: ((text: string, start: number, end: number) => void) | undefined;
+  readonly onCite?:
+    | ((text: string, start: number, end: number, dictate: boolean) => void)
+    | undefined;
   readonly threadRef: ScopedThreadRef;
   readonly text: string;
   readonly streaming?: boolean;

@@ -19,6 +19,7 @@ export type AssistantCitationSourceAnchor = {
   range: Range;
   viewport: HTMLElement;
   /** Where Cite was clicked, relative to `source`. */
+  dictate?: boolean;
   clickedAt?: { x: number; y: number };
 };
 

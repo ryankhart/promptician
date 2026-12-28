@@ -334,7 +334,8 @@ internal class RenderedDocument(
 internal class MarkdownCallbacks {
   var mathScrollKey = ""
   var citeLabel = ""
-  var onCite: ((String, Int, Int) -> Unit)? = null
+  var dictateLabel = ""
+  var onCite: ((String, Int, Int, Boolean) -> Unit)? = null
   var onLinkClick: ((String) -> Unit)? = null
   var onLinkLongClick: ((url: String, anchor: View, x: Float, y: Float) -> Unit)? = null
   var onImageClick: ((String) -> Unit)? = null
@@ -939,19 +940,23 @@ internal class MarkdownContainerView(context: Context) : ViewGroup(context) {
         }
         if (callbacks.onCite != null) {
           val copyOrder = menu.findItem(android.R.id.copy)?.order ?: Menu.NONE
-          menu.add(Menu.NONE, Menu.NONE, copyOrder + 1, callbacks.citeLabel).setOnMenuItemClickListener {
-            if (view.hasSelection()) {
-              var start = -1
-              var end = -1
-              val text = citationText(host, view) { from, to ->
-                start = from
-                end = to
+          fun addCitation(label: String, dictate: Boolean) {
+            menu.add(Menu.NONE, Menu.NONE, copyOrder + (if (dictate) 2 else 1), label).setOnMenuItemClickListener {
+              if (view.hasSelection()) {
+                var start = -1
+                var end = -1
+                val text = citationText(host, view) { from, to ->
+                  start = from
+                  end = to
+                }
+                if (start != end) callbacks.onCite?.invoke(text, start, end, dictate)
               }
-              if (start != end) callbacks.onCite?.invoke(text, start, end)
+              mode.finish()
+              true
             }
-            mode.finish()
-            true
           }
+          addCitation(callbacks.citeLabel, false)
+          addCitation(callbacks.dictateLabel, true)
         }
         return true
       }

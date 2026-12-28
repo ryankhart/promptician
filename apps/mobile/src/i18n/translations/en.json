@@ -1,4 +1,7 @@
 {
+  "c457420390084256": "Comment too long",
+  "6204a22b43f1dcb7": "Dictation unavailable",
+  "208e9a982d23e2cc": "Cite & dictate",
   "ead8c87f20251ded": "Context-aware cleanup",
   "0f29ff293d9ba2dd": "Send up to three recent chat excerpts, project and model names, and dictionary hints to the cleanup model. It chooses spellings from context.",
   "50b334d6f70f8d11": "Raw audio",
@@ -5147,6 +5150,7 @@
   "ca91bde751481f6e": "Route not found",
   "fa7ad42d8043440e": "Return home",
   "398d542a78877bd4": "Comment on quote",
+  "3e7557045b308d79": "Dictation unavailable",
   "cf063d4a1ffd5c6e": "This comment makes the message too long to send. Shorten it to save and close.",
   "72204cfcf2944f48": "Mobile control surface for your live coding environments",
   "4dff75c6cde64b6e": "T3 Code, Threads",
