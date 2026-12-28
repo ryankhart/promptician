@@ -14,9 +14,12 @@ export declare class KeyboardInsetView extends View {
   public constructor();
   /**
    * Pins the scroll view (a List) to its end like a chat: it opens there, follows new content while
-   * resting there, and shows a scroll-to-latest button once scrolled away.
+   * resting there, and supports prompt navigation.
    */
   anchorsToEnd: boolean;
+  firstVisibleRow(landedIndex: number): number;
+  markPromptLanding(): void;
+  scrollToNewest(): void;
   /**
    * Raises the other children by this fraction of what the last child and the keyboard cover, so
    * content placed part-way down the full height keeps that place in the space left. 0 leaves them.

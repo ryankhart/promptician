@@ -10,14 +10,13 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { T, useGT } from "gt-react";
-import { ChevronDownIcon, ChevronUpIcon } from "lucide-react";
+import { ArrowDownToLineIcon, ChevronDownIcon, ChevronUpIcon } from "lucide-react";
 import { Button } from "../ui/button";
 import {
   resolveTimelineMinimapHeightStyle,
   resolveTimelineMinimapIndexFromPointer,
   resolveTimelineMinimapMarkCount,
   resolveTimelineMinimapMarkIndex,
-  resolveTimelineMinimapNavigationInteractive,
   resolveTimelineMinimapTopPercent,
   TIMELINE_MINIMAP_MIN_ITEMS,
 } from "./MessagesTimeline.logic";
@@ -48,6 +47,7 @@ type MinimapControl = "rail" | "previous" | "next";
 export function TimelineMinimap({
   ref,
   scrollNode,
+  prompts,
   hasPersistentGutter,
   hitStrip: { left: hitStripLeft, width: hitStripWidth },
   items,
@@ -55,6 +55,9 @@ export function TimelineMinimap({
   onSelect,
 }: {
   scrollNode: HTMLElement;
+  prompts?:
+    | { previous: (() => void) | null; next: (() => void) | null; end: () => void }
+    | undefined;
   hasPersistentGutter: boolean;
   hitStrip: { left: number; width: number };
   ref: Ref<{
@@ -107,8 +110,7 @@ export function TimelineMinimap({
   const activeItem = resolveTimelineMinimapPreview(
     resolvedActiveIndex === null ? null : (items[resolvedActiveIndex] ?? null),
   );
-  const navigationInteractive =
-    resolveTimelineMinimapNavigationInteractive(hitStripWidth) && !passThrough;
+  const navigationInteractive = !passThrough;
   const activeTopPercent =
     resolvedActiveIndex === null
       ? 0
@@ -121,8 +123,8 @@ export function TimelineMinimap({
     resolvedCurrentIndex === null || atEnd ? null : (items[resolvedCurrentIndex + 1] ?? null);
   // A focused button that becomes disabled loses focus without a blur event.
   if (
-    (focus?.control === "previous" && previousItem === null) ||
-    (focus?.control === "next" && nextItem === null)
+    (focus?.control === "previous" && (prompts ? !prompts.previous : previousItem === null)) ||
+    (focus?.control === "next" && (prompts ? !prompts.next : nextItem === null))
   ) {
     setFocus(null);
   }
@@ -170,7 +172,7 @@ export function TimelineMinimap({
     });
   };
 
-  if (items.length < TIMELINE_MINIMAP_MIN_ITEMS) {
+  if (items.length < (prompts ? 1 : TIMELINE_MINIMAP_MIN_ITEMS)) {
     return null;
   }
 
@@ -181,7 +183,6 @@ export function TimelineMinimap({
         "pointer-events-none absolute bottom-0 h-[calc(100cqh+var(--chat-header-height,0px))] w-18",
         // Align to the viewport edge even when the scroller's lane insets differ.
         "left-[calc(50%-50cqw+(var(--chat-lane-inset-end,0px)-var(--chat-lane-inset-start,0px))/2)]",
-        !hasPersistentGutter && "hidden [@media(pointer:fine)]:block",
       )}
       data-testid="timeline-minimap"
       data-persistent-gutter={hasPersistentGutter ? "true" : "false"}
@@ -213,11 +214,13 @@ export function TimelineMinimap({
         >
           <TimelineMinimapNavigationButton
             direction="previous"
-            disabled={previousItem === null}
+            prompt={!!prompts}
+            disabled={prompts ? !prompts.previous : previousItem === null}
             controlProps={trackControl("previous")}
             interactive={navigationInteractive}
             onClick={() => {
-              if (previousItem) onSelect(previousItem);
+              if (prompts) prompts.previous?.();
+              else if (previousItem) onSelect(previousItem);
             }}
           />
           <button
@@ -279,11 +282,13 @@ export function TimelineMinimap({
           />
           <TimelineMinimapNavigationButton
             direction="next"
-            disabled={nextItem === null}
+            prompt={!!prompts}
+            disabled={prompts ? !prompts.next : nextItem === null}
             controlProps={trackControl("next")}
             interactive={navigationInteractive}
             onClick={() => {
-              if (nextItem) onSelect(nextItem);
+              if (prompts) prompts.next?.();
+              else if (nextItem) onSelect(nextItem);
             }}
           />
         </div>
@@ -300,9 +305,6 @@ export function TimelineMinimap({
       <div
         className={cn(
           "pointer-events-none absolute bottom-0 left-0 top-[calc(-1*var(--chat-header-height,0px))] z-40 select-none",
-          !hasPersistentGutter &&
-            "hidden transition-opacity duration-150 [@media(pointer:fine)]:block",
-          !hasPersistentGutter && hoveredControl === null && focus === null && "opacity-0",
         )}
       >
         <div
@@ -312,6 +314,21 @@ export function TimelineMinimap({
             left: hitStripLeft,
           }}
         >
+          {prompts ? (
+            <button
+              type="button"
+              data-prompt-fan-end
+              aria-label={gt`Jump to bottom`}
+              onClick={prompts.end}
+              disabled={atEnd}
+              className={cn(
+                "absolute left-2 top-[calc(100%+30px)] flex size-5 -translate-x-1/2 items-center justify-center rounded-sm hover:bg-muted disabled:opacity-40",
+                !passThrough && "pointer-events-auto",
+              )}
+            >
+              <ArrowDownToLineIcon className="size-4" />
+            </button>
+          ) : null}
           {focus?.control === "rail" && focus.visible ? (
             <span
               className="absolute inset-y-0 left-0 ring-2 ring-inset ring-ring/70"
@@ -322,7 +339,11 @@ export function TimelineMinimap({
             <TimelineMinimapNavigationIcon
               key={direction}
               direction={direction}
-              disabled={(direction === "previous" ? previousItem : nextItem) === null}
+              disabled={
+                prompts
+                  ? !prompts[direction]
+                  : (direction === "previous" ? previousItem : nextItem) === null
+              }
               hovered={hoveredControl === direction}
               focused={focus?.control === direction}
               focusVisible={focus?.control === direction && focus.visible}
@@ -330,6 +351,10 @@ export function TimelineMinimap({
           ))}
           {marks.map((markItems, index) => {
             const top = `${resolveTimelineMinimapTopPercent(index, markCount)}%`;
+            const current =
+              resolvedCurrentIndex !== null &&
+              index ===
+                resolveTimelineMinimapMarkIndex(resolvedCurrentIndex, items.length, markCount);
             const activeDistance =
               activeMarkIndex === null ? null : Math.abs(index - activeMarkIndex);
             return (
@@ -340,15 +365,15 @@ export function TimelineMinimap({
               <span
                 aria-hidden="true"
                 className={cn(
-                  "pointer-events-none absolute left-0 h-0.5 w-6 origin-left -translate-y-1/2 rounded-full transition-transform duration-150 after:absolute after:inset-0 after:rounded-full after:bg-foreground/55 after:opacity-0 after:transition-opacity after:duration-150 data-[in-view=true]:after:opacity-100",
-                  activeDistance === 0 ? "bg-muted-foreground/60" : "bg-muted-foreground/25",
-                  activeDistance === 0
+                  "pointer-events-none absolute left-0 h-px w-4 origin-center -translate-y-1/2 rounded-full transition-transform duration-150 after:absolute after:inset-0 after:rounded-full after:bg-foreground/55 after:opacity-0 after:transition-opacity after:duration-150 data-[in-view=true]:after:opacity-100",
+                  current ? "bg-voice-wave-blue after:hidden" : "bg-muted-foreground/55",
+                  activeDistance === 0 || current
                     ? "scale-x-100"
                     : activeDistance === 1
                       ? "scale-x-[0.667]"
                       : activeDistance === 2
                         ? "scale-x-[0.417]"
-                        : "scale-x-[0.333]",
+                        : "scale-x-[0.625]",
                 )}
                 data-in-view="false"
                 data-minimap-strip
@@ -397,18 +422,20 @@ export function TimelineMinimap({
 }
 
 const NAVIGATION_PLACEMENT = {
-  previous: "absolute left-1 z-10 inline-flex -translate-x-1/2 bottom-[calc(100%+6px)]",
-  next: "absolute left-1 z-10 inline-flex -translate-x-1/2 top-[calc(100%+6px)]",
+  previous: "absolute left-2 z-10 inline-flex -translate-x-1/2 bottom-[calc(100%+6px)]",
+  next: "absolute left-2 z-10 inline-flex -translate-x-1/2 top-[calc(100%+6px)]",
 };
 
 /** The invisible hit target; `TimelineMinimapNavigationIcon` paints it. */
 function TimelineMinimapNavigationButton({
+  prompt,
   direction,
   disabled,
   interactive,
   controlProps,
   onClick,
 }: {
+  prompt: boolean;
   direction: "previous" | "next";
   disabled: boolean;
   interactive: boolean;
@@ -417,7 +444,13 @@ function TimelineMinimapNavigationButton({
 }) {
   const gt = useGT();
   const previous = direction === "previous";
-  const label = previous ? gt`Previous turn` : gt`Next turn`;
+  const label = prompt
+    ? previous
+      ? gt`Previous prompt`
+      : gt`Next prompt`
+    : previous
+      ? gt`Previous turn`
+      : gt`Next turn`;
 
   return (
     <Tooltip>
@@ -468,7 +501,7 @@ function TimelineMinimapNavigationIcon({
         NAVIGATION_PLACEMENT[direction],
         "rounded-sm transition-opacity duration-150",
         focusVisible && "ring-2 ring-inset ring-ring",
-        hovered || focused ? "opacity-100" : "opacity-0",
+        hovered || focused ? "opacity-100" : disabled ? "opacity-40" : "opacity-80",
       )}
       data-minimap-navigation-icon={direction}
     >

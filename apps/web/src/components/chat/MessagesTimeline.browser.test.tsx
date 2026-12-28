@@ -3012,11 +3012,11 @@ describe("MessagesTimeline prompt jump buttons", () => {
       message(`Question ${index}`, {}, `user-${index}`),
       message(longAnswer(index), { role: "assistant" }, `assistant-${index}`),
     ]).flat();
-    await using screen = await renderTimeline(entries, { ...props, previousPromptBottom: 8 });
+    await using screen = await renderTimeline(entries, { ...props, onPromptEnd: vi.fn() });
     const viewport = props.listRef.current!.getScrollableNode()!;
-    // Hidden buttons keep their slot, so look at what a reader can see and click.
+    // Both arrows remain visible. Count enabled directions.
     const shown = (name: string) =>
-      screen.buttons(name).filter((button) => getComputedStyle(button).visibility !== "hidden");
+      screen.buttons(name).filter((button) => !button.hasAttribute("disabled"));
     await vi.waitFor(() => {
       expect(viewport.scrollTop).toBeGreaterThan(0);
       expect(viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop).toBeLessThan(2);
@@ -3026,7 +3026,7 @@ describe("MessagesTimeline prompt jump buttons", () => {
     const slotLeft = () => screen.button("Previous prompt").getBoundingClientRect().left;
     const previousLeft = slotLeft();
     const nextLeft = screen.button("Next prompt").getBoundingClientRect().left;
-    expect(nextLeft).toBeLessThan(previousLeft);
+    expect(nextLeft).toBe(previousLeft);
     const promptOffset = (index: number) => {
       const prompt = [...screen.container.querySelectorAll<HTMLElement>("*")].find(
         (element) => element.childElementCount === 0 && element.textContent === `Question ${index}`,
@@ -3094,10 +3094,10 @@ describe("MessagesTimeline prompt jump buttons", () => {
       message("Question 1", {}, "user-1"),
       message(longAnswer(1), { role: "assistant" }, "assistant-1"),
     ];
-    await using screen = await renderTimeline(entries, { ...props, previousPromptBottom: 8 });
+    await using screen = await renderTimeline(entries, { ...props, onPromptEnd: vi.fn() });
     const viewport = props.listRef.current!.getScrollableNode()!;
     const shown = (name: string) =>
-      screen.buttons(name).filter((button) => getComputedStyle(button).visibility !== "hidden");
+      screen.buttons(name).filter((button) => !button.hasAttribute("disabled"));
     await vi.waitFor(() => {
       expect(viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop).toBeLessThan(2);
       expect(shown("Previous prompt")).toHaveLength(1);
@@ -3125,7 +3125,7 @@ describe("MessagesTimeline prompt jump buttons", () => {
     );
   });
 
-  it("hides Next once a jump ends at the bottom", async () => {
+  it("disables Next once a jump ends at the bottom", async () => {
     setup();
     const props = baseProps();
     const longAnswer = (index: number) =>
@@ -3139,10 +3139,10 @@ describe("MessagesTimeline prompt jump buttons", () => {
       message("Question 2", {}, "user-2"),
       message("Short answer 2.", { role: "assistant" }, "assistant-2"),
     ];
-    await using screen = await renderTimeline(entries, { ...props, previousPromptBottom: 8 });
+    await using screen = await renderTimeline(entries, { ...props, onPromptEnd: vi.fn() });
     const viewport = props.listRef.current!.getScrollableNode()!;
     const shown = (name: string) =>
-      screen.buttons(name).filter((button) => getComputedStyle(button).visibility !== "hidden");
+      screen.buttons(name).filter((button) => !button.hasAttribute("disabled"));
     await vi.waitFor(() => expect(shown("Previous prompt")).toHaveLength(1));
     viewport.scrollTop = 0;
     await vi.waitFor(() => {

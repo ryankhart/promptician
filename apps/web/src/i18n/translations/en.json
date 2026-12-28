@@ -1,4 +1,7 @@
 {
+  "cca151a9d6436b5a": "Jump to bottom",
+  "b5237cf9a062b5a3": "Previous prompt",
+  "b69da94e7f920e73": "Next prompt",
   "208e9a982d23e2cc": "Cite & dictate",
   "ead8c87f20251ded": "Context-aware cleanup",
   "0f29ff293d9ba2dd": "Send up to three recent chat excerpts, project and model names, and dictionary hints to the cleanup model. It chooses spellings from context.",

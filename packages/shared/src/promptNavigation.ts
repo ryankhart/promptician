@@ -1,5 +1,4 @@
-// Custom build: the "Previous prompt" and "Next prompt" buttons that walk a chat one
-// prompt per press. Shared by the web timeline and the phone feed; both are LegendLists.
+// Both the desktop rail and mobile fan navigate LegendList rows by stable prompt keys.
 // Above the first loaded prompt, "Previous" goes to the very top instead, where the
 // list header offers to load earlier activity.
 
@@ -137,14 +136,47 @@ export function createPromptNavigator<Item>(options: {
     return targetFor(list.getState(), direction) !== null;
   };
 
+  function preview(list: PromptJumpList<Item> | null, steps: number) {
+    if (!list || !Number.isInteger(steps) || !steps || Math.abs(steps) > 4) return null;
+    const state = list.getState();
+    const direction = steps < 0 ? "back" : "forward";
+    let target = targetFor(state, direction);
+    for (let i = 1; i < Math.abs(steps) && typeof target === "number"; i++) {
+      const next = nearestPrompt(state.data, options.isPrompt, target + step(direction), direction);
+      if (next === null) return null;
+      target = next;
+    }
+    if (target === null) return null;
+    if (target === "top")
+      return {
+        key: null,
+        item: null,
+        commit: () => go(list, direction, { animated: false, viewOffset: 0 }, "top"),
+      };
+    const item = state.data[target];
+    if (!item) return null;
+    const key = options.keyOf(item);
+    return {
+      key,
+      item,
+      commit: (scroll: PromptJumpScrollOptions) => go(list, direction, scroll, { key }),
+    };
+  }
+
   const go = async (
     list: PromptJumpList<Item> | null | undefined,
     direction: PromptJumpDirection,
     scroll: PromptJumpScrollOptions,
+    selection?: "top" | { key: string },
   ): Promise<void> => {
     if (!list) return;
     const before = list.getState();
-    const target = targetFor(before, direction);
+    const target =
+      selection === undefined
+        ? targetFor(before, direction)
+        : selection === "top"
+          ? "top"
+          : (before.indexByKey(selection.key) ?? null);
     if (target === null) return;
     const current = ++generation;
     if (target === "top") {
@@ -176,6 +208,7 @@ export function createPromptNavigator<Item>(options: {
     // The prompt already sat where a press puts it (e.g. right after sending it, or the
     // reader scrolled it there), so the press would look dead: keep going one more.
     if (
+      selection === undefined &&
       Math.abs(after.scroll - before.scroll) <= PROMPT_JUMP_STILL_TOLERANCE &&
       targetFor(after, direction) !== null
     ) {
@@ -184,6 +217,7 @@ export function createPromptNavigator<Item>(options: {
   };
 
   return {
+    preview,
     canGoBack: (list: PromptJumpList<Item> | null | undefined) => canGo(list, "back"),
     canGoForward: (list: PromptJumpList<Item> | null | undefined) => canGo(list, "forward"),
     goBack: (list: PromptJumpList<Item> | null | undefined, scroll: PromptJumpScrollOptions) =>
@@ -191,4 +225,17 @@ export function createPromptNavigator<Item>(options: {
     goForward: (list: PromptJumpList<Item> | null | undefined, scroll: PromptJumpScrollOptions) =>
       go(list, "forward", scroll),
   };
+}
+
+/** A fast gesture can cross multiple detents in a single native move event. */
+export function walkPromptFan(from: number, dy: number, visit: (step: number) => void) {
+  if (!Number.isFinite(dy)) return;
+  const target = Math.max(-4, Math.min(5, Math.round(dy / 24)));
+  if (from === target) {
+    visit(target);
+    return;
+  }
+  const direction = Math.sign(target - from);
+  for (let step = from + direction; direction * (target - step) >= 0; step += direction)
+    visit(step);
 }

@@ -12,9 +12,7 @@ Promptician collects pseudonymous product usage data
 sidebar-row-status-rail
 Get extensions from the Chrome Web Store
 --color-sidebar-tray-edge
-data-previous-prompt
 Can't snooze while the thread is waiting on you
-data-next-prompt
 Talk mode: I said this out loud
 --chat-custom-max-width
 threads are waiting on you
@@ -68,3 +66,4 @@ data-mcp-failure-thread
 data-live-dictation-preview
 Context-aware cleanup
 Cite & dictate
+data-prompt-fan-end

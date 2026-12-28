@@ -60,6 +60,8 @@ interface AppearancePreferencesContextValue {
   readonly themeId: MobileThemeId;
   readonly themeIds: MobileThemeIds;
   readonly themeMode: MobileThemeMode;
+  readonly promptFanLeft: boolean;
+  readonly setPromptFanLeft: (value: boolean) => void;
   readonly androidNavigationStyle: AndroidNavigationStyle;
   readonly setAndroidNavigationStyle: (value: AndroidNavigationStyle) => void;
   readonly themeAppearance: MobileThemeAppearance;
@@ -217,6 +219,8 @@ export function AppearancePreferencesProvider(props: { readonly children: ReactN
     () => resolveAppearancePreferences(storedPreferences),
     [storedPreferences],
   );
+  const promptFanLeft = storedPreferences?.promptFanLeft ?? false;
+  const setPromptFanLeft = (value: boolean) => updatePreferences({ promptFanLeft: value });
   const androidNavigationStyle = resolveAndroidNavigationStyle(
     storedPreferences?.androidNavigationStyle,
     manufacturer,
@@ -334,6 +338,8 @@ export function AppearancePreferencesProvider(props: { readonly children: ReactN
       themeId,
       themeIds,
       themeMode,
+      promptFanLeft,
+      setPromptFanLeft,
       androidNavigationStyle,
       setAndroidNavigationStyle,
       themeAppearance,
@@ -364,6 +370,8 @@ export function AppearancePreferencesProvider(props: { readonly children: ReactN
       themeId,
       themeIds,
       themeMode,
+      promptFanLeft,
+      setPromptFanLeft,
       androidNavigationStyle,
       setAndroidNavigationStyle,
       themeAppearance,

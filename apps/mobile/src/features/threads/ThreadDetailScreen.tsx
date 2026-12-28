@@ -110,7 +110,7 @@ import { formatModelSlugName, resolveSelectableModel } from "@t3tools/shared/mod
 import { getQueuedRunEdit, type QueuedRunEdit } from "../../state/queued-run-edit";
 import type { FollowUpBehavior } from "../../lib/followUpBehavior";
 import type { ActiveTurnComposerAction } from "@t3tools/client-runtime/state/composer-dispatch";
-import * as Haptics from "expo-haptics";
+
 import {
   useCallback,
   useEffect,
@@ -245,7 +245,7 @@ import {
   FLOATING_WORKING_CONTROL_COVERAGE,
   FloatingWorkingControl,
 } from "./floating-working-control";
-import { PromptJumpButtons } from "./prompt-jump-buttons";
+import { PromptFan } from "./PromptFan";
 import { createPromptNavigator } from "@t3tools/shared/promptNavigation";
 import {
   connectionFloatingStatus,
@@ -749,14 +749,13 @@ function ThreadDetailBody(
     createPromptNavigator<{
       readonly id: string;
       readonly type: string;
-      readonly message?: { readonly role: string };
+      readonly message?: { readonly role: string; readonly text?: string };
     }>({
       isPrompt: (entry) => entry.type === "message" && entry.message?.role === "user",
       keyOf: (entry) => entry.id,
     }),
   );
-  const [canGoToPreviousPrompt, setCanGoToPreviousPrompt] = useState(false);
-  const [canGoToNextPrompt, setCanGoToNextPrompt] = useState(false);
+
   const [sendingWithKeyboard, setSendingWithKeyboard] = useState(false);
   if (sendingWithKeyboard && !isKeyboardVisible) setSendingWithKeyboard(false);
   const hasSidebarTabBar = useSidebarWorkspaceTabs() === "picker";
@@ -1204,14 +1203,8 @@ function ThreadDetailBody(
       view: "dock",
     }));
   };
-  const showScrollToEndButton = !props.draftMode && contentPresentationKind === "ready" && !isAtEnd;
-  const showPromptJumpButtons =
-    !props.draftMode &&
-    contentPresentationKind === "ready" &&
-    (canGoToPreviousPrompt || canGoToNextPrompt);
   const showWorkingControl = floatingStatus !== null;
   const showFloatingStatus =
-    (Platform.OS === "android" && showPromptJumpButtons) ||
     showWorkingControl ||
     queuedCount > 0 ||
     agentsSegment !== null ||
@@ -1873,7 +1866,6 @@ function ThreadDetailBody(
   useEffect(() => onBallotPicks((request) => appendBallotPicksToDraft(request)), []);
 
   const handleScrollToEnd = () => {
-    void Haptics.selectionAsync();
     void scrollMessageToEnd({ animated: !reduceMotion, closeKeyboard: false }).catch(() => {
       freeze.set(false);
     });
@@ -1923,26 +1915,11 @@ function ThreadDetailBody(
     />
   ) : null;
   const promptJumpScroll = { animated: !reduceMotion, viewOffset: 12 };
-  const refreshPromptJumps = () => {
-    setCanGoToPreviousPrompt(promptNavigator.canGoBack(listRef.current));
-    setCanGoToNextPrompt(promptNavigator.canGoForward(listRef.current));
-  };
-  // Each jump re-checks once it settles: its last scroll event can predate it.
-  const handlePreviousPrompt = () => {
-    if (!promptNavigator.canGoBack(listRef.current)) return refreshPromptJumps();
-    void Haptics.selectionAsync();
-    void promptNavigator.goBack(listRef.current, promptJumpScroll).then(refreshPromptJumps);
-  };
-  const handleNextPrompt = () => {
-    if (!promptNavigator.canGoForward(listRef.current)) return refreshPromptJumps();
-    void Haptics.selectionAsync();
-    void promptNavigator.goForward(listRef.current, promptJumpScroll).then(refreshPromptJumps);
-  };
-  const { themeAppearance, themeVariables } = useAppearancePreferences();
+  const { themeAppearance, themeVariables, promptFanLeft } = useAppearancePreferences();
   const isDarkMode = themeAppearance === "dark";
 
   const canvasColor = themeVariables["--color-thread-canvas"];
-  const showBottomButton = !questionExpanded && (questionBelow || showScrollToEndButton);
+  const showBottomButton = !questionExpanded && questionBelow;
   const composerBackdropStyle = useAnimatedStyle(() => ({
     top:
       FLOATING_WORKING_CONTROL_COVERAGE -
@@ -2112,10 +2089,7 @@ function ThreadDetailBody(
     layoutVariant,
     usesAutomaticContentInsets: props.usesAutomaticContentInsets,
     onHeaderMaterialVisibilityChange: props.onHeaderMaterialVisibilityChange,
-    onIsAtEndChange: (atEnd: boolean) => {
-      setIsAtEnd(atEnd);
-      refreshPromptJumps();
-    },
+    onIsAtEndChange: setIsAtEnd,
     skills: selectedProviderSkills,
     canCiteInThread,
     onCiteAssistantText: canCiteAssistantText ? handleCiteAssistantText : undefined,
@@ -2211,6 +2185,28 @@ function ThreadDetailBody(
         <View className="flex-1" />
       )}
 
+      {showContent &&
+      !props.draftMode &&
+      contentPresentationKind === "ready" &&
+      !questionExpanded ? (
+        <PromptFan
+          key={`prompt-fan:${selectedThreadKey}`}
+          left={promptFanLeft}
+          dark={isDarkMode}
+          bottom={estimatedOverlayHeight + liveKeyboardHeight}
+          preview={(steps) => {
+            const p = promptNavigator.preview(listRef.current, steps);
+            return (
+              p && {
+                key: p.key,
+                text: p.item?.message?.text,
+                commit: () => void p.commit(promptJumpScroll),
+              }
+            );
+          }}
+          onEnd={handleScrollToEnd}
+        />
+      ) : null}
       {showContent ? (
         <ThreadBrowserFloat
           key={selectedThreadKey}
@@ -2324,7 +2320,7 @@ function ThreadDetailBody(
                         ? () => setExpandedId(activeUserInputRequestId)
                         : handleScrollToEnd
                     }
-                    reserveSideControls={showPromptJumpButtons}
+
                     agents={agentsSegment}
                     onOpenAgents={() => {
                       Keyboard.dismiss();
@@ -2346,16 +2342,7 @@ function ThreadDetailBody(
                       });
                     }}
                   />
-                  {showPromptJumpButtons ? (
-                    <PromptJumpButtons
-                      colorScheme={isDarkMode ? "dark" : "light"}
-                      lift={floatingControlLift}
-                      canGoBack={canGoToPreviousPrompt}
-                      canGoForward={canGoToNextPrompt}
-                      onPrevious={handlePreviousPrompt}
-                      onNext={handleNextPrompt}
-                    />
-                  ) : null}
+
                   <ComposerPanels
                     className="w-full"
                     style={Platform.OS === "android" ? composerPanelsHeightStyle : undefined}

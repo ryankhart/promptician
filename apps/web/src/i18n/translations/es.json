@@ -1,4 +1,7 @@
 {
+  "cca151a9d6436b5a": "Ir al final",
+  "b5237cf9a062b5a3": "Mensaje anterior",
+  "b69da94e7f920e73": "Mensaje siguiente",
   "208e9a982d23e2cc": "Citar y dictar",
   "ead8c87f20251ded": "Corrección según el contexto",
   "0f29ff293d9ba2dd": "Envía hasta tres fragmentos recientes del chat, los nombres del proyecto y del modelo y pistas del diccionario al modelo de corrección para que elija la ortografía según el contexto.",

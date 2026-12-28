@@ -1,3 +1,5 @@
+import type { KeyboardInsetView } from "app-t3uikit";
+import { PromptFan } from "./PromptFan.tsx";
 import { resolveThreadRequest } from "@t3tools/client-runtime/state/thread-status";
 import { hasPendingMergeBack } from "@t3tools/client-runtime/state/thread-workflows";
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
@@ -477,6 +479,8 @@ function useSyncingMessages(threadRef: ScopedThreadRef, hasDetail: boolean) {
 }
 
 export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspectorPreviewProps }) {
+  const inset = useRef<KeyboardInsetView | null>(null);
+  const promptStep = useRef<((step: number) => void) | null>(null);
   const theme = useTheme();
   const bottomInset = useBottomInset();
   const contentSides = useThreadContentInsets();
@@ -776,6 +780,24 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
   const showBackgroundWork = useCallback(() => setAccessory("background"), []);
   const hideAccessory = useCallback(() => setAccessory(null), []);
   const activityMenuItems = [
+    {
+      id: "prompt-previous",
+      title: m(msg("Previous prompt")),
+      icon: "chevron.up",
+      onPress: () => promptStep.current?.(-1),
+    },
+    {
+      id: "prompt-next",
+      title: m(msg("Next prompt")),
+      icon: "chevron.down",
+      onPress: () => promptStep.current?.(1),
+    },
+    {
+      id: "prompt-end",
+      title: m(msg("Jump to bottom")),
+      icon: "arrow.down",
+      onPress: () => inset.current?.scrollToNewest(),
+    },
     ...(canShowSideChats
       ? [
           {
@@ -1375,7 +1397,12 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
     >
       {shouldMountInspector ? <SplitInspector config={inspectorConfig} /> : null}
       {/* Native keyboard avoidance: the composer (last child) rides the keyboard, the list gains inset. */}
-      <KeyboardInset anchorsToEnd layout={{ flex: 1 }} style={{ background: theme.screen }}>
+      <KeyboardInset
+        ref={inset}
+        anchorsToEnd
+        layout={{ flex: 1 }}
+        style={{ background: theme.screen }}
+      >
         <NavigationBar
           minimization="automatic"
           title={{
@@ -1438,6 +1465,8 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
               })}
         />
         <ThreadTimelinePane
+          promptStep={promptStep}
+          inset={inset}
           threadRef={threadRef}
           guestShare={guestShare}
           shellPreparing={shell?.runtime?.status === "preparing"}
@@ -1533,6 +1562,8 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
 }
 
 interface ThreadTimelinePaneProps {
+  readonly promptStep: { current: ((step: number) => void) | null };
+  readonly inset: { readonly current: KeyboardInsetView | null };
   readonly threadRef: ScopedThreadRef;
   readonly guestShare: ReturnType<typeof useThreadGuestShare>;
   readonly shellPreparing: boolean;
@@ -2202,7 +2233,56 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
 
   return (
     <TimelineContext.Provider value={actions}>
-      {timeline}
+      <View layout={{ flex: 1 }}>
+        {timeline}
+        {!showEmptyPlaceholder ? (
+          <PromptFan
+            key={threadKey}
+            promptStep={props.promptStep}
+            inset={props.inset}
+            choices={() => {
+              const prompts: Array<{ key: string; text: string; id: MessageId; index: number }> =
+                [];
+              let landedIndex = -1;
+              for (let i = 0; i < rows.itemCount; i++) {
+                const item = rows.getItem(i);
+                if (item.type !== "user-message" || item.data.entry.type !== "message") continue;
+                if (item.key === jumpAnchor?.key) landedIndex = i;
+                prompts.push({
+                  key: item.key,
+                  text: item.data.entry.message.text,
+                  id: item.data.entry.message.id,
+                  index: i,
+                });
+              }
+              const first = props.inset.current?.firstVisibleRow(landedIndex) ?? -1;
+              const before = prompts.findLastIndex((p) => p.index < first) + 1;
+              const lastUserMessageKey = prompts.at(-1)?.key;
+              const base = prompts[before]?.index === first ? before : before - 1;
+              return (step: number) => {
+                const prompt =
+                  prompts[base + step + (step < 0 && prompts[before]?.index !== first ? 1 : 0)];
+                if (!prompt || first < 0) return null;
+                return {
+                  text: prompt.text,
+                  commit: () => {
+                    props.inset.current?.markPromptLanding();
+                    setOpenAnchorKey(null);
+                    setJumpAnchor((previous) => ({
+                      type: "user-message",
+                      key: prompt.key,
+                      alignment:
+                        previous?.key === prompt.key && previous.alignment === 0 ? 0.001 : 0,
+                      sourceId: prompt.id,
+                      lastUserMessageKey,
+                    }));
+                  },
+                };
+              };
+            }}
+          />
+        ) : null}
+      </View>
       {showEmptyPlaceholder ? (
         <EmptyThreadPlaceholder left={contentSidesLeft} right={contentSidesRight} />
       ) : null}

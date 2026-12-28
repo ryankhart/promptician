@@ -141,7 +141,7 @@ import { type HandoffTimelineRun } from "./V2LifecycleRow";
 import { TimelineSystemDivider } from "./TimelineSystemDivider";
 
 import { TimelineMinimap } from "./TimelineMinimap";
-import { PromptJumpButtons } from "./PromptJumpButtons";
+
 import { createPromptNavigator } from "@t3tools/shared/promptNavigation";
 import {
   type TimelineRowSharedState,
@@ -406,7 +406,7 @@ interface MessagesTimelineProps {
   topFadeEnabled?: boolean;
   historyControls?: MessagesTimelineHistoryControls | undefined;
   /** Custom build: the Previous prompt button's distance from the bottom; null hides it. */
-  previousPromptBottom?: number | null;
+  onPromptEnd?: () => void;
   catchUp?: TimelineCatchUp | null;
   findExpanded?: boolean;
   findQuery?: string;
@@ -531,7 +531,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
   emptyPlaceholderInset,
   topFadeEnabled = false,
   historyControls,
-  previousPromptBottom = null,
+  onPromptEnd,
   catchUp = null,
 }: MessagesTimelineProps) {
   const m = useMessages();
@@ -2048,6 +2048,29 @@ const ConversationTimeline = memo(function ConversationTimeline({
             {timelineScrollNode ? (
               <TimelineMinimap
                 ref={minimapRef}
+                prompts={
+                  onPromptEnd
+                    ? {
+                        previous: canGoToPreviousPrompt
+                          ? () => {
+                              navigateTimeline();
+                              void promptNavigator
+                                .goBack(listRef.current, promptJumpScroll)
+                                .then(refreshMinimap);
+                            }
+                          : null,
+                        next: canGoToNextPrompt
+                          ? () => {
+                              navigateTimeline();
+                              void promptNavigator
+                                .goForward(listRef.current, promptJumpScroll)
+                                .then(refreshMinimap);
+                            }
+                          : null,
+                        end: onPromptEnd,
+                      }
+                    : undefined
+                }
                 scrollNode={timelineScrollNode}
                 items={minimapItems}
                 hasPersistentGutter={minimapHasPersistentGutter}
@@ -2060,26 +2083,6 @@ const ConversationTimeline = memo(function ConversationTimeline({
                     animated: !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
                     viewOffset: TIMELINE_MINIMAP_TARGET_OFFSET,
                   });
-                }}
-              />
-            ) : null}
-            {previousPromptBottom !== null && (canGoToPreviousPrompt || canGoToNextPrompt) ? (
-              <PromptJumpButtons
-                bottom={previousPromptBottom}
-                canGoBack={canGoToPreviousPrompt}
-                canGoForward={canGoToNextPrompt}
-                onPrevious={() => {
-                  navigateTimeline();
-                  // Re-check once the jump settles: its last scroll event can predate it.
-                  void promptNavigator
-                    .goBack(listRef.current, promptJumpScroll)
-                    .then(refreshMinimap);
-                }}
-                onNext={() => {
-                  navigateTimeline();
-                  void promptNavigator
-                    .goForward(listRef.current, promptJumpScroll)
-                    .then(refreshMinimap);
                 }}
               />
             ) : null}

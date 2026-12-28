@@ -10,6 +10,10 @@ final class HybridKeyboardInsetView: HybridKeyboardInsetViewSpec {
   var parentReference: (any HybridViewSpec)?
   var gestureRecognizers: [any HybridGestureRecognizerSpec] = []
 
+  func firstVisibleRow(landedIndex: Double) throws -> Double { view.firstVisibleRow(landedIndex) }
+  func markPromptLanding() throws { view.promptLanded = true }
+  func scrollToNewest() throws { view.scrollToNewest() }
+
   var anchorsToEnd: Bool = false {
     didSet { view.anchorsToEnd = anchorsToEnd }
   }
@@ -30,11 +34,6 @@ final class KeyboardInsetHostView: UIView {
   private weak var observedComposer: UIView?
   private var composerBoundsObservation: NSKeyValueObservation?
   private var composerPositionObservation: NSKeyValueObservation?
-  /// apps/mobile's scroll-to-end control: a glass chevron above the composer, shown once a chat
-  /// list is scrolled away from its newest row. Native, so scrolling never round-trips through JS.
-  private let scrollToEnd = KeyboardInsetHostView.makeScrollToEndButton()
-  private var offsetObservation: NSKeyValueObservation?
-  private var scrollToEndShown = false
   /// The list painted with an ancestor's color so a theme change can repaint it.
   private weak var edgeFilledScrollView: UIScrollView?
 
@@ -60,11 +59,6 @@ final class KeyboardInsetHostView: UIView {
     tracker.isUserInteractionEnabled = false
     tracker.translatesAutoresizingMaskIntoConstraints = false
     addSubview(tracker)
-    scrollToEnd.alpha = 0
-    scrollToEnd.isHidden = true
-    scrollToEnd.addAction(
-      UIAction { [weak self] _ in self?.scrollToNewest() }, for: .primaryActionTriggered)
-    addSubview(scrollToEnd)
     keyboardLayoutGuide.usesBottomSafeArea = false
     NSLayoutConstraint.activate([
       tracker.leadingAnchor.constraint(equalTo: leadingAnchor),
@@ -112,7 +106,7 @@ final class KeyboardInsetHostView: UIView {
     lastBottomSafeArea = safeAreaInsets.bottom
     // The children already sit above the home indicator, so only the keyboard beyond it counts.
     let overlap = max(0, tracker.frame.height - safeAreaInsets.bottom)
-    let children = subviews.filter { $0 !== tracker && $0 !== scrollToEnd }
+    let children = subviews.filter { $0 !== tracker }
     let composer = children.last
     let targetTransform = CGAffineTransform(
       translationX: 0, y: railDrop(of: composer, overlap: overlap) - overlap)
@@ -129,18 +123,6 @@ final class KeyboardInsetHostView: UIView {
     observeComposer(composer)
     if composerChanged {
       disableNestedScrollInsets(in: composer)
-    }
-    let side = KeyboardInsetHostView.scrollToEndSize
-    let composerTop = composer?.frame.minY ?? bounds.maxY - safeAreaInsets.bottom
-    let safeLeft = safeAreaInsets.left
-    let safeWidth = max(0, bounds.width - safeLeft - safeAreaInsets.right)
-    let scrollToEndFrame = CGRect(
-      x: safeLeft + (safeWidth - side) / 2, y: composerTop - side - 10, width: side, height: side)
-    if scrollToEnd.frame != scrollToEndFrame {
-      scrollToEnd.frame = scrollToEndFrame
-    }
-    if subviews.last !== scrollToEnd {
-      bringSubviewToFront(scrollToEnd)
     }
     // Measure exact coverage from the composer's actual top edge (including its bottom margin,
     // any Duo railDrop, and keyboard overlap) above the scroll view's automatic bottom safe area.
@@ -202,13 +184,6 @@ final class KeyboardInsetHostView: UIView {
     guard let scrollView = insetScrollView else { return }
     (scrollView as? EndAnchoredList)?.anchorsToEnd = anchorsToEnd
     if anchorsToEnd { updateListBackground(scrollView) }
-    if anchorsToEnd, offsetObservation == nil {
-      offsetObservation = scrollView.observe(\.contentOffset) { [weak self] _, _ in
-        self?.updateScrollToEnd()
-      }
-    } else if !anchorsToEnd {
-      offsetObservation = nil
-    }
   }
 
   /// UIKit's scroll-edge material samples the scroll view's own surface; over a clear list it falls
@@ -232,7 +207,6 @@ final class KeyboardInsetHostView: UIView {
     if insetScrollView == nil || insetScrollView?.isDescendant(of: self) != true {
       insetScrollView?.panGestureRecognizer.removeTarget(self, action: #selector(listPanned(_:)))
       insetScrollView = nil
-      offsetObservation = nil
       if let scrollView = children.lazy.compactMap({ self.firstScrollView(in: $0) }).first {
         insetScrollView = scrollView
         scrollView.keyboardDismissMode = .interactive
@@ -275,6 +249,7 @@ final class KeyboardInsetHostView: UIView {
   @objc private func listPanned(_ pan: UIPanGestureRecognizer) {
     switch pan.state {
     case .began:
+      promptLanded = false
       dismissesKeyboardOnDrag =
         anchorsToEnd && tracker.frame.height - safeAreaInsets.bottom > 0
     case .changed:
@@ -288,43 +263,18 @@ final class KeyboardInsetHostView: UIView {
     }
   }
 
-  private static let scrollToEndSize: CGFloat = 40
-  // About half a screen of history before the control appears, like apps/mobile.
-  private static let scrollToEndThreshold: CGFloat = 320
-
-  private static func makeScrollToEndButton() -> UIButton {
-    var configuration: UIButton.Configuration
-    if #available(iOS 26.0, *) {
-      configuration = .glass()
-    } else {
-      configuration = .filled()
-      configuration.baseBackgroundColor = .secondarySystemBackground
-    }
-    configuration.image = UIImage(
-      systemName: "chevron.down",
-      withConfiguration: UIImage.SymbolConfiguration(pointSize: 15, weight: .semibold))
-    configuration.baseForegroundColor = .label
-    configuration.cornerStyle = .capsule
-    let button = UIButton(configuration: configuration)
-    button.accessibilityLabel = "Scroll to latest"
-    return button
+  var promptLanded = false
+  func firstVisibleRow(_ landedIndex: Double) -> Double {
+    if promptLanded && landedIndex >= 0 { return landedIndex }
+    guard let list = insetScrollView as? UICollectionView else { return -1 }
+    let top = list.contentOffset.y + list.adjustedContentInset.top + 8
+    return Double(list.indexPathsForVisibleItems.filter { path in
+      (list.layoutAttributesForItem(at: path)?.frame.maxY ?? top) > top + 0.5
+    }.map { $0.item }.min() ?? -1)
   }
 
-  private func updateScrollToEnd() {
-    guard anchorsToEnd, let scrollView = insetScrollView else { return }
-    let end = scrollView.contentSize.height + scrollView.adjustedContentInset.bottom - scrollView.bounds.height
-    let show = end - scrollView.contentOffset.y > KeyboardInsetHostView.scrollToEndThreshold
-    guard show != scrollToEndShown else { return }
-    scrollToEndShown = show
-    if show { scrollToEnd.isHidden = false }
-    UIView.animate(withDuration: show ? 0.18 : 0.12) {
-      self.scrollToEnd.alpha = show ? 1 : 0
-    } completion: { _ in
-      if !self.scrollToEndShown { self.scrollToEnd.isHidden = true }
-    }
-  }
-
-  private func scrollToNewest() {
+  func scrollToNewest() {
+    promptLanded = false
     (insetScrollView as? EndAnchoredList)?.scrollToEnd(animated: true)
   }
 

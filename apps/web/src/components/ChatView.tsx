@@ -4878,20 +4878,18 @@ export default function ChatView(props: ChatViewProps) {
                   {...(threadHistoryControls === undefined
                     ? {}
                     : { historyControls: threadHistoryControls })}
-                  previousPromptBottom={isThreadFindActive ? null : scrollToEndClearance + 4}
+                  onPromptEnd={() => scrollToEnd(true)}
                 />
               </ThreadWorkspaceMutationIdProvider>
 
-              {(showScrollToBottom || question.below) &&
-                !question.expanded &&
-                !isThreadFindActive && (
-                  <ScrollToEndButton
-                    bottom={scrollToEndClearance + 4}
-                    summary={scrollToEndSummary}
-                    answer={question.below}
-                    onScrollToEnd={question.below ? question.open : () => scrollToEnd(true)}
-                  />
-                )}
+              {question.below && !question.expanded && !isThreadFindActive && (
+                <ScrollToEndButton
+                  bottom={scrollToEndClearance + 4}
+                  summary={scrollToEndSummary}
+                  answer={question.below}
+                  onScrollToEnd={question.below ? question.open : () => scrollToEnd(true)}
+                />
+              )}
             </div>
 
             <div
@@ -5058,7 +5056,7 @@ export default function ChatView(props: ChatViewProps) {
                                                 : projectCloneSendBlockReason))
                                 }
                                 isPreparingWorktree={isPreparingWorktree && !sendQueuesBehindSetup}
-                                scrollToEndShown={showScrollToBottom && !isThreadFindActive}
+                                scrollToEndShown={question.below && !isThreadFindActive}
                                 bannerItems={
                                   isDraftHeroState || composerBannerItems.length === 0
                                     ? EMPTY_COMPOSER_BANNER_ITEMS

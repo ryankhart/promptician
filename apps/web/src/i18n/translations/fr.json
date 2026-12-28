@@ -1,4 +1,7 @@
 {
+  "cca151a9d6436b5a": "Aller en bas",
+  "b5237cf9a062b5a3": "Message précédent",
+  "b69da94e7f920e73": "Message suivant",
   "208e9a982d23e2cc": "Citer et dicter",
   "ead8c87f20251ded": "Correction contextuelle",
   "0f29ff293d9ba2dd": "Le modèle de correction reçoit jusqu’à trois extraits récents du chat, les noms du projet et du modèle et des indications du dictionnaire pour choisir l’orthographe selon le contexte.",

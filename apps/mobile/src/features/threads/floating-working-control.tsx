@@ -32,9 +32,7 @@ import { DevicePreviewButton } from "../devices/device-preview-button";
 import type { FloatingStatusAction, FloatingWorkingStatus } from "./floating-working-status";
 import { ShimmeringWorkContent } from "./thread-work-log";
 
-export const PROMPT_JUMP_BUTTON_SIZE = 44;
 const CONTROL_HEIGHT = 44;
-// Custom build: Android keeps the gap its prompt jump buttons were laid out with.
 const CONTROL_GAP = Platform.OS === "android" ? 8 : 10;
 const COMPOSER_CAPSULE_INSET = 6;
 const GLASS_MERGE_SPACING = 12;
@@ -68,20 +66,9 @@ function settleWidth(next: number) {
 
 const CONTROL_OVERLAY_OFFSET =
   Platform.OS === "android"
-    ? PROMPT_JUMP_BUTTON_SIZE + CONTROL_GAP
+    ? CONTROL_HEIGHT + CONTROL_GAP
     : CONTROL_HEIGHT + CONTROL_GAP - COMPOSER_CAPSULE_INSET;
 export const FLOATING_WORKING_CONTROL_COVERAGE = CONTROL_OVERLAY_OFFSET + CONTROL_GAP;
-/** Custom build: where this row sits, for the prompt jump buttons beside it. */
-export const FLOATING_WORKING_CONTROL_ROW_TOP = -CONTROL_OVERLAY_OFFSET;
-/** Custom build: the prompt jump buttons line up with the message box's right edge. */
-export const PROMPT_JUMP_EDGE_INSET = 12;
-export const PROMPT_JUMP_GAP = 8;
-// Room the two jump buttons take at the right edge, plus a gap before the centered row.
-const PROMPT_JUMP_CLUSTER =
-  PROMPT_JUMP_EDGE_INSET + 2 * PROMPT_JUMP_BUTTON_SIZE + 2 * PROMPT_JUMP_GAP;
-// Just the Previous slot. Without "Bottom" the chat is at its end, where Next never shows.
-const PROMPT_JUMP_PREVIOUS_ONLY =
-  PROMPT_JUMP_EDGE_INSET + PROMPT_JUMP_BUTTON_SIZE + PROMPT_JUMP_GAP;
 /**
  * Custom build: without native glass, the floating controls' fallback material is ~94%
  * opaque, so chat text ghosted through. An opaque card colour underneath keeps the same
@@ -104,8 +91,6 @@ export function FloatingWorkingControl(props: {
   readonly queuedCount: number;
   readonly onOpenQueue: () => void;
   readonly lift?: SharedValue<number>;
-  /** Custom build: keep the row clear of the prompt jump buttons while they show. */
-  readonly reserveSideControls?: boolean;
 }) {
   const gt = useGT();
   const scrollPill = useBottomPill();
@@ -140,18 +125,7 @@ export function FloatingWorkingControl(props: {
   const hasStatus = props.status !== null;
   const hasCapsule = hasStatus || hasQueue || hasAgents || hasPreview;
   const [bottomWidth, setBottomWidth] = useState(BOTTOM_ESTIMATED_WIDTH);
-  // Custom build: "Bottom" alone stays centered. With a status beside it, the pair centers
-  // in the room left of the jump buttons, so the status label keeps enough width to read.
-  const shiftForJumpButtons =
-    props.reserveSideControls === true && hasCapsule && props.showScrollToEnd;
-  const jumpButtonReserve = !props.reserveSideControls
-    ? 0
-    : shiftForJumpButtons
-      ? PROMPT_JUMP_CLUSTER
-      : 2 * PROMPT_JUMP_PREVIOUS_ONLY;
-  // Only reserve the scroll button's slot while it is visible; otherwise match the composer's side inset.
-  const reservedWidth =
-    (props.showScrollToEnd ? bottomWidth + CONTROL_ROW_GAP + 24 : 24) + jumpButtonReserve;
+  const reservedWidth = props.showScrollToEnd ? bottomWidth + CONTROL_ROW_GAP + 24 : 24;
   const availableLabelWidth = Math.max(
     0,
     Math.min(overlayWidth, windowWidth) -
@@ -167,7 +141,6 @@ export function FloatingWorkingControl(props: {
   );
   const separationProgress = useSharedValue(props.showScrollToEnd ? 1 : 0);
   const separation = useSharedValue((CONTROL_ROW_GAP + BOTTOM_ESTIMATED_WIDTH) / 2);
-  const jumpShiftProgress = useSharedValue(shiftForJumpButtons ? 1 : 0);
   const handleBottomLayout = (event: LayoutChangeEvent) => {
     const width = event.nativeEvent.layout.width;
     // Same sub-point settling as the labels, for both the reserve and the slide.
@@ -176,11 +149,6 @@ export function FloatingWorkingControl(props: {
     separation.set((CONTROL_ROW_GAP + width) / 2);
   };
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- animates the Reanimated shift that keeps the status clear of the jump buttons
-  useEffect(() => {
-    jumpShiftProgress.set(withTiming(shiftForJumpButtons ? 1 : 0, CONTROL_TIMING));
-  }, [shiftForJumpButtons, jumpShiftProgress]);
-
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- animates the Reanimated separation value when scroll-to-end visibility changes
   useEffect(() => {
     separationProgress.set(withTiming(props.showScrollToEnd ? 1 : 0, CONTROL_TIMING));
@@ -188,10 +156,7 @@ export function FloatingWorkingControl(props: {
 
   const lift = props.lift;
   const liftStyle = useAnimatedStyle(() => ({
-    transform: [
-      { translateY: -(lift?.value ?? 0) },
-      { translateX: (-PROMPT_JUMP_CLUSTER / 2) * jumpShiftProgress.value },
-    ],
+    transform: [{ translateY: -(lift?.value ?? 0) }],
   }));
   const arrowTransformStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: -separation.value * (1 - separationProgress.value) }],

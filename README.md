@@ -131,15 +131,9 @@ For agent authors: an `html_render` page calls `t3Compose(text)`, which only add
 
 ### Jump between your prompts
 
-On Android, chat text fades out above the buttons as you scroll. The buttons stay clear of suggested replies and the message box.
+On mobile, slide up or down on the tiny marks at the right edge of a chat. Each step previews one prompt. Lift your thumb to jump, return to the starting point to cancel, or drag past four steps down to reach the latest response. To switch sides, open **Settings → Appearance → Prompt navigation**.
 
-Two round arrow buttons sit at the right edge of a chat, level with **Scroll to end**. **↑ Previous prompt** first goes back to the message that started the reply you're reading, then one message earlier per click. **↓ Next prompt** goes one message later. Long replies no longer mean scrolling to find where you were.
-
-<p align="center">
-  <img alt="Clicking the up arrow scrolls back through a chat one prompt at a time, then the down arrow walks forward again" src="./.github/readme/fork/prompt-jump.gif" width="759">
-</p>
-
-Above the first loaded prompt, ↑ goes to the very top, where **Load earlier turns** appears when there's more history. ↑ hides at the top of the chat and ↓ at the last prompt; each keeps its place when the other hides.
+On desktop, the left margin shows the prompt marks and both arrows. Select a mark to jump directly, use the arrows to move one prompt at a time, or select the underlined arrow to return to the bottom.
 
 ### A violet default theme
 

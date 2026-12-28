@@ -715,6 +715,14 @@ export function AppearanceScreen() {
             ) : null}
           </GroupedSection>
 
+          <GroupedSection key="prompt-fan">
+            <ToggleRow
+              title={m(msg("Prompt navigation"))}
+              description={m(msg("Left"))}
+              value={preferencesLoaded ? preferences.promptFanLeft : null}
+              onChange={(promptFanLeft) => void savePreferences({ promptFanLeft })}
+            />
+          </GroupedSection>
           <GroupedSection key="usage-limits">
             <ToggleRow
               title={m(msg("Show usage consumed"))}

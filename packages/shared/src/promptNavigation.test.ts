@@ -2,6 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   createPromptNavigator,
+  walkPromptFan,
   type PromptJumpList,
   resolvePromptJumpTarget,
 } from "./promptNavigation.ts";
@@ -66,6 +67,27 @@ const isPrompt = (row: Row) => row.role === "user";
 const navigator = () => createPromptNavigator<Row>({ isPrompt, keyOf: (row) => row.id });
 const scrollOptions = { animated: false, viewOffset: VIEW_OFFSET };
 
+it("previews without scrolling and commits only the selected prompt after a reversal", async () => {
+  const { list, jumps } = fakeList(rows, 1420);
+  const nav = navigator();
+  expect(nav.preview(list, -3)?.key).toBe("u1");
+  expect(nav.preview(list, -4)).toBeNull();
+  const selected = nav.preview(list, -2);
+  expect(selected?.key).toBe("u2");
+  expect(nav.preview(list, 0)).toBeNull();
+  expect(jumps).toEqual([]);
+  await selected?.commit(scrollOptions);
+  expect(jumps).toEqual([2]);
+  expect(nav.preview(list, 1)?.key).toBe("u3");
+});
+
+it("walks crossed notches in both directions and reserves the fifth downward notch for bottom", () => {
+  const steps: number[] = [];
+  walkPromptFan(0, -200, (i) => steps.push(i));
+  walkPromptFan(-4, 0, (i) => steps.push(i));
+  walkPromptFan(0, 200, (i) => steps.push(i));
+  expect(steps).toEqual([-1, -2, -3, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5]);
+});
 describe("resolvePromptJumpTarget", () => {
   it("goes back to the prompt of the reply being read", () => {
     const { list } = fakeList(rows, 1420);

@@ -30,3 +30,27 @@ export function AndroidNavigationAppearanceSection() {
     </SettingsSection>
   );
 }
+
+export function PromptFanSection() {
+  const gt = useGT();
+  const { isReady, promptFanLeft, setPromptFanLeft } = useAppearancePreferences();
+  return (
+    <SettingsSection title={gt`Prompt navigation`}>
+      <View accessibilityRole="radiogroup">
+        <SettingsChoiceRow
+          label={gt`Right`}
+          disabled={!isReady}
+          selected={!promptFanLeft}
+          onPress={() => setPromptFanLeft(false)}
+        />
+        <SettingsChoiceRow
+          separated
+          label={gt`Left`}
+          disabled={!isReady}
+          selected={promptFanLeft}
+          onPress={() => setPromptFanLeft(true)}
+        />
+      </View>
+    </SettingsSection>
+  );
+}

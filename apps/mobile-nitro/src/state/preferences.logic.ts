@@ -310,6 +310,7 @@ const Preferences = Schema.Struct({
   /** Open a thread at its last user message instead of its end. */
   openThreadsAtLastUserMessage: Schema.Boolean,
   /** Fill usage limit bars from 0% to 100% used instead of draining remaining allowance. */
+  promptFanLeft: Schema.Boolean,
   usageLimitsShowUsed: Schema.Boolean,
 });
 export type Preferences = typeof Preferences.Type;
@@ -370,6 +371,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   streamingHapticsEnabled: false,
   resizeImageAttachments: true,
   openThreadsAtLastUserMessage: false,
+  promptFanLeft: false,
   usageLimitsShowUsed: false,
 };
 
@@ -632,6 +634,7 @@ export function decodePreferences(raw: string | undefined): Preferences {
       record.openThreadsAtLastUserMessage,
       DEFAULT_PREFERENCES.openThreadsAtLastUserMessage,
     ),
+    promptFanLeft: boolOr(record.promptFanLeft, false),
     usageLimitsShowUsed: boolOr(
       record.usageLimitsShowUsed,
       DEFAULT_PREFERENCES.usageLimitsShowUsed,
