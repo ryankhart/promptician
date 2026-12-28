@@ -806,23 +806,26 @@ describe("ChatMarkdown details", () => {
     await expect.element(screen.getByRole("button", { name: "Second" })).toHaveFocus();
   });
 
-  it("folds a finished reply's For agents section and keeps For Ryan visible", async () => {
+  it("folds technical details only after streaming and keeps a nested summary visible", async () => {
     setup();
     const reply = (isStreaming: boolean) => (
       <ChatMarkdown
         cwd="/tmp/project"
         foldAgentSections
         isStreaming={isStreaming}
-        text={"## For agents\n\nAgent detail\n\n## For Ryan\n\nRyan summary"}
+        text={"## Technical details\n\nAgent detail\n\n### Summary\n\nShort answer"}
       />
     );
     await using screen = await render(reply(true));
     await expect.element(screen.getByText("Agent detail")).toBeVisible();
     await screen.rerender(reply(false));
-    await expect.element(screen.getByText("Ryan summary")).toBeVisible();
+    await expect.element(screen.getByText("Short answer")).toBeVisible();
     await expect.element(screen.getByText("Agent detail")).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "For agents" }));
+    await userEvent.click(screen.getByRole("button", { name: "Technical details" }));
     await expect.element(screen.getByText("Agent detail")).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Technical details" }));
+    await expect.element(screen.getByText("Agent detail")).not.toBeInTheDocument();
+    await expect.element(screen.getByText("Short answer")).toBeVisible();
   });
 });
 

@@ -710,6 +710,11 @@ describe("wordsHast", () => {
       '<p dir="ltr">Intro</p>\n<details data-agent-section="" dir="ltr"><summary><strong>For agents</strong> 🤖</summary>\n<p>Detail</p>\n<h3 id="user-content-checks">Checks</h3>\n<p>Green</p>\n</details><h3 id="user-content-for-ryan" dir="ltr">For Ryan</h3>\n<p dir="ltr">Short</p>\n<h2 id="user-content-later" dir="ltr">Later</h2>',
     );
     expect(wordsHtml(reply)).toContain('<h2 id="user-content-for-agents-" dir="ltr">');
+    for (const reader of ["For Alex", "For you", "Summary"]) {
+      expect(
+        wordsHtml(`## For agents\n\nDetail\n\n### ${reader}\n\nShort`, { agentSections: true }),
+      ).toContain("</details><h3");
+    }
     expect(wordsHtml("> ## For agents\n\nText", { agentSections: true })).not.toContain("<details");
     const footnoted = wordsHtml("Text[^1]\n\n[^1]: Note\n\n## For agents\n\nDetail", {
       agentSections: true,

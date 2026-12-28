@@ -5,9 +5,9 @@ import { mSource, msg } from "gt-react-native";
 import type { MessageResolver } from "../i18n/messages";
 
 import {
-  isForAgentsHeading,
-  isForReaderHeading,
-  mayHaveForAgentsHeading,
+  replyDetailsHeading,
+  isReplySummaryHeading,
+  mayHaveReplyDetails,
 } from "@t3tools/shared/agentReplySections";
 import { decodeHtmlEntities, markdownHtmlTags, splitLeadingBom } from "./markdownDocument";
 
@@ -37,14 +37,15 @@ const mdastText = (node: RootContent): string =>
 /**
  * Splits top-level `<details>` blocks out of chat Markdown so they can render as folds.
  * Tags inside code, or a fold opened inline in a paragraph, stay Markdown. A fold whose
- * closing tag has not streamed yet runs to the end. A top-level "For agents" section folds
- * closed too, up to the next heading of the same or higher rank or the "For Ryan" heading.
+ * closing tag has not streamed yet runs to the end. Heading folds wait for the whole reply.
  */
 export function splitMarkdownDetails(
   markdown: string,
   resolve: MessageResolver = mSource,
+  streaming = false,
 ): ReadonlyArray<MarkdownDetailsSegment> {
-  if (!/<details\b/i.test(markdown) && !mayHaveForAgentsHeading(markdown))
+  const foldHeadings = !streaming && mayHaveReplyDetails(markdown);
+  if (!/<details\b/i.test(markdown) && !foldHeadings)
     return [{ kind: "markdown", markdown, sourceOffset: 0 }];
 
   const [bom] = splitLeadingBom(markdown);
@@ -93,21 +94,24 @@ export function splitMarkdownDetails(
     const start = node.position?.start.offset;
     const headingEnd = node.position?.end.offset;
     if (
+      !foldHeadings ||
       depth > 0 ||
       node.type !== "heading" ||
       start === undefined ||
-      headingEnd === undefined ||
-      !isForAgentsHeading(mdastText(node))
+      headingEnd === undefined
     ) {
       scan(node, false);
       continue;
     }
+    const summary = mdastText(node).trim();
+    const details = replyDetailsHeading(summary);
+    if (!details) continue;
     let end = index + 1;
     for (; end < nodes.length; end++) {
       const next = nodes[end]!;
       if (
         next.type === "heading" &&
-        (next.depth <= node.depth || isForReaderHeading(mdastText(next)))
+        (next.depth <= node.depth || isReplySummaryHeading(mdastText(next), details))
       )
         break;
     }
@@ -116,7 +120,7 @@ export function splitMarkdownDetails(
       start: bom.length + start,
       openTagEnd: bom.length + headingEnd,
       open: false,
-      summary: mdastText(node).trim(),
+      summary,
       end: nextStart === undefined ? markdown.length : bom.length + nextStart,
       closeTagLength: 0,
     });

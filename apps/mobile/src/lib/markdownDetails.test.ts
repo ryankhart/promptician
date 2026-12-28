@@ -75,9 +75,9 @@ describe("splitMarkdownDetails", () => {
     ).toMatchObject([{ kind: "details", open: false }]);
   });
 
-  it("folds a For agents section up to the For Ryan heading", () => {
+  it("keeps a nested reader heading visible in older replies", () => {
     const markdown =
-      "Intro.\n\n## For agents\n\nIds and paths.\n\n### Checks\n\nAll green.\n\n### **For Ryan** 👋\n\nShort.\n\n✅ Done";
+      "Intro.\n\n## For agents\n\nIds and paths.\n\n### Checks\n\nAll green.\n\n### **For Alex** 👋\n\nShort.\n\n✅ Done";
     expect(splitMarkdownDetails(markdown)).toEqual([
       { kind: "markdown", markdown: "Intro.\n\n", sourceOffset: 0 },
       {
@@ -89,9 +89,23 @@ describe("splitMarkdownDetails", () => {
       },
       {
         kind: "markdown",
-        markdown: "### **For Ryan** 👋\n\nShort.\n\n✅ Done",
+        markdown: "### **For Alex** 👋\n\nShort.\n\n✅ Done",
         sourceOffset: 63,
       },
+    ]);
+  });
+
+  it("keeps technical subsections inside the fold until the summary", () => {
+    const body =
+      "\n\n### For example\n\n```md\n### Summary\n```\n\n### Summary of checks\n\nPassed.\n\n";
+    const summary = "#### **Summary** 👋\n\nReady.";
+    const markdown = `## Technical details${body}${summary}`;
+    expect(splitMarkdownDetails(markdown, undefined, true)).toEqual([
+      { kind: "markdown", markdown, sourceOffset: 0 },
+    ]);
+    expect(splitMarkdownDetails(markdown)).toMatchObject([
+      { kind: "details", summary: "Technical details", body, open: false },
+      { kind: "markdown", markdown: summary, sourceOffset: markdown.indexOf(summary) },
     ]);
   });
 
@@ -100,8 +114,8 @@ describe("splitMarkdownDetails", () => {
       { kind: "details", summary: "🤖 FOR AGENTS:", body: "\n\nDetail.\n\n" },
       { kind: "markdown", markdown: "# Next\n\nKept." },
     ]);
-    expect(splitMarkdownDetails("## For agents\n\nStill streaming")).toMatchObject([
-      { kind: "details", body: "\n\nStill streaming" },
+    expect(splitMarkdownDetails("## For agents\n\nDetail.")).toMatchObject([
+      { kind: "details", body: "\n\nDetail." },
     ]);
   });
 
@@ -111,6 +125,10 @@ describe("splitMarkdownDetails", () => {
       "> ## For agents\n>\n> quoted",
       "## For agents only\n\nText.",
       "Notes for agents follow.",
+      "## Technical details and more\n\nText.",
+      "```md\n## Technical details\n```",
+      "> ## Technical details\n> Text.",
+      "See Technical details below.",
     ]) {
       expect(splitMarkdownDetails(markdown)).toEqual([
         { kind: "markdown", markdown, sourceOffset: 0 },

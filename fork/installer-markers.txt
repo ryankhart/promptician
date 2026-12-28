@@ -36,6 +36,7 @@ chat-prose-diff-panel
 from another device, such as their phone
 subscribeResourceStats
 dataAgentSection
+technical[\W_]+details|for[\W_]+agents
 ThreadLaunchService.chooseAutoWorkspaceStrategy
 Choosing where to work
 Edge voices

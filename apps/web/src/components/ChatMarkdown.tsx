@@ -19,7 +19,7 @@ import {
   safeDecodeURIComponent,
 } from "@t3tools/shared/markdownLinks";
 import { maskMarkdownFrontmatter } from "@t3tools/shared/markdownFrontmatter";
-import { mayHaveForAgentsHeading } from "@t3tools/shared/agentReplySections";
+import { mayHaveReplyDetails } from "@t3tools/shared/agentReplySections";
 import { isHostPath, isWindowsDrivePath, resolveWorkspaceFilePath } from "@t3tools/shared/path";
 import { usePullRequestLinking } from "~/hooks/usePullRequestLinking";
 import {
@@ -276,7 +276,7 @@ const isAssetNotFoundError = Schema.is(AssetWorkspaceAssetNotFoundError);
 
 interface ChatMarkdownProps {
   renderInsights?: boolean;
-  /** A finished reply's top-level "For agents" section shows folded shut. */
+  /** Fold technical details in finished replies. */
   foldAgentSections?: boolean;
   speechOffsets?: boolean;
   previewMarkdownFences?: boolean;
@@ -2707,7 +2707,7 @@ function ChatMarkdown({
           streamingBlocks.tail.includes("★ Insight")
         : text.includes("★ Insight")),
     // Streamed blocks parse apart, so the fold waits for the whole reply.
-    agentSections: foldAgentSections && !props.isStreaming && mayHaveForAgentsHeading(text),
+    agentSections: foldAgentSections && !props.isStreaming && mayHaveReplyDetails(text),
   });
   const sources =
     streamingBlocks === null

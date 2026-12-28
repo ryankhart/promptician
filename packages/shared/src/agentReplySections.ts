@@ -1,16 +1,24 @@
-// Replies to prompts a person didn't type put full detail under "For agents" and a short summary
-// under "For Ryan"; chat folds the agent part so the reader sees the summary.
-const headingWords = (text: string) =>
-  text
-    .replace(/[^\p{L}\p{N}]+/gu, " ")
-    .trim()
-    .toLowerCase();
+const headingWords = (text: string) => text.replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
-/** A heading's plain text reads "For agents", ignoring case, emphasis, emoji and punctuation. */
-export const isForAgentsHeading = (text: string) => headingWords(text) === "for agents";
+export function replyDetailsHeading(text: string) {
+  const words = headingWords(text).toLowerCase();
+  return words === "technical details" || words === "for agents" ? words : undefined;
+}
 
-/** The reader's section, which ends a "For agents" fold whatever its heading level. */
-export const isForReaderHeading = (text: string) => headingWords(text) === "for ryan";
+export function isReplySummaryHeading(text: string, details: "technical details" | "for agents") {
+  const words = headingWords(text);
+  const lower = words.toLowerCase();
+  if (lower === "summary") return true;
+  // Only legacy reports use "For you" or "For <name>". Keep "For example" in the fold.
+  if (details !== "for agents" || !lower.startsWith("for ") || lower === "for agents") return false;
+  return (
+    lower === "for you" ||
+    words
+      .slice(4)
+      .split(" ")
+      .every((word) => /^[\p{Lu}\p{Lt}\p{Lo}]/u.test(word))
+  );
+}
 
-/** Cheap pre-check before parsing for a "For agents" heading. */
-export const mayHaveForAgentsHeading = (markdown: string) => /for\W+agents/iu.test(markdown);
+export const mayHaveReplyDetails = (markdown: string) =>
+  /technical[\W_]+details|for[\W_]+agents/iu.test(markdown);

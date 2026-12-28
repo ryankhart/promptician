@@ -1669,8 +1669,9 @@ function AssistantMarkdownBlocks(props: {
     | undefined;
 }) {
   const m = useMessages();
+  const streaming = useContext(MarkdownReplyStreamingContext);
   const { blocks, definitions } = useMemo(() => {
-    const blocks = splitMarkdownDetails(props.markdown, m).map((block) =>
+    const blocks = splitMarkdownDetails(props.markdown, m, streaming).map((block) =>
       block.kind === "details"
         ? block
         : { ...block, segments: splitCodexArtifactTemplateMarkdown(block.markdown) },
@@ -1682,7 +1683,7 @@ function AssistantMarkdownBlocks(props: {
       blocks,
       definitions: props.definitions ?? (whole ? [] : markdownReferenceDefinitions(props.markdown)),
     };
-  }, [m, props.markdown, props.definitions]);
+  }, [m, props.markdown, props.definitions, streaming]);
   return blocks.map((block, blockIndex) => {
     if (block.kind === "details") {
       return (

@@ -20,7 +20,7 @@ import {
   GITHUB_ALERT_MARKER,
   GITHUB_ALERT_MARKER_PREFIX,
 } from "@t3tools/shared/markdownGithubAlerts";
-import { isForAgentsHeading, isForReaderHeading } from "@t3tools/shared/agentReplySections";
+import { replyDetailsHeading, isReplySummaryHeading } from "@t3tools/shared/agentReplySections";
 import { parseUrl } from "@t3tools/shared/url";
 import { isWindowsDrivePath } from "@t3tools/shared/path";
 import { absoluteFilePathMatches, literalFileLinkLabel } from "@t3tools/shared/markdownLinks";
@@ -85,7 +85,7 @@ export interface WordsHastOptions {
   readonly escapeHtml: boolean;
   /** `★ Insight ───` blocks render as insight callouts. */
   readonly insights: boolean;
-  /** A top-level "For agents" section renders folded shut. */
+  /** Fold technical details in finished replies. */
   readonly agentSections?: boolean;
   /** An agent's reply: a Codex question block that ends it renders without its `:::` lines. */
   readonly questions?: boolean;
@@ -1576,21 +1576,15 @@ function restoreMath(node: Root | Element, math: Map<string, StashedMath>) {
 
 const HEADING_RANK: Record<string, number> = { h1: 1, h2: 2, h3: 3, h4: 4, h5: 5, h6: 6 };
 
-/**
- * Folds a top-level "For agents" section into `<details>`, closed, up to the next heading of the
- * same or higher rank, the reader's "For Ryan" heading, or the footnotes list.
- */
 function foldAgentSections(hast: Root) {
   const children = hast.children;
   const folded: Root["children"] = [];
   for (let index = 0; index < children.length; index++) {
     const heading = children[index]!;
     const rank = heading.type === "element" ? HEADING_RANK[heading.tagName] : undefined;
-    if (
-      heading.type !== "element" ||
-      rank === undefined ||
-      !isForAgentsHeading(hastPlainTextDeep(heading))
-    ) {
+    const details =
+      rank === undefined ? undefined : replyDetailsHeading(hastPlainTextDeep(heading));
+    if (heading.type !== "element" || rank === undefined || !details) {
       folded.push(heading);
       continue;
     }
@@ -1602,7 +1596,7 @@ function foldAgentSections(hast: Root) {
       const nextRank = HEADING_RANK[next.tagName];
       if (
         nextRank !== undefined &&
-        (nextRank <= rank || isForReaderHeading(hastPlainTextDeep(next)))
+        (nextRank <= rank || isReplySummaryHeading(hastPlainTextDeep(next), details))
       )
         break;
     }
