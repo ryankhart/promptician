@@ -1,4 +1,4 @@
-<h1 align="center">Promptician</h1>
+<h1 align="center"><img src="assets/promptician/promptician-web-icon-192x192.png" width="42" alt="" /> Promptician</h1>
 
 <p align="center">
   A desktop and Android app for Claude Code, Codex and other coding agents. An unofficial fork of T3 Code and MT Code that adds next-prompt buttons, ballots, prompt-to-prompt jumps, Edge read-aloud voices and a tidier sidebar.

@@ -1,6 +1,6 @@
 import type { ExpoConfig } from "expo/config";
 
-import { BRAND_ASSET_PATHS } from "../../scripts/lib/brand-assets.ts";
+import { BRAND_ASSET_PATHS, PROMPTICIAN_VIOLET } from "../../scripts/lib/brand-assets.ts";
 import { loadRepoEnv } from "../../scripts/lib/public-config.ts";
 
 type AppVariant = "development" | "preview" | "production";
@@ -94,11 +94,11 @@ const PROMPTICIAN_ASSETS = {
   appIcon: fromRepoRoot(BRAND_ASSET_PATHS.prompticianUniversalIconPng),
   iosIcon: fromRepoRoot(BRAND_ASSET_PATHS.prompticianUniversalIconPng),
   androidAdaptiveForeground: fromRepoRoot(BRAND_ASSET_PATHS.prompticianAndroidForegroundPng),
-  androidAdaptiveBackgroundColor: "#4F46E5",
+  androidAdaptiveBackgroundColor: PROMPTICIAN_VIOLET,
   androidAdaptiveBackgroundImage: undefined,
   androidMonochromeIcon: fromRepoRoot(BRAND_ASSET_PATHS.prompticianAndroidForegroundPng),
   androidNotificationIcon: fromRepoRoot(BRAND_ASSET_PATHS.prompticianAndroidNotificationPng),
-  androidNotificationColor: "#4F46E5",
+  androidNotificationColor: PROMPTICIAN_VIOLET,
 } as const;
 
 const VARIANT_CONFIG = {

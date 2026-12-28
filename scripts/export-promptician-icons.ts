@@ -9,20 +9,19 @@ import * as NodePath from "node:path";
 
 import sharp from "sharp";
 
-import { BRAND_ASSET_PATHS } from "./lib/brand-assets.ts";
+import { BRAND_ASSET_PATHS, PROMPTICIAN_VIOLET } from "./lib/brand-assets.ts";
 import { encodePngIco, WINDOWS_ICON_SIZES } from "./lib/icon-export.ts";
 
 const ROOT = NodePath.resolve(import.meta.dirname, "..");
 const MARK = NodeFS.readFileSync(NodePath.join(ROOT, "assets/promptician/mark.svg"), "utf8");
 const MARK_BODY = MARK.replace(/^[\s\S]*?<svg[^>]*>/, "").replace(/<\/svg>\s*$/, "");
 
-const INDIGO = "#4f46e5";
 const INK = "#18181b";
 const PAPER = "#f4f4f5";
 
 type Tile = { readonly background: string; readonly mark: string };
 
-const DEFAULT_TILE: Tile = { background: INDIGO, mark: "#ffffff" };
+const DEFAULT_TILE: Tile = { background: PROMPTICIAN_VIOLET, mark: "#ffffff" };
 
 function tileSvg(tile: Tile): string {
   const body = MARK_BODY.replaceAll("#ffffff", tile.mark);
@@ -83,6 +82,6 @@ const ANDROID_MARK_SCALE = 0.68;
 write(P.prompticianAndroidForegroundPng, await render(markSvg(ANDROID_MARK_SCALE, "#ffffff"), 432));
 write(
   P.prompticianAndroidSplashPng,
-  await render(markSvg(ANDROID_MARK_SCALE, "#ffffff"), 1152, INDIGO),
+  await render(markSvg(ANDROID_MARK_SCALE, "#ffffff"), 1152, PROMPTICIAN_VIOLET),
 );
 write(P.prompticianAndroidNotificationPng, await render(markSvg(1.15, "#ffffff"), 96));

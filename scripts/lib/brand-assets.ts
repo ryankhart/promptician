@@ -1,3 +1,5 @@
+export const PROMPTICIAN_VIOLET = "#6E44CE";
+
 export const BRAND_ASSET_PATHS = {
   developmentIconComposerProject: "assets/dev/app-icon.icon",
   developmentIosIconPng: "assets/dev/blueprint-ios-1024.png",
