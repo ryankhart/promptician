@@ -581,6 +581,7 @@ private constructor(
           tableCellPaddingV = obj.optDouble("tableCellPaddingVertical", 7.0).toFloat(),
           imageMaxHeight = obj.optDouble("imageMaxHeight", 480.0).toFloat(),
           inlineImageSize = obj.optDouble("inlineImageSize", 20.0).toFloat(),
+          moreLabel = labels?.optString("more").orEmpty().ifEmpty { "More" },
           copyMarkdownLabel = labels?.optString("copyAsMarkdown").orEmpty().ifEmpty { "Copy as Markdown" },
           copyLabel = labels?.optString("copy").orEmpty().ifEmpty { "Copy" },
           copiedLabel = labels?.optString("copied").orEmpty().ifEmpty { "Copied" },
@@ -2087,6 +2088,7 @@ internal data class MarkdownStyle(
   val imageMaxHeight: Float = 480f,
   val inlineImageSize: Float = 20f,
   val copyLabel: String = "Copy",
+  val moreLabel: String = "More",
   val copyMarkdownLabel: String = "Copy as Markdown",
   val copiedLabel: String = "Copied",
 ) {

@@ -1,6 +1,8 @@
 import { decodeComposerContextFragment } from "@t3tools/shared/composerContextClipboard";
 import { nativeMarkdown } from "../lib/nativeMarkdownStream";
 import { useGT } from "gt-react-native";
+import { requireNativeView } from "expo";
+import type { ViewProps } from "react-native";
 import { isValidElement, useMemo, useState, type ReactElement, type ReactNode } from "react";
 import { Platform, Share, StyleSheet, useWindowDimensions, View } from "react-native";
 import {
@@ -35,6 +37,13 @@ import {
   enrichedModelReference,
   enrichedLinkVariantPattern,
 } from "../lib/enrichedLinkPresentation";
+
+const AndroidSelectionHost =
+  Platform.OS === "android"
+    ? requireNativeView<ViewProps & { labels?: Record<string, string>; dark?: boolean }>(
+        "T3SelectionToolbar",
+      )
+    : null;
 
 function enrichedStyle(
   style: SelectableMarkdownTextProps["textStyle"],
@@ -229,6 +238,17 @@ export function MobileEnrichedMarkdownText(props: SelectableMarkdownTextProps) {
   const { renderImage, resolveImageSource, fileEmbedLabel } = props;
   const gt = useGT();
   const { themeAppearance, mathRenderingEnabled } = useAppearancePreferences();
+  const citeLabel = gt({ context: "verb, quote selected text" })`Cite`;
+  const dictateLabel = gt`Cite & dictate`;
+  const readLabel = gt`Read from here`;
+  const labels = {
+    cite: citeLabel,
+    dictate: dictateLabel,
+    read: readLabel,
+    listen: gt`Read aloud`,
+    markdown: gt`Copy as Markdown`,
+    more: gt`More`,
+  };
   const mathEnabled = mathRenderingEnabled && !props.userMessage;
   // The library fills in {n}, {content} and {speech} itself when VoiceOver or TalkBack speaks.
   const accessibilityLabels = useMemo<AccessibilityLabels>(
@@ -425,8 +445,10 @@ export function MobileEnrichedMarkdownText(props: SelectableMarkdownTextProps) {
           }
         : undefined;
 
+    const Host = props.onCiteText && AndroidSelectionHost ? AndroidSelectionHost : View;
     return (
-      <View
+      <Host
+        {...(Host === View ? {} : { labels, dark: themeAppearance === "dark" })}
         style={{
           flexShrink: 1,
           minWidth: 0,
@@ -459,12 +481,12 @@ export function MobileEnrichedMarkdownText(props: SelectableMarkdownTextProps) {
                   ...(props.onCiteText
                     ? [
                         {
-                          text: gt({ context: "verb, quote selected text" })`Cite`,
+                          text: citeLabel,
                           icon: "quote.bubble",
                           onPress: ({ text }: { text: string }) => props.onCiteText?.(text),
                         },
                         {
-                          text: gt`Cite & dictate`,
+                          text: dictateLabel,
                           icon: "mic",
                           onPress: ({ text }: { text: string }) => props.onCiteText?.(text, true),
                         },
@@ -473,7 +495,7 @@ export function MobileEnrichedMarkdownText(props: SelectableMarkdownTextProps) {
                   ...(props.onReadFromSelection
                     ? [
                         {
-                          text: gt`Read from here`,
+                          text: readLabel,
                           icon: "speaker.wave.2",
                           onPress: ({
                             text,
@@ -516,7 +538,7 @@ export function MobileEnrichedMarkdownText(props: SelectableMarkdownTextProps) {
           onRenderedTextChange={props.onRenderedTextChange}
           onHighlightLayout={props.onHighlightLayout}
         />
-      </View>
+      </Host>
     );
   };
 

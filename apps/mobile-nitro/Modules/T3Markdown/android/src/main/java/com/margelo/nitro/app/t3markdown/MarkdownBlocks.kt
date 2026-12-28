@@ -2,6 +2,7 @@ package com.margelo.nitro.app.t3markdown
 
 import android.content.ClipData
 import android.content.ClipboardManager
+import com.t3tools.selection.SelectionActions
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -886,7 +887,21 @@ internal class MarkdownContainerView(context: Context) : ViewGroup(context) {
   private fun beginSelection(host: MarkdownTextView, style: MarkdownStyle, x: Float, y: Float) {
     endSelection()
     if (host.parent !== this || host.width <= 0) return
-    val view = TextView(context)
+    val view = object : TextView(context) {
+      override fun startActionMode(callback: ActionMode.Callback, type: Int): ActionMode? {
+        if (type != ActionMode.TYPE_FLOATING || callback !is ActionMode.Callback2 || callbacks.onCite == null) {
+          return super.startActionMode(callback, type)
+        }
+        val labels = mapOf(
+          "cite" to callbacks.citeLabel,
+          "dictate" to callbacks.dictateLabel,
+          "markdown" to style.copyMarkdownLabel,
+          "more" to style.moreLabel,
+        )
+        val dark = androidx.core.graphics.ColorUtils.calculateLuminance(style.bodyColor) > 0.5
+        return super.startActionMode(SelectionActions(this, callback, labels, dark), type)
+      }
+    }
     view.includeFontPadding = false
     view.breakStrategy = Layout.BREAK_STRATEGY_SIMPLE
     view.hyphenationFrequency = Layout.HYPHENATION_FREQUENCY_NONE
@@ -920,7 +935,7 @@ internal class MarkdownContainerView(context: Context) : ViewGroup(context) {
     view.customSelectionActionModeCallback = object : ActionMode.Callback {
       override fun onCreateActionMode(mode: ActionMode, menu: Menu): Boolean {
         if (formulaSpan != null) {
-          menu.add(Menu.NONE, Menu.NONE, (menu.findItem(android.R.id.copy)?.order ?: Menu.NONE) + 1, style.copyMarkdownLabel)
+          menu.add(Menu.NONE, 1000, (menu.findItem(android.R.id.copy)?.order ?: Menu.NONE) + 1, style.copyMarkdownLabel)
             .setOnMenuItemClickListener {
               if (view.hasSelection()) {
                 val start = min(view.selectionStart, view.selectionEnd)
@@ -941,7 +956,7 @@ internal class MarkdownContainerView(context: Context) : ViewGroup(context) {
         if (callbacks.onCite != null) {
           val copyOrder = menu.findItem(android.R.id.copy)?.order ?: Menu.NONE
           fun addCitation(label: String, dictate: Boolean) {
-            menu.add(Menu.NONE, Menu.NONE, copyOrder + (if (dictate) 2 else 1), label).setOnMenuItemClickListener {
+            menu.add(Menu.NONE, if (dictate) 2001 else 2000, copyOrder + (if (dictate) 2 else 1), label).setOnMenuItemClickListener {
               if (view.hasSelection()) {
                 var start = -1
                 var end = -1
