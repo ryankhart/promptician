@@ -118,6 +118,16 @@ export function useCleanupGrant() {
 export function readCleanupGrant() {
   return readLocalStorageValue(CLEANUP_KEY, null, CleanupGrant);
 }
+export function chooseContextualCleanup(enabled: boolean) {
+  if (readCleanupGrant() !== null) {
+    writeLocalStorageValue(
+      CLEANUP_KEY,
+      (enabled ? "context:" : "") + randomUUID(),
+      null,
+      CleanupGrant,
+    );
+  }
+}
 export function chooseTranscriptCleanup(enabled: boolean) {
   writeLocalStorageValue(CLEANUP_KEY, enabled ? randomUUID() : null, null, CleanupGrant);
 }

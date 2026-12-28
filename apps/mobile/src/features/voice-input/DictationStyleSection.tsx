@@ -50,6 +50,13 @@ const AI_EDITS: ReadonlyArray<{
   readonly subtitle: string;
 }> = [
   {
+    key: "contextualCleanup",
+    label: msg("Context-aware cleanup"),
+    subtitle: msg(
+      "Send up to three recent chat excerpts, project and model names, and dictionary hints to the cleanup model. It chooses spellings from context.",
+    ),
+  },
+  {
     key: "fixGrammar",
     label: msg("Fix grammar"),
     subtitle: msg("Keeps your meaning, tone and how sure you sounded"),

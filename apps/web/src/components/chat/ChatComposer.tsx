@@ -84,6 +84,8 @@ import {
   settlePromise,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
+import { speechCleanupContext } from "@t3tools/client-runtime/voice-input";
+import { environmentThreadDetails } from "../../state/threads";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { projectEnvironment } from "../../state/projects";
 import * as Option from "effect/Option";
@@ -2447,6 +2449,17 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     environmentId,
     projectId: activeProjectId,
     projectName,
+    readCleanupContext: () =>
+      speechCleanupContext(
+        projectName,
+        selectedModel,
+        activeThread &&
+          activeThread.id === routeThreadRef.threadId &&
+          environmentId === routeThreadRef.environmentId
+          ? appAtomRegistry.get(environmentThreadDetails.threadAtom(routeThreadRef))?.projection
+              .messages
+          : undefined,
+      ),
     ownerKey: questionAttachmentTarget ?? composerDraftTargetKey,
     disabled: dictationDisabled,
     label: activeThread?.title ?? null,

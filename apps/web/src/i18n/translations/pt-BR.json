@@ -1,4 +1,6 @@
 {
+  "ead8c87f20251ded": "Correção contextual",
+  "0f29ff293d9ba2dd": "Envia até três trechos recentes da conversa, nomes do projeto e do modelo e dicas do dicionário ao modelo de correção para escolher a grafia conforme o contexto.",
   "aba00bc39c08e837": ["Já adicionado em ", ["environments"]],
   "6b938dd7b55e7e27": ["Não disponível em ", ["environments"]],
   "a412efdadf33bfca": "Este modelo aceita áudio. Você pode ativar o áudio original nas configurações de voz.",

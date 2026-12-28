@@ -93,7 +93,9 @@ import { useProject, useProjects, useVisibleThreadShells } from "../../state/ent
 import { useMentionableEnvironments } from "../../state/environments";
 import { useLinkedEnvironments } from "../../state/peerLinks";
 import { useEnvironmentScopeDenied } from "../../state/session";
-import { scopeProjectRef } from "@t3tools/client-runtime/environment";
+import { environmentThreadDetails } from "../../state/threads";
+import { speechCleanupContext } from "@t3tools/client-runtime/voice-input";
+import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
 
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
@@ -604,6 +606,20 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
   const voiceInput = useVoiceInputController({
     disabled: composerLocked,
     ownerKey: composerDraftKey,
+    readCleanupContext: (id) =>
+      id === props.environmentId
+        ? speechCleanupContext(
+            project?.title,
+            currentModelSelection.model,
+            props.isDraft
+              ? undefined
+              : appAtomRegistry.get(
+                  environmentThreadDetails.threadAtom(
+                    scopeThreadRef(props.environmentId, props.selectedThread.id),
+                  ),
+                )?.projection.messages,
+          )
+        : undefined,
     recordingHandler:
       acceptsAudio && rawAudioEnabled
         ? (uri, { signal, durationMillis }) =>

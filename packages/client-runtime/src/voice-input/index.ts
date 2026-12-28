@@ -1,3 +1,4 @@
+export { speechCleanupContext } from "./cleanupContext.ts";
 export {
   VoiceInputController,
   resolveVoiceInputState,

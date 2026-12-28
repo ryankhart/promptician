@@ -54,6 +54,7 @@ type DraftInput = {
 /** What a recording needs from its editor, read once when it starts. */
 export type VoiceRecordingContext = {
   readonly environmentId: EnvironmentId;
+  readonly readCleanupContext?: (() => SpeechPostProcessingOptions["context"]) | undefined;
   readonly projectName: string | null;
   readonly projectWords: SpeechCustomWords;
   readonly clientSettings: ClientSettings;
@@ -172,6 +173,10 @@ export class VoiceInputSession {
         const settings = context.clientSettings;
         const cleanupGrant = context.cleanup ? readCleanupGrant() : null;
         const cleanupEnabled = cleanupGrant !== null;
+        const cleanupContext =
+          cleanupGrant?.startsWith("context:") && context.cleanupPrepared
+            ? context.readCleanupContext?.()
+            : undefined;
         const cue = cleanupEnabled && context.cleanupPrepared ? settings.speechCorrectionWord : "";
         const { speechCustomWords, speechHints } = resolveSpeechVocabulary({
           personal: settings.speechCustomWords,
@@ -183,6 +188,7 @@ export class VoiceInputSession {
           cleanupPrepared: context.cleanupPrepared,
           cleanup: cleanupEnabled
             ? {
+                ...(cleanupContext ? { context: cleanupContext } : {}),
                 speechCustomWords,
                 speechPostProcessingPrompt: settings.speechPostProcessingPrompt,
                 ...(cue.trim() ? { speechCorrectionWord: cue } : {}),
@@ -192,7 +198,7 @@ export class VoiceInputSession {
         return {
           speechLanguage: settings.speechLanguage,
           speechTranslateToEnglish: settings.speechTranslateToEnglish,
-          speechCustomWords,
+          speechCustomWords: cleanupContext ? [] : speechCustomWords,
           ...(speechHints.length > 0 ? { speechHints } : {}),
           speechRemoveFillerWords: settings.speechRemoveFillerWords,
           ...(cue.trim() ? { speechCorrectionWord: cue } : {}),

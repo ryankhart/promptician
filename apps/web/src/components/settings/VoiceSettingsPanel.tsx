@@ -79,6 +79,7 @@ import {
 import { preferredSpeechLanguages } from "../../speech/preferredSpeechLanguages";
 import {
   chooseAudioDestination,
+  chooseContextualCleanup,
   chooseTranscriptCleanup,
   useCleanupGrant,
   useRawAudioChoice,
@@ -1434,7 +1435,8 @@ export function VoiceSettingsPanel() {
   const messages = useMessages();
   const setting = useSearchableSetting();
   const gt = useGT();
-  const cleanupEnabled = useCleanupGrant() !== null;
+  const cleanupGrant = useCleanupGrant();
+  const cleanupEnabled = cleanupGrant !== null;
   const settings = useClientSettings();
   const settingsScope = useOptionalSettingsScope();
   const destination = useVoiceTranscriptionDestination();
@@ -1848,6 +1850,20 @@ export function VoiceSettingsPanel() {
             />
           }
         />
+        {cleanupEnabled ? (
+          <SettingsRow
+            title={gt`Context-aware cleanup`}
+            devicePreference
+            description={gt`Send up to three recent chat excerpts, project and model names, and dictionary hints to the cleanup model. It chooses spellings from context.`}
+            control={
+              <Switch
+                aria-label={gt`Context-aware cleanup`}
+                checked={cleanupGrant.startsWith("context:")}
+                onCheckedChange={chooseContextualCleanup}
+              />
+            }
+          />
+        ) : null}
         <SettingsRow
           {...setting("voice-raw-audio")}
           devicePreference

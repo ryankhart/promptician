@@ -225,13 +225,16 @@ export const voiceInputAtom = Atom.make((get) => {
       cleanup: (transcript, draft, options, signal) => {
         const prepared = registry.get(dictationCleanupConnectionAtom);
         if (!prepared) return null;
+        const context = getStyle().contextualCleanup
+          ? session.readCleanupContext(draft.ownerKey, prepared.environmentId)
+          : undefined;
         return runSpeech(
           postProcessEnvironmentTranscript(
             prepared,
             transcript,
             { text: draft.text, selection: draft.selection },
-            options,
-            () => true,
+            context ? { ...options, context } : options,
+            () => !context || getStyle().contextualCleanup,
           ),
           signal,
         ).then((result) => result.text);

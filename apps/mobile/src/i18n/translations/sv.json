@@ -1,4 +1,6 @@
 {
+  "ead8c87f20251ded": "Kontextbaserad rättning",
+  "0f29ff293d9ba2dd": "Skicka upp till tre färska chattutdrag, projekt- och modellnamn samt ordlistetips till rättningsmodellen så att den kan välja stavning utifrån sammanhanget.",
   "50b334d6f70f8d11": "Originalljud",
   "e5b62c3f63ffccc9": "Bifoga inspelningen utan att transkribera den när modellen stöder ljud.",
   "a412efdadf33bfca": "Den här modellen stöder ljud. Du kan aktivera originalljud i röstinställningarna.",

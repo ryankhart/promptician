@@ -1,4 +1,6 @@
 {
+  "ead8c87f20251ded": "Korekta kontekstowa",
+  "0f29ff293d9ba2dd": "Model korekty otrzymuje maksymalnie trzy ostatnie fragmenty czatu, nazwy projektu i modelu oraz wskazówki ze słownika, aby dobrać pisownię do kontekstu.",
   "aba00bc39c08e837": ["Już dodano w: ", ["environments"]],
   "6b938dd7b55e7e27": ["Niedostępne w: ", ["environments"]],
   "a412efdadf33bfca": "Ten model obsługuje dźwięk. W ustawieniach głosu możesz włączyć oryginalne audio.",

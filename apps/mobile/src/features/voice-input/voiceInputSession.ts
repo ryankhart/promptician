@@ -19,6 +19,11 @@ const SILENT_LEVELS: ReadonlyArray<number> = Array<number>(VOICE_WAVEFORM_SAMPLE
 
 export type VoiceInputTarget = {
   readonly ownerKey: string;
+  readonly readCleanupContext?:
+    | ((
+        environmentId: string,
+      ) => import("@t3tools/contracts/speech").SpeechCleanupContext | undefined)
+    | undefined;
   readonly label?: string;
   /** Brings the draft being dictated into back on screen. */
   readonly open?: () => void;
@@ -227,6 +232,12 @@ export class VoiceInputSession {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
   };
+
+  readCleanupContext(ownerKey: string, environmentId: string) {
+    return this.target?.ownerKey === ownerKey
+      ? this.target.readCleanupContext?.(environmentId)
+      : undefined;
+  }
 
   readonly getSnapshot = (): VoiceInputSnapshot => this.snapshot;
 

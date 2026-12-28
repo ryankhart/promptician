@@ -81,6 +81,7 @@ await Effect.runPromise(
           selection: { start, end: start + fixture.selection.length },
         },
         fixture.cue,
+        "context" in fixture ? fixture.context : undefined,
       );
       for (let sample = 1; sample <= samples; sample++) {
         const previous = baseline.find((row) => row.id === fixture.id && row.sample === sample);

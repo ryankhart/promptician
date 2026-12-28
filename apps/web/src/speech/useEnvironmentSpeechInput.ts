@@ -115,6 +115,9 @@ type HookInput = {
   readonly environmentId: EnvironmentId;
   /** The draft's project: its vocabulary on that environment and its name become recognition hints. */
   readonly projectId?: ProjectId | null | undefined;
+  readonly readCleanupContext?:
+    | (() => import("@t3tools/contracts/speech").SpeechCleanupContext)
+    | undefined;
   readonly projectName?: string | null | undefined;
   readonly ownerKey: string;
   readonly disabled?: boolean | undefined;
@@ -408,6 +411,7 @@ export function useEnvironmentSpeechInput(input: HookInput) {
       const current = latestRef.current;
       return {
         environmentId: current.input.environmentId,
+        readCleanupContext: current.input.readCleanupContext,
         projectName: current.input.projectName ?? null,
         projectWords: resolveProjectSettings(
           readEnvironmentSettings(current.input.environmentId),

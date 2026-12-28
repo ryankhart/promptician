@@ -6,6 +6,7 @@ export interface DictationStyle {
   readonly realQuestionsOnly: boolean;
   readonly removeFillers: boolean;
   /** Sends the finished transcript to the PC's text model to rewrite with the whole context. */
+  readonly contextualCleanup: boolean;
   readonly aiCleanup: boolean;
   readonly fixGrammar: boolean;
   readonly removeRepeats: boolean;
@@ -23,6 +24,7 @@ export const DEFAULT_DICTATION_STYLE: DictationStyle = {
   joinPauseBreaks: true,
   realQuestionsOnly: true,
   removeFillers: true,
+  contextualCleanup: false,
   aiCleanup: true,
   fixGrammar: true,
   removeRepeats: true,
@@ -39,6 +41,7 @@ const BOOLEAN_KEYS = [
   "joinPauseBreaks",
   "realQuestionsOnly",
   "removeFillers",
+  "contextualCleanup",
   "aiCleanup",
   "fixGrammar",
   "removeRepeats",

@@ -21,6 +21,7 @@ import type { createBrowserVoiceInputPlatform } from "./browserVoiceInput";
 import { useEnvironmentSpeechInput } from "./useEnvironmentSpeechInput";
 import {
   chooseAudioDestination,
+  chooseContextualCleanup,
   chooseTranscriptCleanup,
   bindAudioGrant,
   pendingCloudAudioChoice,
@@ -304,6 +305,7 @@ function Probe(props: {
     environmentId: THREAD_ENV as EnvironmentId,
     projectId: props.projectId as ProjectId | undefined,
     projectName: props.projectName,
+    readCleanupContext: () => ({ project: "Example", model: "Sonnet", recent: ["BluFynn"] }),
     cleanup: props.cleanup,
     ownerKey: props.ownerKey ?? "draft",
     acceptsAudio: props.acceptsAudio === true,
@@ -700,11 +702,17 @@ it("cleans text on a cloud-only draft environment only while cleanup is separate
     expect.anything(),
   );
 
+  expect(mocks.cleanupOptions[0]?.context).toBeUndefined();
+  chooseContextualCleanup(true);
+  await act(() => mocks.voice.start());
+  await act(() => mocks.voice.stop());
+  expect(mocks.cleanupOptions[1]?.context?.recent).toEqual(["BluFynn"]);
+
   await act(() => mocks.voice.start());
   chooseTranscriptCleanup(false);
   await screen.rerender(<Probe />);
   await act(() => mocks.voice.stop());
-  expect(mocks.cleanupCalls).toHaveLength(1);
+  expect(mocks.cleanupCalls).toHaveLength(2);
 });
 
 it("keeps a raw recording when the transcription connection changes", async () => {

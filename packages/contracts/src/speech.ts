@@ -379,7 +379,15 @@ export const DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS: SpeechTranscriptionOptions = 
 // Fits the largest valid options in a stream start frame, with every spelling JSON-escaped.
 export const SPEECH_MAX_OPTIONS_BYTES = 300_000;
 
+export const SpeechCleanupContext = Schema.Struct({
+  project: Schema.String.check(Schema.isMaxLength(100)),
+  model: Schema.String.check(Schema.isMaxLength(100)),
+  recent: Schema.Array(Schema.String.check(Schema.isMaxLength(400))).check(Schema.isMaxLength(3)),
+});
+export type SpeechCleanupContext = typeof SpeechCleanupContext.Type;
+
 export const SpeechPostProcessingOptions = Schema.Struct({
+  context: Schema.optionalKey(SpeechCleanupContext),
   speechCustomWords: SpeechCustomWords,
   speechPostProcessingPrompt: SpeechPostProcessingPromptSettings,
   speechCorrectionWord: Schema.optionalKey(SpeechCorrectionCue),

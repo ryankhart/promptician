@@ -48,6 +48,9 @@ const make = Effect.gen(function* () {
             input.transcript,
             input.draft,
             input.options.speechCorrectionWord,
+            input.options.context,
+            input.options.speechCustomWords,
+            providers,
           ),
           modelSelection: resolveSpeechPostProcessingModelSelection(settings, providers),
         });
@@ -55,7 +58,9 @@ const make = Effect.gen(function* () {
         return {
           text:
             text.length > 0
-              ? applySpeechAliases(text, input.options.speechCustomWords)
+              ? input.options.context
+                ? text
+                : applySpeechAliases(text, input.options.speechCustomWords)
               : input.transcript,
         };
       },

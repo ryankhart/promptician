@@ -19,6 +19,7 @@ const IDLE_STATE: VoiceInputState = { phase: "idle", error: null, errorAction: n
 
 export function useVoiceInputController(input: {
   readonly ownerKey: string | null;
+  readonly readCleanupContext?: VoiceInputTarget["readCleanupContext"];
   readonly label: string;
   readonly readDraftMessage: () => string | null;
   readonly waitForDraft?: VoiceInputTarget["waitForDraft"];
@@ -83,6 +84,7 @@ export function useVoiceInputController(input: {
       ),
       readResetGeneration: captured.readResetGeneration,
       waitForDraft: captured.waitForDraft,
+      readCleanupContext: captured.readCleanupContext,
       label: captured.label,
       recordingHandler: captured.recordingHandler ?? null,
       open: () => {
