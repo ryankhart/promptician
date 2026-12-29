@@ -40,6 +40,10 @@ The program file changed from `T3 Code.exe` to `Promptician.exe` in 0.1.6804. Tw
 - **Firewall rules.** A Windows Firewall rule that names the old program file does not carry over. If a phone connects over the network, add the same rule for `Promptician.exe` before updating, or the phone loses its connection until you do.
 - **Taskbar pin.** On the one upgrade checked (0.1.6803 to 0.1.6804 on Windows 11) the Start menu, desktop and taskbar shortcuts all came out renamed and pointing at the new program. The installer has no step of its own for taskbar pins, so if yours stops working, unpin it and pin Promptician again.
 
+## Windows development
+
+Windows and WSL share the same dependencies. During installation, [the prepare step](fork/windows-ripgrep.mjs) points the PowerShell and Command Prompt launchers for ripgrep at Cursor's Windows executable and leaves the Linux shell launcher alone. If an install skipped scripts, run `node fork/windows-ripgrep.mjs` from the workspace root before using `rg`.
+
 ## How updates work
 
 The [Fork sync and build](.github/workflows/fork-build.yml) workflow runs every four hours:
