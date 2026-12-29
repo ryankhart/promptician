@@ -262,11 +262,19 @@ export function useComposerChrome() {
   const sidebarWorkspaceTabs = useSidebarWorkspaceTabs();
   const deviceType = useDeviceType();
   const usesLargeControls = sidebarWorkspaceTabs === "picker" || deviceType === "pad";
+  const androidRegularPill = Platform.OS === "android" && !usesLargeControls;
   return {
     usesLargeControls,
     controlSize: usesLargeControls ? ("large" as const) : ("regular" as const),
     borderRadius: usesLargeControls ? 31 : 27,
-    paddingVertical: usesLargeControls ? 9 : floatingSidebarComposer ? 6 : 2,
+    paddingVertical: usesLargeControls
+      ? 9
+      : floatingSidebarComposer
+        ? 6
+        : androidRegularPill
+          ? 4
+          : 2,
+    paddingHorizontal: androidRegularPill ? 4 : 0,
   };
 }
 

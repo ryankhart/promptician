@@ -277,6 +277,7 @@ export function IssueCommentComposer(props: {
             borderRadius: chrome.borderRadius,
             borderCurve: "circular",
             overflow: "hidden",
+            paddingHorizontal: chrome.paddingHorizontal,
             paddingVertical: chrome.paddingVertical,
           }}
         >

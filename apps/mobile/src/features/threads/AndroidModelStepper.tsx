@@ -15,11 +15,41 @@ import { useMemo } from "react";
 import { useGT } from "gt-react-native";
 import { Pressable, View } from "react-native";
 import { AppText } from "../../components/ui/AppText";
-import { IconButton } from "../../components/ui/IconButton";
+import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
 import { Menu } from "../../components/ui/Menu";
+import { useAndroidControlSizing } from "../../components/ui/useAndroidControlSizing";
 import type { ModelOption } from "../../lib/modelOptions";
 import { resolveProviderOptionDescriptors } from "../../lib/providerOptions";
 import { withRememberedModelOptions } from "../../state/use-model-option-memory";
+
+function StepperIconButton(props: {
+  readonly icon: AppSymbolName;
+  readonly accessibilityLabel: string;
+  readonly disabled: boolean;
+  readonly iconSize: number;
+  readonly onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityLabel={props.accessibilityLabel}
+      accessibilityRole="button"
+      accessibilityState={{ disabled: props.disabled }}
+      disabled={props.disabled}
+      hitSlop={4}
+      onPress={props.onPress}
+      className="h-[42px] w-[38px] items-center justify-center rounded-full active:opacity-60"
+      style={{ opacity: props.disabled ? 0.35 : 1 }}
+    >
+      <SymbolView
+        name={props.icon}
+        size={props.iconSize}
+        weight="medium"
+        tintColorClassName={props.disabled ? "accent-icon-subtle" : "accent-foreground"}
+        type="monochrome"
+      />
+    </Pressable>
+  );
+}
 
 function modelName(slug: string, fallback: string) {
   const codename =
@@ -85,10 +115,17 @@ export function AndroidModelStepper(props: {
     const change = getTraitSelectChange({ ...traits, descriptors }, effort, props.prompt, next.id);
     if (change) props.onSelect(current, { ...selection, options: change.modelOptions ?? [] });
   };
+  const { scale } = useAndroidControlSizing();
+  const hasStepper = Boolean(effort && options.length > 1);
+  const stepperIconSize = Math.min(20, Math.round(17 * scale));
   const settings = gt`Model and reasoning settings`;
   const button = (
     <Pressable
-      className="h-[44px] w-[102px] items-center justify-center"
+      className={
+        hasStepper
+          ? "h-[42px] min-w-[84px] max-w-[112px] items-center justify-center px-1"
+          : "h-[42px] min-w-[84px] max-w-[136px] items-center justify-center px-4"
+      }
       accessibilityRole="button"
       accessibilityLabel={[settings, label, level].filter(Boolean).join(", ")}
       onPress={props.onSettings}
@@ -97,7 +134,7 @@ export function AndroidModelStepper(props: {
         numberOfLines={1}
         adjustsFontSizeToFit
         minimumFontScale={0.8}
-        className="text-sm font-t3-semibold text-foreground"
+        className="text-sm font-t3-semibold leading-tight text-foreground"
       >
         {label}
       </AppText>
@@ -106,7 +143,7 @@ export function AndroidModelStepper(props: {
           accessibilityLiveRegion="polite"
           numberOfLines={1}
           adjustsFontSizeToFit
-          className="text-xs font-t3-medium text-primary"
+          className="text-xs font-t3-medium leading-tight text-primary"
         >
           {level}
         </AppText>
@@ -115,12 +152,19 @@ export function AndroidModelStepper(props: {
   );
   const canStep = !props.disabled && !controlled && index >= 0;
   return (
-    <View className="flex-row items-center rounded-2xl bg-primary/15">
-      {effort && options.length > 1 ? (
-        <IconButton
+    <View
+      className={
+        hasStepper
+          ? "h-[44px] flex-row items-center rounded-full border border-primary/30 bg-primary/15 px-1"
+          : "h-[44px] flex-row items-center rounded-full border border-primary/30 bg-primary/15"
+      }
+    >
+      {hasStepper && effort ? (
+        <StepperIconButton
           icon="minus"
           accessibilityLabel={gt`Decrease ${{ label: effort.label }}`}
           disabled={!canStep || index === 0}
+          iconSize={stepperIconSize}
           onPress={() => step(-1)}
         />
       ) : null}
@@ -149,11 +193,12 @@ export function AndroidModelStepper(props: {
           <View pointerEvents="none">{button}</View>
         </Menu>
       )}
-      {effort && options.length > 1 ? (
-        <IconButton
+      {hasStepper && effort ? (
+        <StepperIconButton
           icon="plus"
           accessibilityLabel={gt`Increase ${{ label: effort.label }}`}
           disabled={!canStep || index === options.length - 1}
+          iconSize={stepperIconSize}
           onPress={() => step(1)}
         />
       ) : null}

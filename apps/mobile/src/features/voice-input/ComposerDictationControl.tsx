@@ -407,7 +407,8 @@ function VoiceActionButton({
   const loading = props.loading === true;
   const touchIcon = useRef<AppSymbolName | null>(null);
   const large = props.size === "large";
-  const circleSize = Math.round((large ? 44 : 30) * scale);
+  const androidRegular = Platform.OS === "android" && !large;
+  const circleSize = androidRegular ? 40 : Math.round((large ? 44 : 30) * scale);
   const iconSize = Math.round(
     (variant === "primary" ? (large ? 20 : 16) : large ? 24 : 20) * scale,
   );
@@ -422,7 +423,10 @@ function VoiceActionButton({
       accessibilityRole="button"
       accessibilityState={{ busy: props.loading, disabled: props.disabled && !loading }}
       className={cn(
-        "size-[44px] shrink-0 items-center justify-center",
+        androidRegular && variant === "plain" && props.icon === "mic"
+          ? "h-[44px] w-[40px]"
+          : "size-[44px]",
+        "shrink-0 items-center justify-center",
         !props.disabled && "active:opacity-70",
       )}
       accessibilityActions={
@@ -453,7 +457,7 @@ function VoiceActionButton({
       <View
         className={cn(
           "items-center justify-center",
-          variant === "primary" ? "rounded-full bg-subtle" : "size-[44px]",
+          variant === "primary" ? "rounded-full bg-subtle" : "size-full",
         )}
         style={variant === "primary" ? { width: circleSize, height: circleSize } : undefined}
       >
@@ -504,7 +508,10 @@ function VoiceLabelButton(props: {
       <View
         className="items-center justify-center rounded-full border border-border"
         style={{
-          height: Math.round((props.size === "large" ? 44 : 30) * scale),
+          height:
+            Platform.OS === "android" && props.size !== "large"
+              ? 40
+              : Math.round((props.size === "large" ? 44 : 30) * scale),
           paddingHorizontal: Math.round(13 * scale),
         }}
       >

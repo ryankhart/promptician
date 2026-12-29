@@ -48,6 +48,8 @@ export function ComposerInlineControl(props: {
   readonly static?: boolean;
   readonly chevronDirection?: "down" | "right";
   readonly showChevron?: boolean;
+  /** Fills a standalone pill container with balanced horizontal padding. */
+  readonly pill?: boolean;
 }) {
   const { scale, smallIconSize } = useAndroidControlSizing();
   const reducedMotion = useReducedMotion();
@@ -68,7 +70,14 @@ export function ComposerInlineControl(props: {
         accessibilityState={
           props.static ? undefined : { disabled: props.disabled, selected: props.selected }
         }
-        className="h-[44px] flex-row items-center gap-2 rounded-xl px-2 active:bg-subtle"
+        className={cn(
+          "flex-row items-center gap-2 active:bg-subtle",
+          props.pill
+            ? props.icon || props.renderIcon
+              ? "h-[42px] rounded-full pl-3.5 pr-4"
+              : "h-[42px] rounded-full px-4"
+            : "h-[44px] rounded-xl px-2",
+        )}
         disabled={props.disabled || props.static}
         onPress={props.onPress}
         style={{ opacity: props.disabled ? 0.45 : 1 }}
@@ -300,7 +309,10 @@ export function ComposerActionButton(props: {
   readonly onTouchStart?: PressableProps["onTouchStart"];
 }) {
   const { scale, smallIconSize } = useAndroidControlSizing();
-  const circleSize = Math.round((props.size === "large" ? 44 : 30) * scale);
+  const circleSize =
+    Platform.OS === "android" && props.size !== "large"
+      ? 40
+      : Math.round((props.size === "large" ? 44 : 30) * scale);
   const { themeId } = useAppearancePreferences();
   const experimental_backgroundImage =
     themeId === DEFAULT_MOBILE_THEME_ID && !props.disabled && props.variant !== "danger"
@@ -328,7 +340,7 @@ export function ComposerActionButton(props: {
           className={cn(
             "items-center justify-center rounded-full",
             props.variant === "danger"
-              ? "bg-danger"
+              ? "border border-danger-border bg-danger"
               : props.disabled
                 ? "bg-foreground/12"
                 : "bg-primary",
@@ -368,7 +380,7 @@ export function ComposerActionButton(props: {
         className={cn(
           "items-center justify-center rounded-full",
           props.variant === "danger"
-            ? "bg-danger"
+            ? "border border-danger-border bg-danger"
             : props.disabled
               ? "bg-foreground/12"
               : "bg-primary",
@@ -382,7 +394,7 @@ export function ComposerActionButton(props: {
         >
           <SymbolView
             name={props.icon}
-            size={props.size === "large" ? Math.round(20 * scale) : smallIconSize}
+            size={props.size === "large" ? Math.round(20 * scale) : Math.min(20, smallIconSize)}
             weight="semibold"
             tintColorClassName={
               props.variant === "danger"

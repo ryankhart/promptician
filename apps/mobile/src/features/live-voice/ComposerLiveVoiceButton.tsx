@@ -1,6 +1,6 @@
 import * as Haptics from "expo-haptics";
 import { useGT } from "gt-react-native";
-import { Pressable, View } from "react-native";
+import { Platform, Pressable, View } from "react-native";
 import { useResolveClassNames } from "uniwind";
 
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
@@ -46,7 +46,8 @@ export function ComposerLiveVoiceButton(props: {
         props.onPress();
       }}
       className={cn(
-        "size-[44px] shrink-0 items-center justify-center",
+        Platform.OS === "android" && !large ? "mr-0.5 h-[44px] w-[40px]" : "size-[44px]",
+        "shrink-0 items-center justify-center",
         !props.disabled && !loading && "active:opacity-70",
       )}
       style={{ opacity: props.disabled && !loading ? 0.38 : 1 }}
@@ -56,8 +57,10 @@ export function ComposerLiveVoiceButton(props: {
         style={
           active
             ? {
-                width: Math.round((large ? 36 : 30) * scale),
-                height: Math.round((large ? 36 : 30) * scale),
+                width:
+                  Platform.OS === "android" && !large ? 36 : Math.round((large ? 36 : 30) * scale),
+                height:
+                  Platform.OS === "android" && !large ? 36 : Math.round((large ? 36 : 30) * scale),
                 backgroundColor: "#34D399",
               }
             : undefined

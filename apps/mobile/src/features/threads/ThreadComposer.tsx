@@ -733,7 +733,11 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     draftMessage.length === 0 ? (props.promptSuggestion ?? null) : null;
   const editorPlaceholder = offeredPromptSuggestion ?? props.placeholder;
   const editorPlaceholderHint = offeredPromptSuggestion === null ? undefined : gt`Space to use`;
-  const { usesLargeControls, paddingVertical: surfacePaddingVertical } = useComposerChrome();
+  const {
+    usesLargeControls,
+    paddingVertical: surfacePaddingVertical,
+    paddingHorizontal: surfacePaddingHorizontal,
+  } = useComposerChrome();
   const showsCommandMenu =
     !isEditorLocked &&
     composerMenu.trigger !== null &&
@@ -1181,6 +1185,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
         size={usesLargeControls ? "large" : "regular"}
         icon="arrow.down.right.and.arrow.up.left"
         label={compactTokens}
+        pill={Platform.OS === "android"}
         selected={!compactBeforeSend.keepFullHistory}
         showChevron={false}
         disabled={!props.canOperateThread}
@@ -1302,19 +1307,22 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
         <TalkModeBar seatKey={composerOwnerKey} draftKey={composerDraftKey} />
 
         {Platform.OS === "android" && !isVoiceInputPresented ? (
-          <View className="mb-1 flex-row items-center gap-1">
+          <View className="mb-2 flex-row items-center gap-2">
             <ComposerToolbarScroller
               fadeOpaque={composerPanel}
               fadeTransparent={themeColorWithAlpha(composerPanel, 0)}
             >
               {compactControl ? (
-                <View className="rounded-full bg-subtle">{compactControl}</View>
+                <View className="h-[44px] justify-center overflow-hidden rounded-full border border-composer-border bg-subtle">
+                  {compactControl}
+                </View>
               ) : null}
               {usageLimitsOffered ? (
-                <View className="rounded-full bg-subtle">
+                <View className="h-[44px] justify-center overflow-hidden rounded-full border border-composer-border bg-subtle">
                   <ComposerInlineControl
                     icon="chart.bar.xaxis"
                     label={gt`Usage limits`}
+                    pill
                     showChevron={false}
                     onPress={openUsageLimits}
                   />
@@ -1367,6 +1375,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
             borderRadius: usesLargeControls ? 31 : 27,
             borderCurve: "circular",
             overflow: "hidden",
+            paddingHorizontal: surfacePaddingHorizontal,
             paddingVertical: surfacePaddingVertical,
           }}
         >
@@ -1704,7 +1713,12 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
             collapsable={false}
             importantForAccessibility={isToolbarVisible ? "auto" : "no-hide-descendants"}
             pointerEvents={isToolbarVisible ? "auto" : "none"}
-            style={{ position: "absolute", bottom: surfacePaddingVertical, left: 0, right: 0 }}
+            style={{
+              position: "absolute",
+              bottom: surfacePaddingVertical,
+              left: surfacePaddingHorizontal,
+              right: surfacePaddingHorizontal,
+            }}
           >
             <ComposerDictationToolbar
               showsDictation={isVoiceInputPresented}
