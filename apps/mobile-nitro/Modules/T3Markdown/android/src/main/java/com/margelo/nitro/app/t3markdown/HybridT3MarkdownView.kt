@@ -444,7 +444,7 @@ private constructor(
           PorterDuffColorFilter(it, PorterDuff.Mode.SRC_IN)
         },
         pill = pill?.let {
-          LinkPill(it.optString("label"), it.optDouble("paddingHorizontal", 5.0).toFloat())
+          LinkPill(it.optString("label"), it.optDouble("paddingHorizontal", 5.0).toFloat(), it.optBoolean("badge"))
         },
       )
     }
@@ -1637,6 +1637,7 @@ private constructor(
             icon,
             variant.iconTint,
             pill.padHDp * context.density,
+            if (pill.badge) context.density else 0f,
           ),
           start,
           sb.length,
@@ -2021,7 +2022,7 @@ private constructor(
   }
 }
 
-internal class LinkPill(val label: String, val padHDp: Float)
+internal class LinkPill(val label: String, val padHDp: Float, val badge: Boolean)
 
 internal data class LinkMenuItem(val id: String, val label: String, val disabled: Boolean)
 
@@ -2166,6 +2167,7 @@ internal class MarkdownPillLinkSpan(
   private val icon: Bitmap?,
   private val iconTint: ColorFilter?,
   private val padHPx: Float,
+  private val borderPx: Float,
 ) : ReplacementSpan() {
   private val textPaint = TextPaint(Paint.ANTI_ALIAS_FLAG)
 
@@ -2204,6 +2206,20 @@ internal class MarkdownPillLinkSpan(
     paint: Paint,
   ) {
     val labelPaint = labelPaint(paint)
+    if (borderPx > 0f) {
+      val radius = 6f * borderPx
+      val right = x + getSize(paint, text, start, end, null)
+      val upper = y + labelPaint.ascent() - borderPx
+      val lower = y + labelPaint.descent() + borderPx
+      labelPaint.alpha = 41
+      canvas.drawRoundRect(x, upper, right, lower, radius, radius, labelPaint)
+      labelPaint.style = Paint.Style.STROKE
+      labelPaint.strokeWidth = borderPx
+      labelPaint.alpha = 115
+      canvas.drawRoundRect(x, upper, right, lower, radius, radius, labelPaint)
+      labelPaint.style = Paint.Style.FILL
+      labelPaint.color = color
+    }
     var left = x + padHPx
     if (icon != null) {
       drawLinkIcon(canvas, icon, iconTint, left, y.toFloat(), labelPaint)

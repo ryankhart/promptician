@@ -198,6 +198,11 @@ function fileLinkPathKey(path: string): string {
   return isPosixAbsolutePath(path) ? path : path.replaceAll("\\", "/");
 }
 
+export function skillFileName(path: string): string | undefined {
+  const name = /(?:^|\/)([^/]+)\/SKILL\.md$/.exec(fileLinkPathKey(path))?.[1];
+  return name === "." || name === ".." || name?.endsWith(":") ? undefined : name;
+}
+
 function pathParentSegments(pathKey: string): string[] {
   const segments = pathKey.split("/").filter((segment) => segment.length > 0);
   return segments.slice(0, -1);
@@ -211,7 +216,9 @@ export function buildFileLinkParentSuffixByPath(
     const pathKey = fileLinkPathKey(filePath);
     const pathSegments = pathKey.split("/").filter((segment) => segment.length > 0);
     // Group by the composed name the label shows, so NFC and NFD spellings get suffixes.
-    const basename = pathSegments[pathSegments.length - 1]?.normalize("NFC");
+    const basename = (skillFileName(pathKey) ?? pathSegments[pathSegments.length - 1])?.normalize(
+      "NFC",
+    );
     if (!basename) continue;
     const group = groups.get(basename) ?? new Set<string>();
     group.add(pathKey);
@@ -261,7 +268,7 @@ export function fileLinkLabel(
   const suffix = parentSuffixByPath.get(fileLinkPathKey(file.path));
   return (
     [
-      fileBasename(file.path),
+      skillFileName(file.path) ?? fileBasename(file.path),
       suffix,
       file.line
         ? `L${file.line}${file.endLine ? `–${file.endLine}` : file.column ? `:C${file.column}` : ""}`

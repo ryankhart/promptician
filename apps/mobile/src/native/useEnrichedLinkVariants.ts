@@ -1,3 +1,4 @@
+import { skillFileName } from "@t3tools/shared/fileLinks";
 import { modelChipIcon } from "../lib/contextChipIconSource";
 import { useMemo } from "react";
 import {
@@ -66,6 +67,14 @@ export function withChipIcon(
     : customization;
 }
 
+function skillBadge(label: string): MarkdownLinkCustomization {
+  return {
+    label,
+    icon: CONTEXT_CHIP_ICON_SOURCES.skill,
+    chip: { accent: "#9871df", tintsIcon: true, skillBadge: true },
+  };
+}
+
 function presentation(
   url: string,
   props: Pick<
@@ -104,12 +113,14 @@ function presentation(
     };
   }
   const link = resolveMarkdownLinkPresentation(url);
-  if (link.kind === "file" && props.localFileLinks !== false)
+  if (link.kind === "file" && props.localFileLinks !== false) {
+    if (skillFileName(link.path)) return skillBadge(link.label);
     return {
       label: link.label,
       icon: markdownFileIconSource(link.icon),
       chip: { accent: contextChipPresentation("mention").accent, tintsIcon: false },
     };
+  }
   const icon = link.kind === "external" ? markdownLinkIcon(link.host) : null;
   return icon
     ? {
@@ -141,15 +152,18 @@ export function useEnrichedLinkVariants(
       if (byUrl.has(url)) continue;
       const label = fileHrefs.has(url) ? fileEmbedLabel?.(url, false) : null;
       const link = label ? resolveMarkdownLinkPresentation(url) : null;
-      const value = label
-        ? {
-            label,
-            color: textStyle.fileTextColor,
-            icon: markdownFileIconSource(
-              link?.kind === "file" ? link.icon : resolveMarkdownFileIcon(label),
-            ),
-          }
-        : presentation(url, { linkCustomization, skills, models, textStyle, localFileLinks });
+      const value =
+        link?.kind === "file" && skillFileName(link.path)
+          ? skillBadge(link.label)
+          : label
+            ? {
+                label,
+                color: textStyle.fileTextColor,
+                icon: markdownFileIconSource(
+                  link?.kind === "file" ? link.icon : resolveMarkdownFileIcon(label),
+                ),
+              }
+            : presentation(url, { linkCustomization, skills, models, textStyle, localFileLinks });
       if (value) byUrl.set(url, value);
     }
     return byUrl;
@@ -196,6 +210,7 @@ export function useEnrichedLinkVariants(
         [...links].map(([url, link]) => {
           const chipForeground = chipForegrounds.get(url);
           const icon = icons.get(url);
+          const badge = link.chip?.skillBadge;
           const inlineIconUri = link.label === undefined && icon?.iconUri;
           return [
             enrichedLinkVariantPattern(url),
@@ -204,8 +219,8 @@ export function useEnrichedLinkVariants(
                 ? { inlineIcon: { iconUri: inlineIconUri, iconTintColor: icon.iconTintColor } }
                 : {
                     pill: {
-                      borderColor: "transparent",
-                      borderWidth: 0,
+                      borderColor: badge ? "rgba(152,113,223,0.45)" : "transparent",
+                      borderWidth: badge ? 1 : 0,
                       borderRadius: 6,
                       paddingHorizontal: 5,
                       paddingVertical: 2,
@@ -214,7 +229,7 @@ export function useEnrichedLinkVariants(
               fontFamily: chipForeground ? fontFamilies.medium : textStyle.fontFamily,
               color: chipForeground ?? link.color ?? textStyle.fileTextColor,
               underline: false,
-              backgroundColor: "transparent",
+              backgroundColor: badge ? "rgba(152,113,223,0.16)" : "transparent",
             },
           ];
         }),

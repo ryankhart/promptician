@@ -18,6 +18,9 @@ import {
 describe("isMarkdownFileLinkLabel", () => {
   // regression: #15509 descriptive labels are not mistaken for the linked file name
   it.each([
+    ["$review", "/skills/review/SKILL.md", true],
+    ["review", "/skills/review/SKILL.md", true],
+    ["read the instructions", "/skills/review/SKILL.md", false],
     ["validates the input", "/repo/src/example.ts:12", false],
     ["example.ts:12", "/repo/src/example.ts:12", true],
   ])("classifies %s for %s", (label, href, expected) => {

@@ -32,6 +32,13 @@ describe("buildFileLinkParentSuffixByPath", () => {
 
 describe("fileLinkLabelParts", () => {
   it.each([
+    {
+      file: { path: "C:\\skills\\my-skill\\SKILL.md", line: 5 },
+      folder: undefined,
+      parts: ["my-skill", "5"],
+    },
+    { file: { path: "/skills/review/SKILL.md" }, folder: undefined, parts: ["review"] },
+    { file: { path: "./SKILL.md" }, folder: undefined, parts: ["SKILL.md"] },
     { file: { path: "/repo/src/app.ts" }, folder: undefined, parts: ["app.ts"] },
     { file: { path: "/repo/src/app.ts", line: 12 }, folder: "repo/src", parts: ["app.ts", "12"] },
     {

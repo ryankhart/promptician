@@ -68,7 +68,11 @@ export interface MarkdownLinkCustomization {
   readonly color?: string;
   readonly label?: string;
   readonly icon?: import("react-native").ImageSourcePropType;
-  readonly chip?: { readonly accent?: string; readonly tintsIcon: boolean };
+  readonly chip?: {
+    readonly accent?: string;
+    readonly skillBadge?: boolean;
+    readonly tintsIcon: boolean;
+  };
 }
 
 export interface SelectableMarkdownTextProps {

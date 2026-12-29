@@ -20,6 +20,7 @@ import {
   parseFileUrlHref,
   resolveMarkdownLinkPath,
   resolvePathLinkTarget,
+  skillFileName,
   splitFilePathPosition,
 } from "./fileLinks.ts";
 
@@ -506,6 +507,8 @@ export function isMarkdownFileLinkLabel(label: string, href: string): boolean {
   const normalize = (path: string) =>
     path.replaceAll("\\", "/").replace(/^\.\//, "").replace(/\/+$/, "");
   const trimmed = label.trim();
+  const skill = skillFileName(destination.path);
+  if (skill && (trimmed === skill || trimmed === "$" + skill)) return true;
   const isWindowsDestination = isWindowsAbsolutePath(destination.path);
   const destinationPath = isWindowsDestination
     ? normalize(destination.path).toLowerCase()

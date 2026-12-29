@@ -13,6 +13,8 @@ import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { ContextMenuSource } from "@t3tools/contracts/ipc";
 import { memo, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import { useGT, useMessages } from "gt-react";
+import { skillFileName } from "@t3tools/shared/fileLinks";
+import { SkillChipIcon } from "./SkillInlineText";
 import { FolderIcon } from "lucide-react";
 
 import { contextMenuSourceOf, openContextMenuFromKeyboard } from "../../contextMenuSource";
@@ -367,7 +369,8 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
     canOpenInBrowser,
     canOpenInPanel,
   });
-  const chipKind = documentChipKindForFileName(iconPath) ?? "mention";
+  const skill = skillFileName(iconPath);
+  const chipKind = skill ? "skill" : (documentChipKindForFileName(iconPath) ?? "mention");
   const handlePrimaryClick = (event: ReactMouseEvent<HTMLElement>) => {
     event.preventDefault();
     event.stopPropagation();
@@ -402,6 +405,7 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
     <ContextChip
       {...nativeDrag}
       kind={chipKind}
+      data-skill-file={skill ? "" : undefined}
       dir="ltr"
       render={<a href={href} />}
       className={MARKDOWN_FILE_LINK_CLASS_NAME}
@@ -414,7 +418,11 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
     >
       <FileTagChipContent
         icon={
-          isAppBundle ? <AppBundleIcon environmentId={environmentId} path={iconPath} /> : undefined
+          skill ? (
+            <SkillChipIcon />
+          ) : isAppBundle ? (
+            <AppBundleIcon environmentId={environmentId} path={iconPath} />
+          ) : undefined
         }
         path={iconPath}
         environmentId={environmentId}
@@ -426,6 +434,7 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
     <ContextChip
       {...nativeDrag}
       kind={chipKind}
+      data-skill-file={skill ? "" : undefined}
       dir="ltr"
       render={<button type="button" />}
       aria-label={gt`File options for ${{ label }}`}
@@ -439,7 +448,11 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
     >
       <FileTagChipContent
         icon={
-          isAppBundle ? <AppBundleIcon environmentId={environmentId} path={iconPath} /> : undefined
+          skill ? (
+            <SkillChipIcon />
+          ) : isAppBundle ? (
+            <AppBundleIcon environmentId={environmentId} path={iconPath} />
+          ) : undefined
         }
         path={iconPath}
         environmentId={environmentId}

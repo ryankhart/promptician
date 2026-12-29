@@ -2414,6 +2414,14 @@ code {
 /* Triple-click selection stops at block-level boxes, flex items included, so file chips in
    prose stay inline-level down to the icon and label. Chromium also stops it at
    draggable="true" (desktop native file drags) unless user-select is set back to text. */
+.chat-markdown-file-link[data-skill-file] {
+  color: light-dark(#6335a2, #decaff);
+  background: rgb(152 113 223 / 16%);
+  border: 1px solid rgb(152 113 223 / 45%);
+  border-radius: 6px;
+  padding-inline: 5px;
+}
+
 .chat-markdown-file-link {
   display: inline-block;
   user-select: text;
@@ -2429,6 +2437,7 @@ code {
   margin-inline-end: -0.15em;
 }
 
+.chat-markdown-file-link[data-skill-file] > .contents > svg,
 .chat-markdown-file-link > :is(svg, img) {
   display: inline;
   margin-inline-end: 0.2em;

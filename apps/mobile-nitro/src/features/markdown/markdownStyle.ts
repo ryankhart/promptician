@@ -58,13 +58,13 @@ function chipAccent(theme: Theme, accent: string): string {
   return themeAccentWithContrast(accent, surfaces, 5);
 }
 
-const fileLinkColors = new WeakMap<Theme, string>();
+const fileLinkColors = new WeakMap<Theme, { file: string; skill: string }>();
 
 /** The color file link pills take in `theme`. */
-export function fileLinkColor(theme: Theme): string {
+export function fileLinkColor(theme: Theme) {
   let color = fileLinkColors.get(theme);
   if (color === undefined) {
-    color = chipAccent(theme, FILE_LINK_ACCENT);
+    color = { file: chipAccent(theme, FILE_LINK_ACCENT), skill: chipAccent(theme, "#9871df") };
     fileLinkColors.set(theme, color);
   }
   return color;

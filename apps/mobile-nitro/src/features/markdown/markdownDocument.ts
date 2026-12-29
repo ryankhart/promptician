@@ -1,4 +1,4 @@
-import { fileLinkLabel } from "@t3tools/shared/fileLinks";
+import { fileLinkLabel, skillFileName } from "@t3tools/shared/fileLinks";
 import { markdownMathRanges, mayContainMath } from "@t3tools/shared/markdownMath";
 import { resolveMarkdownFileIcon } from "@t3tools/shared/markdownFileIcon";
 import {
@@ -37,6 +37,7 @@ export interface MarkdownLinkEntry {
   readonly iconTint?: string;
   readonly pill?: {
     readonly label: string;
+    readonly badge?: boolean;
     readonly radius: number;
     readonly paddingHorizontal: number;
     readonly paddingVertical: number;
@@ -280,16 +281,23 @@ const MAX_CACHED_LINK_ENTRIES = 2048;
 const fileLinksByColor = new Map<string, (markdown: string) => string>();
 
 /** One `linksJson` entry, or "" when `url` is not a file link. */
-function fileLinkEntryJson(url: string, fileColor: string): string {
+function fileLinkEntryJson(url: string, fileColor: string, skillColor: string): string {
   const href = normalizeMarkdownLinkDestination(url);
   const target =
     SCHEME.test(href) && !/^(?:file|sandbox):/i.test(href) ? null : parseMarkdownFileLink(href);
   if (target === null) return "";
+  const skill = skillFileName(target.path);
   const entry: MarkdownLinkEntry = {
     url,
-    color: fileColor,
-    icon: `file-icons/pierre_${resolveMarkdownFileIcon(target.path)}.png`,
-    pill: markdownLinkPill(fileLinkLabel(target, new Map())),
+    color: skill ? skillColor : fileColor,
+    ...(skill ? { iconTint: skillColor } : {}),
+    icon: skill
+      ? "context-chip-icons/skill.png"
+      : `file-icons/pierre_${resolveMarkdownFileIcon(target.path)}.png`,
+    pill: {
+      ...markdownLinkPill(fileLinkLabel(target, new Map())),
+      ...(skill ? { badge: true } : {}),
+    },
   };
   return JSON.stringify(entry);
 }
@@ -299,15 +307,20 @@ function fileLinkEntryJson(url: string, fileColor: string): string {
  * useEnrichedLinkVariants: the per-document `linksJson` of the native view. Source control host
  * links are style-wide variants (markdownStyle.ts), so they need nothing here.
  */
-export function markdownLinksJson(markdown: string, fileColor: string): string {
-  let compute = fileLinksByColor.get(fileColor);
+export function markdownLinksJson(
+  markdown: string,
+  fileColor: string,
+  skillColor = fileColor,
+): string {
+  const key = fileColor + ":" + skillColor;
+  let compute = fileLinksByColor.get(key);
   if (compute === undefined) {
     const entryByUrl = new Map<string, string>();
     const entryJson = (url: string) => {
       let entry = entryByUrl.get(url);
       if (entry === undefined) {
         if (entryByUrl.size >= MAX_CACHED_LINK_ENTRIES) entryByUrl.clear();
-        entry = fileLinkEntryJson(url, fileColor);
+        entry = fileLinkEntryJson(url, fileColor, skillColor);
         entryByUrl.set(url, entry);
       }
       return entry;
@@ -324,7 +337,7 @@ export function markdownLinksJson(markdown: string, fileColor: string): string {
       }
       return json;
     });
-    fileLinksByColor.set(fileColor, compute);
+    fileLinksByColor.set(key, compute);
   }
   return compute(markdown);
 }

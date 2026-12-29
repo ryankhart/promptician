@@ -143,8 +143,12 @@ static LinkVariantConfig *_Nullable T3LinkVariant(id value)
     pill.borderRadius = [pillValue[@"radius"] doubleValue];
     pill.paddingHorizontal = [pillValue[@"paddingHorizontal"] doubleValue];
     pill.paddingVertical = [pillValue[@"paddingVertical"] doubleValue];
-    pill.borderWidth = 0;
-    pill.borderColor = UIColor.clearColor;
+    BOOL badge = [pillValue[@"badge"] boolValue];
+    pill.borderWidth = badge ? 1 : 0;
+    pill.borderColor = badge ? [variant.color colorWithAlphaComponent:0.45] : UIColor.clearColor;
+    if (badge) {
+      variant.backgroundColor = [variant.color colorWithAlphaComponent:0.16];
+    }
     variant.pill = pill;
   } else if (icon.length > 0) {
     LinkInlineIconConfig *inlineIcon = [[LinkInlineIconConfig alloc] init];
