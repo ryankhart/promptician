@@ -5,6 +5,9 @@ import {
   type SpeechSynthesisWord,
 } from "@t3tools/contracts/readAloud";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import { readAloudSentenceEnds } from "@t3tools/shared/read-aloud";
+import * as Deferred from "effect/Deferred";
+import * as Scope from "effect/Scope";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -36,13 +39,21 @@ async def main():
         for voice in await edge_tts.list_voices():
             emit({"n": voice["ShortName"], "l": voice["Locale"], "f": voice.get("FriendlyName", "")})
         return
-    text = sys.stdin.buffer.read().decode("utf-8")
-    speech = edge_tts.Communicate(text, sys.argv[2], rate=sys.argv[3], boundary="WordBoundary")
-    async for chunk in speech.stream():
-        if chunk["type"] == "audio":
-            emit({"a": base64.b64encode(chunk["data"]).decode("ascii")})
-        elif chunk["type"] == "WordBoundary":
-            emit({"w": chunk["text"], "o": chunk["offset"], "d": chunk["duration"]})
+    payload = sys.stdin.buffer.read()
+    if not payload:
+        return
+    voice, rate, passages = json.loads(payload)
+    audio_bytes = 0
+    for text in passages:
+        # edge-tts sends 48 kbit/s CBR MP3. Keep word times on the concatenated stream.
+        ticks = audio_bytes * 10_000_000 // 6000
+        speech = edge_tts.Communicate(text, voice, rate=rate, boundary="WordBoundary")
+        async for chunk in speech.stream():
+            if chunk["type"] == "audio":
+                audio_bytes += len(chunk["data"])
+                emit({"a": base64.b64encode(chunk["data"]).decode("ascii")})
+            elif chunk["type"] == "WordBoundary":
+                emit({"w": chunk["text"], "o": ticks + chunk["offset"], "d": chunk["duration"]})
 
 asyncio.run(main())
 `;
@@ -60,6 +71,9 @@ const EdgeLine = Schema.Union([
   Schema.Struct({ a: Schema.String }),
   Schema.Struct({ w: Schema.String, o: Schema.Finite, d: Schema.Finite }),
 ]);
+const encodeSpeech = Schema.encodeEffect(
+  Schema.fromJsonString(Schema.Tuple([Schema.String, Schema.String, Schema.Array(Schema.String)])),
+);
 const decodeVoice = Schema.decodeUnknownEffect(Schema.fromJsonString(EdgeVoice));
 const decodeLine = Schema.decodeUnknownEffect(Schema.fromJsonString(EdgeLine));
 const isSynthesisError = Schema.is(SpeechSynthesisError);
@@ -151,6 +165,16 @@ export const edgeWordPlacer = (text: string) => {
   };
 };
 
+// Give the next request enough playback runway, and never split the selected sentence.
+export function edgePassages(text: string, from = 0) {
+  if (text.length <= from + 350) return [text];
+  const ends = readAloudSentenceEnds(text);
+  const first = ends.find((end) => end >= from + 100);
+  if (!first || first === text.length) return [text];
+  const second = ends.find((end) => end >= first + 600) ?? text.length;
+  return [text.slice(0, first), text.slice(first, second), text.slice(second)].filter(Boolean);
+}
+
 const edgePythonCandidates = (
   env: NodeJS.ProcessEnv,
   home: string,
@@ -206,11 +230,11 @@ export const layer = Layer.effect(
 
     const run = Effect.fn("EdgeSpeech.run")(function* (
       args: ReadonlyArray<string>,
-      input?: string,
+      input?: Stream.Stream<Uint8Array>,
     ) {
       const child = yield* spawner.spawn(
         ChildProcess.make(yield* python, ["-I", "-c", SCRIPT, ...args], {
-          stdin: input === undefined ? "ignore" : Stream.make(new TextEncoder().encode(input)),
+          stdin: input ?? "ignore",
           stdout: "pipe",
           stderr: "pipe",
           env: { PYTHONIOENCODING: "utf-8" },
@@ -264,11 +288,58 @@ export const layer = Layer.effect(
       })),
     );
 
+    // One idle interpreter when edge-tts is installed. Each read owns its process so cancellation can
+    // terminate a slow network request without affecting the next selection.
+    const owner = yield* Effect.scope;
+    const standby = Effect.gen(function* () {
+      const scope = yield* Scope.fork(owner);
+      const input = yield* Deferred.make<Uint8Array>();
+      const ready = yield* run(["speak"], Stream.fromEffect(Deferred.await(input))).pipe(
+        Scope.provide(scope),
+        Effect.forkIn(scope),
+      );
+      return { scope, input, ready };
+    });
+    let spare: Effect.Success<typeof standby> | undefined;
+    const replenish = Effect.uninterruptible(
+      Effect.gen(function* () {
+        if (spare) return;
+        const next = yield* standby;
+        if (spare) yield* Scope.close(next.scope, Exit.void);
+        else spare = next;
+      }),
+    );
+    if (yield* fileSystem.exists(yield* python).pipe(Effect.orElseSucceed(() => false))) {
+      yield* replenish;
+    }
+    const speak = Effect.fn("EdgeSpeech.speak")(function* (payload: Uint8Array) {
+      const worker = yield* Effect.acquireRelease(
+        Effect.sync(() => {
+          const current = spare;
+          spare = undefined;
+          return current;
+        }),
+        (current, exit) => (current ? Scope.close(current.scope, exit) : Effect.void),
+      );
+      if (!worker)
+        return yield* run(["speak"], Stream.make(payload)).pipe(Effect.ensuring(replenish));
+      yield* Deferred.succeed(worker.input, payload);
+      return yield* Fiber.join(worker.ready).pipe(Effect.ensuring(replenish));
+    });
+
     const stream = (request: SpeechSynthesisRequest) =>
       Stream.unwrap(
         Effect.gen(function* () {
           const voice = EDGE_VOICE_NAME.test(request.voice) ? request.voice : EDGE_DEFAULT_VOICE;
-          const spoken = yield* run(["speak", voice, edgeRate(request.speed)], request.text);
+          const spoken = yield* speak(
+            new TextEncoder().encode(
+              yield* encodeSpeech([
+                voice,
+                edgeRate(request.speed),
+                edgePassages(request.text, request.from),
+              ]),
+            ),
+          );
           const place = edgeWordPlacer(request.text);
           return lines(spoken).pipe(
             Stream.mapEffect((line) => decodeLine(line)),

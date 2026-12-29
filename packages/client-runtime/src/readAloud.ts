@@ -379,6 +379,10 @@ export function createEnvironmentReadAloud(options: {
     if (provider === "off") throw new Error("Enable read aloud in Settings → Voice.");
     if (provider === "system") throw new Error("System voices are read on this device.");
     const prepared = connected(settings.environmentId);
+    // Edge takes the voice and rate directly. Listing every language adds a network round trip.
+    if (provider === "edge") {
+      return { prepared, provider, model: settings.model, providerSpeed: true };
+    }
     let pending = catalogs.get(signal);
     if (!pending) {
       pending = options.run(getSpeechSynthesisModels(prepared, provider), signal);
@@ -388,12 +392,17 @@ export function createEnvironmentReadAloud(options: {
     signal.throwIfAborted();
     if (catalog.error) throw new Error(catalog.error);
     const model = settings.model || catalog.defaultModel;
-    return { prepared, provider, model, catalog };
+    return {
+      prepared,
+      provider,
+      model,
+      providerSpeed: speechSpeedAppliedByProvider(catalog, model),
+    };
   };
   return {
     usesPlayerSpeed: async (settings: ReadAloudSettings, signal: AbortSignal) => {
-      const { catalog, model } = await resolveModel(settings, signal);
-      return !speechSpeedAppliedByProvider(catalog, model);
+      const { providerSpeed } = await resolveModel(settings, signal);
+      return !providerSpeed;
     },
     warm: createReadAloudWarmup(async (environmentId, model) => {
       const prepared = options.connection(environmentId);
@@ -407,7 +416,7 @@ export function createEnvironmentReadAloud(options: {
       signal: AbortSignal,
       from: number | undefined,
     ) => {
-      const { prepared, provider, model, catalog } = await resolveModel(settings, signal);
+      const { prepared, provider, model, providerSpeed } = await resolveModel(settings, signal);
       signal.throwIfAborted();
       const { url, token } = await options.run(
         startSpeechSynthesis(prepared, provider, {
@@ -422,7 +431,7 @@ export function createEnvironmentReadAloud(options: {
       );
       signal.throwIfAborted();
       // Audio a provider already sped up plays at 1×; later speed changes are relative to it.
-      const synthesizedSpeed = speechSpeedAppliedByProvider(catalog, model) ? settings.speed : 1;
+      const synthesizedSpeed = providerSpeed ? settings.speed : 1;
       return {
         url,
         rate: (speed: number) => speed / synthesizedSpeed,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { edgeCatalog, edgeRate, edgeWordPlacer } from "./EdgeSpeech.ts";
+import { edgeCatalog, edgePassages, edgeRate, edgeWordPlacer } from "./EdgeSpeech.ts";
 
 describe("edgeRate", () => {
   it("turns a playback speed into an edge-tts rate", () => {
@@ -66,5 +66,19 @@ describe("edgeCatalog", () => {
       "en-US-AvaMultilingualNeural": "Ava Multilingual (United States)",
     });
     expect(english.recommended).toBe(true);
+  });
+});
+
+describe("edgePassages", () => {
+  it("keeps the selected word and its context together and preserves every following sentence", () => {
+    const sentence =
+      "The morning train was already crossing the valley when sunlight reached the station. ";
+    const text = sentence.repeat(70);
+    const from = sentence.length * 2 + 30;
+    const parts = edgePassages(text, from);
+    expect(parts[0]).toBe(sentence.repeat(4));
+    expect(parts).toHaveLength(3);
+    expect(parts.join("")).toBe(text);
+    expect(edgePassages(sentence)).toEqual([sentence]);
   });
 });
