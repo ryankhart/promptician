@@ -44,6 +44,12 @@ describe("toggleNextPromptInDraft", () => {
     ["keeps the person's trailing spaces", "A  \n\nB", "B", "A  "],
     ["removes a pick after Windows line endings", "A\r\n\r\nShip it", "Ship it", "A"],
     ["removes a first pick before Windows line endings", "Ship it\r\n\r\nA", "Ship it", "A"],
+    [
+      "matches a multiline pick pasted from Windows and preserves the next break",
+      "My notes\r\n\r\nReview\r\n\r\nRun checks\r\n\r\nEnd",
+      "Review\n\nRun checks",
+      "My notes\r\n\r\nEnd",
+    ],
     ["removes only the first of two copies", "B\n\nA\n\nB", "B", "A\n\nB"],
   ])("%s", (_name, draft, insertText, expected) => {
     expect(toggleNextPromptInDraft(draft, insertText)).toBe(expected);

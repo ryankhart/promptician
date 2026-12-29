@@ -91,7 +91,7 @@ On Android, scroll to the end of a long question to see the full **Submit answer
 
 ### Next-prompt buttons
 
-After a run, up to four buttons float above the message box with likely next messages. Click one to add it to your message, click another to add that too, and click again to take one back out. Nothing is sent until you press Send.
+After a run, up to four buttons float above the message box with likely next messages. Click one to add it to your message, click another to add that too, and click again to take one back out. This also works when you paste a multiline suggestion with Windows line breaks. Nothing is sent until you press Send.
 
 <p align="center">
   <img alt="Clicking next-prompt buttons adds each line to the message box, and clicking one again removes it" src="./.github/readme/fork/next-prompt-buttons.gif" width="760">

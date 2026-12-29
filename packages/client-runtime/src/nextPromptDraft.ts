@@ -23,7 +23,20 @@ function paragraphEnd(draft: string, end: number): number {
   if (draft[j] !== "\n") return -1;
   let k = j + 1;
   while (isBlank(draft[k])) k++;
-  return k === draft.length || draft[k] === "\n" ? j : -1;
+  if (k !== draft.length && draft[k] !== "\n") return -1;
+  // Leave the whole line ending in the draft when removing a middle pick.
+  return draft[j - 1] === "\r" ? j - 1 : j;
+}
+
+function matchParagraphEnd(draft: string, cursor: number, rest: readonly string[]): number {
+  for (const line of rest) {
+    if (draft[cursor] === "\r") cursor++;
+    if (draft[cursor] !== "\n") return -1;
+    cursor++;
+    if (!draft.startsWith(line, cursor)) return -1;
+    cursor += line.length;
+  }
+  return paragraphEnd(draft, cursor);
 }
 
 interface Pick {
@@ -34,9 +47,11 @@ interface Pick {
 function findPick(draft: string, insertText: string): Pick | null {
   const target = insertText.trim();
   if (target.length === 0) return null;
-  for (let at = draft.indexOf(target); at !== -1; at = draft.indexOf(target, at + 1)) {
+  // Compare lines without normalizing the draft: the offsets are used to splice the original.
+  const [first = "", ...rest] = target.split(/\r?\n/);
+  for (let at = draft.indexOf(first); at !== -1; at = draft.indexOf(first, at + 1)) {
     if (!startsParagraph(draft, at)) continue;
-    const end = paragraphEnd(draft, at + target.length);
+    const end = matchParagraphEnd(draft, at + first.length, rest);
     if (end !== -1) return { start: at, end };
   }
   return null;
