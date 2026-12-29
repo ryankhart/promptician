@@ -3006,14 +3006,13 @@ describe("MessagesTimeline prompt jump buttons", () => {
   it("walks back and forward one prompt per press", async () => {
     setup();
     const props = baseProps();
-    const onPromptEnd = vi.fn();
     const longAnswer = (index: number) =>
       Array.from({ length: 40 }, (_, line) => `Answer ${index} paragraph ${line}.`).join("\n\n");
     const entries = Array.from({ length: 4 }, (_, index) => [
       message(`Question ${index}`, {}, `user-${index}`),
       message(longAnswer(index), { role: "assistant" }, `assistant-${index}`),
     ]).flat();
-    await using screen = await renderTimeline(entries, { ...props, onPromptEnd });
+    await using screen = await renderTimeline(entries, { ...props, onPromptEnd: vi.fn() });
     const viewport = props.listRef.current!.getScrollableNode()!;
     // Both arrows remain visible. Count enabled directions.
     const shown = (name: string) =>
@@ -3073,8 +3072,6 @@ describe("MessagesTimeline prompt jump buttons", () => {
       );
     };
 
-    await userEvent.hover(mouseTarget("previous"));
-    await expect.element(page.getByText("Previous prompt", { exact: true })).toBeVisible();
     for (const index of [3, 2, 1, 0]) {
       await userEvent.click(mouseTarget("previous"));
       await expectPromptAtTop(index);
@@ -3085,8 +3082,6 @@ describe("MessagesTimeline prompt jump buttons", () => {
     expect(screen.button("Next prompt").getBoundingClientRect().left).toBe(nextLeft);
 
     phase = "forward";
-    await userEvent.hover(mouseTarget("next"));
-    await expect.element(page.getByText("Next prompt", { exact: true })).toBeVisible();
     for (const index of [1, 2, 3]) {
       await userEvent.click(mouseTarget("next"));
       await expectPromptAtTop(index);
@@ -3102,11 +3097,28 @@ describe("MessagesTimeline prompt jump buttons", () => {
     });
     await userEvent.click(mouseTarget("previous"));
     await expectPromptAtTop(2);
+  });
+
+  it("previews prompts and labels the rail controls on hover", async () => {
+    setup();
+    const props = baseProps();
+    const onPromptEnd = vi.fn();
+    const entries = Array.from({ length: 24 }, (_, index) => [
+      message(`Question ${index}`, {}, `user-${index}`),
+      message(`Answer ${index}`, { role: "assistant" }, `assistant-${index}`),
+    ]).flat();
+    await using screen = await renderTimeline(entries, { ...props, onPromptEnd });
+    const viewport = props.listRef.current!.getScrollableNode()!;
+    await vi.waitFor(() => expect(viewport.scrollTop).toBeGreaterThan(0));
+    await userEvent.hover(screen.button("Previous prompt"));
+    await expect.element(page.getByText("Previous prompt", { exact: true })).toBeVisible();
     const rail = screen.button(/^Jump to message/);
     await userEvent.hover(rail, { position: { x: 8, y: 1 } });
     await vi.waitFor(() => expect(rail.getAttribute("aria-label")).toContain("Question 0"));
     await userEvent.click(rail, { position: { x: 8, y: 1 } });
-    await expectPromptAtTop(0);
+    await vi.waitFor(() => expect(viewport.scrollTop).toBeLessThan(2));
+    await userEvent.hover(screen.button("Next prompt"));
+    await expect.element(page.getByText("Next prompt", { exact: true })).toBeVisible();
     const bottom = screen.button("Jump to bottom");
     await userEvent.hover(bottom);
     await expect.element(page.getByText("Jump to bottom", { exact: true })).toBeVisible();
