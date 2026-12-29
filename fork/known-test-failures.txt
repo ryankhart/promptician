@@ -32,3 +32,15 @@ fetched commit and remote PR base
 gets no worktree from a project's layout command
 approved layout command only when the thread that asked is in Full access
 does not load external resources or execute HTML from a formula
+# Windows runner symlink failure before the draft change (run 52593418806).
+Antigravity profile preparation links the user's global rule files and never replaces the profile's own
+# Reproduced on 8cf4354f542 on Windows: busy temp directory, case folding, POSIX SSH
+# fixtures, trailing space in a directory name and Git worktree path separators.
+pullCurrentBranch resolves a status waiter when Pull claims its queued fetch
+matches an ASCII query against accented and differently cased branches
+GitVcsDriver core integration structured errors names a refused key rather than an unreachable remote
+GitVcsDriver core integration structured errors names an untrusted host key rather than an unreachable remote
+GitVcsDriver core integration repository status commits selected files from a nested project directory
+GitVcsDriver core integration worktree operations removes its worktree and branch when cancelled before the claim (main)
+GitVcsDriver core integration worktree operations removes its worktree and branch when cancelled before the claim (linked)
+GitVcsDriver core integration worktree operations refuses to remove a worktree through a repository that does not own it
