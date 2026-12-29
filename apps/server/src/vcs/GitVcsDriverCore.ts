@@ -10345,10 +10345,26 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
     return base?.branchName ?? null;
   });
 
-  const readGitRefsSnapshot = Effect.fn("readGitRefsSnapshot")(function* (gitCommonDir: string) {
+  const readGitRefsSnapshot = Effect.fn("readGitRefsSnapshot")(function* (
+    gitCommonDir: string,
+    draftCurrent?: string | null,
+  ) {
     const fetchCwd =
       path.basename(gitCommonDir) === ".git" ? path.dirname(gitCommonDir) : gitCommonDir;
     const gitDirArgs = ["--git-dir", gitCommonDir] as const;
+    let patterns = ["refs/heads", "refs/remotes"];
+    if (draftCurrent !== undefined) {
+      const names = yield* listRemoteNames(fetchCwd, gitDirArgs);
+      const remote = names.includes("origin") ? "origin" : (names[0] ?? "origin");
+      const base = yield* resolveDefaultBranchName(fetchCwd, remote, gitDirArgs);
+      patterns = [
+        "refs/remotes/origin/HEAD",
+        ...(draftCurrent ? [`refs/heads/${draftCurrent}`] : []),
+        ...(base
+          ? [`refs/heads/${base}`, `refs/remotes/${remote}/${base}`, `refs/heads/${remote}/${base}`]
+          : []),
+      ];
+    }
     // Read occupancy first so a concurrent worktree addition changes the cached stamp.
     const worktrees = yield* Cache.get(worktreeBranchPathsCache, gitCommonDir);
     const [refsResult, remoteNamesResult] = yield* Effect.all(
@@ -10360,8 +10376,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
             ...gitDirArgs,
             "for-each-ref",
             "--format=%(refname)%09%(committerdate:unix)%09%(symref)%09%(upstream)",
-            "refs/heads",
-            "refs/remotes",
+            ...patterns,
           ],
           {
             timeoutMs: 30_000,
@@ -10637,22 +10652,29 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
 
       // Both caches outlive a checkout made outside T3 Code, so this checkout's branch is read
       // on every call and replaces whatever the cached snapshot claims for it.
-      const [snapshot, currentBranch] = yield* Effect.all(
-        [
-          resolveListRefsSnapshot(repositoryPaths.gitCommonDir, input.refresh === true),
-          Cache.get(
-            listRefsCurrentBranchCache,
-            new GitCurrentBranchCacheKey({
-              cwd: normalizeRepositoryPathsCacheKey(input.cwd),
-              physicalCwd: repositoryPaths.physicalCwd,
-              gitDir: repositoryPaths.gitDir,
-              gitCommonDir: repositoryPaths.gitCommonDir,
-              worktreeRoot: repositoryPaths.worktreeRoot,
-            }),
-          ).pipe(Effect.orElseSucceed(() => null)),
-        ],
-        { concurrency: 2 },
-      );
+      const readCurrent = Cache.get(
+        listRefsCurrentBranchCache,
+        new GitCurrentBranchCacheKey({
+          cwd: normalizeRepositoryPathsCacheKey(input.cwd),
+          physicalCwd: repositoryPaths.physicalCwd,
+          gitDir: repositoryPaths.gitDir,
+          gitCommonDir: repositoryPaths.gitCommonDir,
+          worktreeRoot: repositoryPaths.worktreeRoot,
+        }),
+      ).pipe(Effect.orElseSucceed(() => null));
+      const [snapshot, currentBranch] = yield* input.draftBaseOnly
+        ? Effect.gen(function* () {
+            const current = yield* readCurrent;
+            const partial = yield* readGitRefsSnapshot(repositoryPaths.gitCommonDir, current);
+            return [partial, current] as const;
+          })
+        : Effect.all(
+            [
+              resolveListRefsSnapshot(repositoryPaths.gitCommonDir, input.refresh === true),
+              readCurrent,
+            ],
+            { concurrency: 2 },
+          );
       const { worktreeRoot } = repositoryPaths;
       const views = snapshotRefViews(snapshot);
       // The snapshot misses a branch created outside T3 Code until it refreshes. An unborn HEAD

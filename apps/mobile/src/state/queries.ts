@@ -335,6 +335,7 @@ export function useThreadSearch(
 }
 
 export function useBranches(input: {
+  readonly draftBaseOnly?: boolean;
   readonly environmentId: EnvironmentId | null;
   readonly cwd: string | null;
   readonly query?: string | null;
@@ -346,6 +347,7 @@ export function useBranches(input: {
           environmentId: input.environmentId,
           input: {
             cwd: input.cwd,
+            ...(input.draftBaseOnly ? { draftBaseOnly: true } : {}),
             ...(query.length > 0 ? { query } : {}),
             limit: VCS_REF_LIST_LIMIT,
           },

@@ -397,12 +397,24 @@ export function NewTaskFlowProvider(
       : null,
   );
   const currentCheckoutBranchName = projectGitStatus.data?.refName ?? null;
-  // The unfiltered ref list also provides repository capability while offline.
-  const projectBranches = useBranches({
+  const branchState = usePaginatedBranches({
     environmentId: selectedProject?.environmentId ?? null,
     cwd: selectedProject?.workspaceRoot || null,
   });
-  const knownIsGitRepo = projectGitStatus.data?.isRepo ?? projectBranches.data?.isRepo ?? null;
+  const draftBase = useBranches({
+    environmentId: selectedProject?.environmentId ?? null,
+    cwd:
+      props.active !== false &&
+      branchState.data === null &&
+      (selectedProjectDraft.workspaceSelection?.mode ?? projectDefaults.defaultWorkspaceMode) ===
+        "worktree" &&
+      (!selectedProjectDraft.workspaceSelection?.branch || projectGitStatus.data === null)
+        ? selectedProject?.workspaceRoot || null
+        : null,
+    draftBaseOnly: true,
+  });
+  const knownIsGitRepo =
+    projectGitStatus.data?.isRepo ?? branchState.data?.isRepo ?? draftBase.data?.isRepo ?? null;
   const isGitRepo = knownIsGitRepo ?? true;
   const {
     choices: worktreeRepositoryChoices,
@@ -412,12 +424,8 @@ export function NewTaskFlowProvider(
   const projectSettings = projectDefaults.projectSettings;
   const canChooseWorkspace = !isScratchDraft;
   const defaultWorkspaceMode: WorkspaceMode = projectDefaults.defaultWorkspaceMode;
-  const branchState = usePaginatedBranches({
-    environmentId: selectedProject?.environmentId ?? null,
-    cwd: selectedProject?.workspaceRoot || null,
-  });
-  const branchesLoading = branchState.isPending && branchState.data === null;
-  const allBranchRefs = branchState.refs;
+  const branchesLoading = branchState.isPending && branchState.data === null && !draftBase.data;
+  const allBranchRefs = branchState.data?.refs ?? draftBase.data?.refs ?? branchState.refs;
   const availableBranches = Function.pipe(
     allBranchRefs,
     Arr.filter((branch) => !branch.isRemote),

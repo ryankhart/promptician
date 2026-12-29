@@ -149,7 +149,7 @@ export function useNewChatContext(draft: NewChatDraft) {
   const scratchOffered = (config?.scratchWorkspaceRoot ?? null) !== null;
   const scratchReady = scratchOffered && target?.connected === true;
 
-  const branchesResult = useAtomValue(
+  const fullList = useAtomValue(
     environmentId !== null && project !== null && !isScratchDraft && project.workspaceRoot !== ""
       ? vcsEnvironment.listRefs({
           environmentId,
@@ -157,6 +157,20 @@ export function useNewChatContext(draft: NewChatDraft) {
         })
       : NO_RESULT,
   );
+  const draftBase = useAtomValue(
+    environmentId !== null &&
+      project !== null &&
+      !isScratchDraft &&
+      project.workspaceRoot !== "" &&
+      fullList._tag !== "Success"
+      ? vcsEnvironment.listRefs({
+          environmentId,
+          input: { cwd: project.workspaceRoot, draftBaseOnly: true, limit: 100 },
+        })
+      : NO_RESULT,
+  );
+  const branchesResult =
+    fullList._tag !== "Success" && draftBase._tag === "Success" ? draftBase : fullList;
   const branchList = AsyncResult.getOrElse(branchesResult, () => null);
   const isGitRepo = !isScratchDraft && (branchList?.isRepo ?? false);
   const currentBranch =

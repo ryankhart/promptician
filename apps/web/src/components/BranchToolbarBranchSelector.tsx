@@ -702,9 +702,17 @@ export function BranchToolbarBranchSelector({
     });
   };
 
-  const worktreeBaseBranchCandidate = isInitialBranchesLoadPending
-    ? null
-    : resolveDefaultWorktreeBaseBranch(refs);
+  const draftBase = useEnvironmentQuery(
+    needsDefaultWorktreeBaseBranch && branchCwd !== null && branchRefState.data === null
+      ? vcsEnvironment.listRefs({
+          environmentId,
+          input: { cwd: branchCwd, draftBaseOnly: true, limit: 100 },
+        })
+      : null,
+  );
+  const worktreeBaseBranchCandidate = resolveDefaultWorktreeBaseBranch(
+    branchRefState.data?.refs ?? draftBase.data?.refs ?? [],
+  );
 
   const projectCloneDone = useProjectClone(activeProjectRef)?.phase === "done";
   const refreshStaleRefs = useEffectEvent(() => {

@@ -262,6 +262,15 @@ describe("Spec: VCS Subscriptions, Cached Refs, and Stacked Actions", () => {
         Vcs.invalidateRefs(box),
         Vcs.expectListRefsRequest(box, { cwd: "/repo", limit: 100, refresh: true }),
 
+        Vcs.mountListRefs(box, "draft", { cwd: "/other-repo", draftBaseOnly: true, limit: 100 }),
+        Vcs.expectListRefsRequest(box, {
+          cwd: "/other-repo",
+          draftBaseOnly: true,
+          limit: 100,
+          refresh: true,
+        }),
+        Vcs.awaitListRefsSuccess(box, "draft"),
+
         Vcs.mountListRefs(box, "other-repo", { cwd: "/other-repo", limit: 100 }),
         Vcs.expectListRefsRequest(box, { cwd: "/other-repo", limit: 100, refresh: true }),
         // Wait for the unfiltered refresh to commit serverRefsRevision before mounting a filtered query.

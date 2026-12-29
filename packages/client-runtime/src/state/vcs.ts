@@ -73,6 +73,7 @@ function canUseVcsRefsCache(input: VcsListRefsInput): boolean {
   return (
     input.query === undefined &&
     input.cursor === undefined &&
+    !input.draftBaseOnly &&
     input.includeMatchingRemoteRefs === undefined &&
     input.refKind === undefined &&
     input.limit === OFFLINE_BRANCH_LIST_LIMIT
@@ -203,7 +204,9 @@ export const makeCachedVcsRefsChanges = Effect.fn("CachedVcsRefsState.makeChange
       expectedRevision,
       persist: useCache,
     });
-    if (committed && bypassServerSnapshot) registry.set(revisionAtom, expectedRevision);
+    if (committed && bypassServerSnapshot && !input.draftBaseOnly) {
+      registry.set(revisionAtom, expectedRevision);
+    }
     return committed ? Option.some(refs) : Option.none<VcsListRefsResult>();
   });
 

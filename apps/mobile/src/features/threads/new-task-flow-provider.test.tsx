@@ -57,6 +57,7 @@ vi.mock("../../state/vcs", () => ({
   vcsEnvironment: { status: mocks.status, listRefs: mocks.refs },
 }));
 vi.mock("../../state/filesystem", () => ({ filesystemEnvironment: {} }));
+vi.mock("../../state/server", () => ({ serverEnvironment: {} }));
 vi.mock("../../state/projects", () => ({
   projectEnvironment: { readFile: mocks.readFile, openScratch: {} },
 }));
@@ -296,6 +297,24 @@ function setup() {
     },
   };
 }
+
+it("can start a worktree while the full branch picker is still loading", async () => {
+  using screen = setup();
+  screen.holdStatus();
+  const pending = Atom.make(AsyncResult.initial(true));
+  const refs = mocks.refs.getMockImplementation()!;
+  mocks.refs.mockImplementation((target) => (target.input.draftBaseOnly ? refs(target) : pending));
+  await screen.render(true);
+  expect(screen.current.isGitRepoKnown).toBe(true);
+  expect(screen.current.selectedBranchName).toBe("main");
+  expect(
+    screen.current.resolveWorkspaceSelection({
+      mode: "worktree",
+      branch: "release",
+      worktreePath: null,
+    }).branch,
+  ).toBe("release");
+});
 
 it("keeps the draft on a project the screen picks as it mounts", async () => {
   using screen = setup();

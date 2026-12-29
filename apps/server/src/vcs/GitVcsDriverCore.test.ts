@@ -8435,9 +8435,22 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
           }
 
           yield* git(cwd, ["checkout", "-b", "feature/only-local"]);
+          yield* git(cwd, ["branch", "unrelated"]);
+          const local = yield* driver.listRefs({ cwd, draftBaseOnly: true });
+          assert.deepEqual(
+            local.refs.map((ref) => ref.name),
+            ["feature/only-local", defaultBranch],
+          );
           yield* git(cwd, ["branch", "-D", defaultBranch]);
 
+          const draft = yield* driver.listRefs({ cwd, draftBaseOnly: true });
+          assert.deepEqual(
+            draft.refs.map((ref) => ref.name),
+            ["feature/only-local", `origin/${defaultBranch}`],
+          );
+          assert.isTrue(draft.refs[1]?.isDefault);
           const refs = yield* driver.listRefs({ cwd });
+          assert.isTrue(refs.refs.some((ref) => ref.name === "unrelated"));
           const remoteDefault = refs.refs.find((ref) => ref.name === `origin/${defaultBranch}`);
           assert.equal(remoteDefault?.isRemote, true);
           assert.equal(remoteDefault?.isDefault, true);

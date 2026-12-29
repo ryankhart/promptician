@@ -157,6 +157,7 @@ export const VcsListRefsInput = Schema.Struct({
   cwd: NonBlankString,
   query: Schema.optional(GitRefName.check(Schema.isMaxLength(4_096))),
   cursor: Schema.optional(NonNegativeInt),
+  draftBaseOnly: Schema.optional(Schema.Boolean),
   includeMatchingRemoteRefs: Schema.optional(Schema.Boolean),
   refKind: Schema.optional(Schema.Literals(["all", "local", "remote"])),
   refresh: Schema.optional(Schema.Boolean),
