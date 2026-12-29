@@ -131,7 +131,7 @@ For agent authors: an `html_render` page calls `t3Compose(text)`, which only add
 
 ### Jump between your prompts
 
-On mobile, slide up or down on the tiny marks at the right edge of a chat. Each step previews one prompt. Lift your thumb to jump, return to the starting point to cancel, or drag past four steps down to reach the latest response. To switch sides, open **Settings → Appearance → Prompt navigation**.
+On Android, scroll a chat and a short column of marks appears at its right edge: up to eight nearby prompts, with the one you're reading highlighted, and a bar at the bottom for the latest response. Tap a mark to jump to that prompt. Or drag along the column: the chat follows, the phone ticks at each prompt and a bubble previews it. Hold the top mark, or the last mark above the bar, to keep moving through older or newer prompts. It fades about two seconds after you stop. To switch sides, open **Settings → Appearance → Prompt navigation**.
 
 On desktop, the left margin shows the prompt marks and both arrows. Select a mark to jump directly, use the arrows to move one prompt at a time, or select the underlined arrow to return to the bottom.
 
