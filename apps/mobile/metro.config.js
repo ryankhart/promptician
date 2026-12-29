@@ -16,6 +16,7 @@ const licenseGeneratorSource = path.join(
   "third-party-licenses.ts",
 );
 const escapedWorkspaceRoot = workspaceRoot.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const edgeRoot = path.join(__dirname, ".generated", "edge-client");
 const generatedDeviceStreamRoot = path.join(__dirname, ".generated", "device-stream");
 const generatedPreviewStreamRoot = path.join(__dirname, ".generated", "preview-stream");
 
@@ -33,6 +34,7 @@ config.resolver = {
   extraNodeModules: {
     ...config.resolver?.extraNodeModules,
     "@t3tools/mobile-third-party-licenses": generatedLicenseModuleRoot,
+    "@t3tools/mobile-edge-client": edgeRoot,
     "@t3tools/mobile-device-stream": generatedDeviceStreamRoot,
     "@t3tools/mobile-preview-stream": generatedPreviewStreamRoot,
   },
@@ -71,6 +73,25 @@ async function generateMobileThirdPartyLicenses() {
 }
 
 async function prepareStreamScripts() {
+  // The Edge client expects Node buffers and a synchronous SHA-256 implementation.
+  await fs.promises.mkdir(edgeRoot, { recursive: true });
+  const client = await fs.promises.readFile(require.resolve("node-edge-tts/dist/drm.js"), "utf8");
+  await writeFileIfChanged(
+    path.join(edgeRoot, "index.js"),
+    `
+    const { Buffer } = require("buffer");
+    const { sha256 } = require("@noble/hashes/sha256");
+    const cryptoAdapter = {createHash(algorithm) {
+      if (algorithm !== "sha256") throw Error("Unsupported digest");
+      const hash = sha256.create();
+      return {
+        update(bytes) { hash.update(bytes); return this },
+        digest() { return Buffer.from(hash.digest()) }
+      };
+    }};
+    ${client.replace('require("node:crypto")', "cryptoAdapter")}
+  `,
+  );
   const { generateDeviceStreamScript, generatePreviewStreamScript } = await import(
     pathToFileURL(path.join(__dirname, "scripts", "generate-device-stream.mts")).href
   );

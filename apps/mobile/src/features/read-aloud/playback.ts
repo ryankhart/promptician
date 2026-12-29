@@ -22,6 +22,7 @@ import { mobilePreferencesAtom } from "../../state/preferences";
 import { environmentSession } from "../../state/session";
 import { createAudioPlaybackSession, disposeAudioPlayer } from "../../lib/audioSession";
 import { uuidv4 } from "../../lib/uuid";
+import { directEdge } from "./directEdge";
 import { runSpeech } from "../voice-input/voiceDestination";
 
 function pauseInBackground(settings: ReadAloudSettings) {
@@ -157,6 +158,18 @@ export const readAloudController = createReadAloudController(
         ...settings,
         voice: voices.some((voice) => voice.identifier === settings.voice) ? settings.voice : "",
       });
+    }
+    if (settings.provider === "edge" && Platform.OS === "android") {
+      const direct = await directEdge(
+        text,
+        settings,
+        signal,
+        from ?? 0,
+        () => readAloudController.pause(),
+        () => void readAloudController.resume(),
+        () => watchForeground(settings),
+      );
+      if (direct) return direct;
     }
     const speech = await environmentReadAloud.start(text, settings, signal, from);
     const rate = speech.rate(settings.speed);

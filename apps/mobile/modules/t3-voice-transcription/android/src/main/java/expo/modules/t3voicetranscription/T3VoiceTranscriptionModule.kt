@@ -22,6 +22,9 @@ import kotlinx.coroutines.withContext
 
 class T3VoiceTranscriptionModule : Module() {
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+  private val edge = DirectEdge(scope)
+  private var edgeOwner: String? = null
+  private var edgeFocus: EdgeAudioFocus? = null
   private val recordingFocus = RecordingAudioFocus()
   private val lock = Any()
   private var operation: Pair<Int, Job>? = null
@@ -30,7 +33,31 @@ class T3VoiceTranscriptionModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("T3VoiceTranscription")
 
-    Events("onLiveText")
+    Events("onLiveText", "onEdgeControl")
+    Function("edgeSession") { id: String, active: Boolean?, background: Boolean ->
+      val context = appContext.reactContext ?: return@Function false
+      if (active != true && edgeOwner != id) return@Function true
+      edgeFocus?.release()
+      edgeFocus = null
+      val control = { play: Boolean ->
+        sendEvent("onEdgeControl", mapOf("id" to id, "play" to play))
+      }
+      if (active == true) {
+        val focus = EdgeAudioFocus(context) { control(false) }
+        if (!focus.acquire()) return@Function false
+        edgeFocus = focus
+        edgeOwner = id
+      } else if (active == null) edgeOwner = null
+      if (background) EdgePlaybackService.update(context, id, active, control)
+      true
+    }
+    Function("edgeWarm") { url: String -> edge.warm(url) }
+    AsyncFunction("edgePrepare").Coroutine { id: String, url: String, voice: String, rate: String, text: String ->
+      edge.prepare(id, url, voice, rate, text)
+    }
+    Function("edgePlay") { id: String, value: Boolean -> edge.play(id, value) }
+    Function("edgeState") { id: String -> edge.state(id) }
+    Function("edgeStop") { id: String -> edge.stop(id) }
 
     Function("setRecordingFocus") { active: Boolean ->
       // Focus is best effort. A denied request must never prevent dictation.
@@ -113,6 +140,10 @@ class T3VoiceTranscriptionModule : Module() {
     }
 
     OnDestroy {
+      edgeFocus?.release()
+      edgeFocus = null
+      edgeOwner?.let { id -> appContext.reactContext?.let { EdgePlaybackService.update(it, id, null) {} } }
+      edge.destroy()
       runCatching { recordingFocus.release() }
       recorders.values.toList().forEach { it.sharedObjectDidRelease() }
       scope.cancel()

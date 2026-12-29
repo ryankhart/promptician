@@ -1,7 +1,7 @@
 import { readAloudShownText } from "@t3tools/shared/read-aloud";
-import { useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useGT } from "gt-react-native";
-import { View, type ViewInstance } from "react-native";
+import { Platform, View, type ViewInstance } from "react-native";
 import type {
   HighlightLayoutEvent,
   RenderedTextChangeEvent,
@@ -14,6 +14,7 @@ import { alertReadAloudError, useReadAloudHighlight } from "./ReadAloudButton";
 import { useReadAloudSettings } from "./useReadAloudSettings";
 import { followReadAloud } from "./readAloudFollow";
 import { readAloudSelectionSource, readAloudTapSource } from "./readAloudTap";
+import { warmDirectEdge } from "./directEdge";
 import { readAloudController } from "./playback";
 
 /** The web's `--read-aloud-block` and `--read-aloud-word`: its info blue at these strengths. */
@@ -56,6 +57,10 @@ export function ReadAloudMarkdownText(
 ) {
   const { readAloud, ...markdownProps } = props;
   const settings = useReadAloudSettings();
+  const warmTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const cancelWarm = () => clearTimeout(warmTimer.current);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Cancel the connection timer when the reply leaves the list.
+  useEffect(() => () => clearTimeout(warmTimer.current), []);
   const highlight = useReadAloudHighlight(readAloud.id);
   const reading = useSyncExternalStore(readAloudController.subscribe, () =>
     readAloudController.isReading(readAloud.id),
@@ -90,7 +95,22 @@ export function ReadAloudMarkdownText(
     );
   };
   return (
-    <View ref={container} collapsable={false} style={{ flexShrink: 1, minWidth: 0 }}>
+    <View
+      ref={container}
+      {...(settings.provider === "edge" && readAloud.readable && Platform.OS === "android"
+        ? {
+            onTouchStart: () => {
+              cancelWarm();
+              warmTimer.current = setTimeout(warmDirectEdge, 320);
+            },
+            onTouchMove: cancelWarm,
+            onTouchCancel: cancelWarm,
+            onTouchEnd: cancelWarm,
+          }
+        : {})}
+      collapsable={false}
+      style={{ flexShrink: 1, minWidth: 0 }}
+    >
       <SelectableMarkdownText
         {...markdownProps}
         highlights={highlights}
