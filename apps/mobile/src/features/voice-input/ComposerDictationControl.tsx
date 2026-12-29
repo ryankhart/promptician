@@ -163,7 +163,10 @@ export function ComposerDictationDraftContent(props: {
   readonly hidden: boolean;
 }) {
   const hidden = props.hidden;
-  const rotation = useDerivedValue(() => withTiming(hidden ? 1 : 0, TOOLBAR_FLIP_TIMING));
+  const flip = Platform.OS !== "android";
+  const rotation = useDerivedValue(() =>
+    flip ? withTiming(hidden ? 1 : 0, TOOLBAR_FLIP_TIMING) : 0,
+  );
   const compact = props.compact;
   const animatedStyle = useAnimatedStyle(() => ({
     opacity: compact ? 1 - rotation.value : 1,
@@ -183,7 +186,13 @@ export function ComposerDictationDraftContent(props: {
       collapsable={false}
       className={props.className}
       pointerEvents={props.hidden ? "none" : "auto"}
-      style={[animatedStyle, { backfaceVisibility: "hidden" }]}
+      style={
+        flip
+          ? [animatedStyle, { backfaceVisibility: "hidden" }]
+          : hidden
+            ? { opacity: 0, height: TOOLBAR_HALF_HEIGHT * 2, overflow: "hidden" }
+            : undefined
+      }
     >
       {props.children}
     </Animated.View>
@@ -199,8 +208,8 @@ export function ComposerDictationToolbar(props: {
   /** Called once the toolbar has flipped out and the draft row is back. */
   readonly onHidden?: () => void;
 }) {
-  // Android can drop the reduced-motion flip's final frame, leaving the toolbar invisible.
-  const reducedMotion = useReducedMotion();
+  // Android hides the editor immediately. Waiting for a flip can leave a blank row during IME dismissal.
+  const reducedMotion = useReducedMotion() || Platform.OS === "android";
   const entering = settled(
     props.showsDictation ? DICTATION_TOOLBAR_ENTERING : DRAFT_TOOLBAR_ENTERING,
     props.onShown,

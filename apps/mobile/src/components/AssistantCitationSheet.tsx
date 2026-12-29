@@ -5,7 +5,7 @@ import {
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { useEffect, useId, useRef, useState } from "react";
 import { T, useGT, useMessages } from "gt-react-native";
-import { Platform, ScrollView, TextInput, View } from "react-native";
+import { Keyboard, Platform, ScrollView, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useOpenLinkedThread } from "../features/threads/useOpenLinkedThread";
 import { requestThreadMessageJump } from "@t3tools/client-runtime/thread-message-jump";
@@ -179,7 +179,10 @@ export function AssistantCitationSheet(props: {
                 state={voice.state}
                 presentation={presentation}
                 isAvailable={voice.isAvailable}
-                onStart={voice.start}
+                onStart={() => {
+                  if (Platform.OS === "android") Keyboard.dismiss();
+                  voice.start();
+                }}
                 labelled={props.dictate === true}
                 confirmLabel={gt`Done`}
                 onConfirm={props.dictate ? finish : voice.stop}

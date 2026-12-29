@@ -1836,6 +1836,7 @@ function ThreadDetailBody(
           citation,
           target: captureComposerDraftInsertion(props.composerDraftKey),
         });
+        if (Platform.OS === "android") collapseComposer();
         return true;
       }
       if (dictate || !insertComposerCitation(props.composerDraftKey, citation)) {

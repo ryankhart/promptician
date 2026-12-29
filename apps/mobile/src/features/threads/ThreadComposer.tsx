@@ -660,9 +660,14 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     },
     onChangeSelection: composerMenu.onSelectionChange,
   });
+  const beginDictation = () => {
+    // Hiding the native editor can clear focus without dismissing Android's keyboard.
+    if (Platform.OS === "android") inputRef.current?.blur();
+    voiceInput.start();
+  };
   const startVoiceInput = () => {
     if (showingAudioHint.current) return;
-    if (!acceptsAudio || rawAudioEnabled !== undefined) return voiceInput.start();
+    if (!acceptsAudio || rawAudioEnabled !== undefined) return beginDictation();
     showingAudioHint.current = true;
     const dismiss = () => {
       showingAudioHint.current = false;
@@ -686,7 +691,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
           text: gt`Start dictation`,
           onPress: () => {
             dismiss();
-            voiceInput.start();
+            beginDictation();
           },
         },
       ],
@@ -704,7 +709,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
   );
   // Custom build: dictation flips the draft row to the labelled Review / Skip cleanup / Send bar.
   const isVoiceInputPresented = voicePresentation.statusKind === "active";
-  const showsCompactDictation = isVoiceInputPresented;
+  const hideAndroidEditor = Platform.OS === "android" && isVoiceInputPresented;
   const isToolbarVisible = isVoiceInputPresented;
   const {
     startRef: dictationStartRef,
@@ -749,7 +754,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
   // Animate only while typing; a thread switch or restored draft lands in place.
   const compactEditor = useCompactComposerEditor(
     bodyText,
-    draftMessage.length > 0 || offeredPromptSuggestion !== null,
+    !hideAndroidEditor && (draftMessage.length > 0 || offeredPromptSuggestion !== null),
     Platform.OS === "ios" && isFocused,
   );
   useAnimatedReaction(
@@ -1392,7 +1397,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
             <ComposerDictationDraftContent
               className="flex-row items-end"
               compact
-              hidden={showsCompactDictation}
+              hidden={isVoiceInputPresented}
             >
               <ComposerAttachmentButton
                 size={usesLargeControls ? "large" : "regular"}
@@ -1440,9 +1445,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                 style={[
                   compactEditor.editorStyle,
                   // iOS destroys a view under display: none; the editor would lose its focus and caret.
-                  Platform.OS === "android" && showsCompactDictation
-                    ? { display: "none" }
-                    : undefined,
+                  hideAndroidEditor ? { display: "none" } : undefined,
                 ]}
               >
                 <ComposerEditor
