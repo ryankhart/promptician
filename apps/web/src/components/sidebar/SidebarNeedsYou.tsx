@@ -102,7 +102,13 @@ export function SidebarNeedsYouButton(props: {
   return (
     <Menu>
       <MenuTrigger
-        render={<SidebarHeaderIconButton label={label} data-testid="sidebar-needs-you" />}
+        render={
+          <SidebarHeaderIconButton
+            label={label}
+            data-testid="sidebar-needs-you"
+            className="overflow-visible"
+          />
+        }
       >
         <InboxIcon />
         {count > 0 ? (

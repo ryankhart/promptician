@@ -169,7 +169,7 @@ Working, Snoozed and Settled threads sit together in one raised card at the bott
 
 ### Needs you: one list of everything waiting on you
 
-An inbox button with a count sits at the top of the sidebar, next to the project filter. Click it for every thread waiting on you, across all projects whatever the filter shows: questions, approvals and guest requests first, then failed runs and usage limits, then finished runs you haven't opened, the longest-waiting first in each group. Each line shows why it waits, its project and for how long; click one to open it. Settled and snoozed threads never show, and the thread you have open leaves the list straight away. Turn it off in **Settings → Workspace → Needs you button**. The Android app has the same button in the thread list bar, before search (**Settings → Workspace → Needs you button**).
+The inbox button at the top of the sidebar shows how many threads need you. Its badge shows the count up to 99, then **99+**. Click it for every thread waiting on you, across all projects whatever the filter shows: questions, approvals and guest requests first, then failed runs and usage limits, then finished runs you haven't opened, the longest-waiting first in each group. Each line shows why it waits, its project and for how long; click one to open it. Settled and snoozed threads never show, and the thread you have open leaves the list straight away. Turn it off in **Settings → Workspace → Needs you button**. The Android app has the same button in the thread list bar, before search (**Settings → Workspace → Needs you button**).
 
 ### Stuck threads say Stalled
 
