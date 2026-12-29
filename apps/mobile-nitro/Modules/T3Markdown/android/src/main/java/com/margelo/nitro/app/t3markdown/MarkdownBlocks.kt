@@ -258,7 +258,12 @@ internal class TableSegment(
     .mapNotNull { it.cellLabel(includeImageAlt = false) }
     .joinToString("\n")
 
-  val grid: TableGrid by lazy {
+  private var cachedGrid: TableGrid? = null
+  private var gridWidth = -1
+
+  @Synchronized
+  fun gridFor(available: Int): TableGrid {
+    if (gridWidth == available) cachedGrid?.let { return it }
     val paint = TextPaint(Paint.ANTI_ALIAS_FLAG)
     paint.textSize = tableStyle.bodyFontSize * density
     paint.color = tableStyle.bodyColor
@@ -268,6 +273,7 @@ internal class TableSegment(
     val maxText = (TABLE_MAX_COLUMN_DP * density).roundToInt()
     val columns = alignments.size
     val widths = IntArray(columns)
+    val minimums = IntArray(columns)
     for (column in 0 until columns) {
       var widest = 0
       var formulaWidth = 0
@@ -281,7 +287,19 @@ internal class TableSegment(
         }
         widest = max(widest, ceil(Layout.getDesiredWidth(cell, paint)).toInt())
       }
+      minimums[column] = max(minColumn, formulaWidth + padH * 2)
       widths[column] = max(minColumn, max(formulaWidth, min(widest, maxText)) + padH * 2)
+    }
+    val border = max(1, (tableStyle.blockBorderWidth * density).roundToInt())
+    var remaining = available - border
+    if (available > 0 && widths.sum() > remaining) {
+      remaining -= minimums.sum()
+      val ordered = widths.indices.sortedBy { widths[it] - minimums[it] }
+      for ((index, column) in ordered.withIndex()) {
+        val share = remaining.coerceAtLeast(0) / (columns - index)
+        widths[column] = min(widths[column], minimums[column] + share)
+        remaining -= widths[column] - minimums[column]
+      }
     }
     val metrics = paint.fontMetricsInt
     val emptyRow = metrics.descent - metrics.ascent
@@ -305,8 +323,10 @@ internal class TableSegment(
       heights[rowIndex] = tallest + padV * 2
       layouts
     }
-    val border = max(1, (tableStyle.blockBorderWidth * density).roundToInt())
-    TableGrid(widths, heights, cells, border, padH, padV)
+    return TableGrid(widths, heights, cells, border, padH, padV).also {
+      gridWidth = available
+      cachedGrid = it
+    }
   }
 
   override fun sameContent(other: MarkdownSegment): Boolean =
@@ -803,7 +823,6 @@ internal class TableView(context: Context) : ViewGroup(context) {
     val sameTable = segment?.sameContent(next) == true
     segment = next
     gridView.tableStyle = style
-    gridView.grid = next.grid
     gridView.requestLayout()
     gridView.invalidate()
     if (!sameTable) scrollView.scrollTo(0, 0)
@@ -817,7 +836,9 @@ internal class TableView(context: Context) : ViewGroup(context) {
   }
 
   override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-    val shown = segment?.grid
+    val available = if (MeasureSpec.getMode(widthMeasureSpec) == MeasureSpec.UNSPECIFIED) 0 else MeasureSpec.getSize(widthMeasureSpec)
+    val shown = segment?.gridFor(available)
+    gridView.grid = shown
     val natural = shown?.width ?: 0
     val width = if (MeasureSpec.getMode(widthMeasureSpec) == MeasureSpec.UNSPECIFIED) {
       natural

@@ -1,0 +1,281 @@
+diff --git a/android/src/main/java/com/swmansion/enriched/markdown/segments/SegmentHeightMeasurer.kt b/android/src/main/java/com/swmansion/enriched/markdown/segments/SegmentHeightMeasurer.kt
+index 44b1543..8e87e8d 100644
+--- a/android/src/main/java/com/swmansion/enriched/markdown/segments/SegmentHeightMeasurer.kt
++++ b/android/src/main/java/com/swmansion/enriched/markdown/segments/SegmentHeightMeasurer.kt
+@@ -140,5 +140,5 @@ object SegmentHeightMeasurer {
+         is RenderedSegment.Table -> {
+           totalHeightPx += style.tableStyle.marginTop.toInt()
+-          totalHeightPx += TableContainerView.measureTableNodeHeight(segment.node, style, context)
++          totalHeightPx += TableContainerView.measureTableNodeHeight(segment.node, style, context, widthPx)
+           maxContentWidthPx = contentWidthPx
+           if (includeBottomMargin) {
+diff --git a/android/src/main/java/com/swmansion/enriched/markdown/segments/TableContainerView.kt b/android/src/main/java/com/swmansion/enriched/markdown/segments/TableContainerView.kt
+index 90f02b8..378c39d 100644
+--- a/android/src/main/java/com/swmansion/enriched/markdown/segments/TableContainerView.kt
++++ b/android/src/main/java/com/swmansion/enriched/markdown/segments/TableContainerView.kt
+@@ -18,4 +18,5 @@ import android.text.TextPaint
+ import android.text.style.AlignmentSpan
+ import android.text.style.MetricAffectingSpan
++import android.text.style.ReplacementSpan
+ import android.view.Gravity
+ import android.view.MotionEvent
+@@ -243,4 +244,5 @@ class TableContainerView(
+   override val highlightCornerRadius: Float get() = tableStyle.borderRadius
+   private var columnCount = 0
++  private var contentWidthPx = 0
+   private var columnWidths = emptyList<Float>()
+   private var rowHeights = emptyList<Float>()
+@@ -321,4 +323,5 @@ class TableContainerView(
+       styleConfig,
+       context,
++      contentWidthPx,
+       rows.map { row -> row.map { it.measure } },
+     )
+@@ -735,6 +738,13 @@ class TableContainerView(
+     // An image or chip resized in place: every cell is measured again.
+     rows.forEach { row -> row.forEach { it.measure.reset() } }
++    if (updateDimensions()) {
++      requestLayout()
++      findEnrichedMarkdownAncestor()?.onImageLayoutChanged()
++    }
++  }
++
++  private fun updateDimensions(): Boolean {
+     val (widths, heights) = measureRows()
+-    if (widths == columnWidths && heights == rowHeights) return
++    if (widths == columnWidths && heights == rowHeights) return false
+
+     columnWidths = widths
+@@ -743,7 +753,5 @@ class TableContainerView(
+     totalTableHeight = rowHeights.sum() + tableStyle.borderWidth
+     renderGrid()
+-    requestLayout()
+-
+-    findEnrichedMarkdownAncestor()?.onImageLayoutChanged()
++    return true
+   }
+
+@@ -753,4 +761,9 @@ class TableContainerView(
+   ) {
+     val measuredWidth = MeasureSpec.getSize(widthSpec)
++    val content = measuredWidth - 2 * ceil(tableStyle.horizontalOverflow.toDouble()).toInt().coerceAtLeast(0)
++    if (content > 0 && content != contentWidthPx) {
++      contentWidthPx = content
++      updateDimensions()
++    }
+     val measuredHeight = ceil(totalTableHeight).toInt()
+     scrollView.measure(
+@@ -888,4 +901,5 @@ class TableContainerView(
+     private class CellMeasure {
+       var effectiveWidth = Float.NaN
++      var fixedWidth = 0
+       var heightWidth = -1
+       var height = 0f
+@@ -901,4 +915,5 @@ class TableContainerView(
+       config: StyleConfig,
+       context: Context,
++      availableWidth: Int,
+       // Per cell, like [texts]: what earlier applies measured, filled in by this one.
+       measures: List<List<CellMeasure>>? = null,
+@@ -915,7 +930,9 @@ class TableContainerView(
+
+       val columnWidths = FloatArray(texts.maxOfOrNull { it.size } ?: 0)
++      val minimums = FloatArray(columnWidths.size) { minColumnWidth }
+       texts.forEachIndexed { rowIndex, row ->
+         row.forEachIndexed { colIndex, cellText ->
+           val measure = measures?.get(rowIndex)?.get(colIndex)
++          var fixedWidth = measure?.fixedWidth ?: 0
+           val effectiveWidth =
+             measure?.effectiveWidth?.takeUnless { it.isNaN() } ?: run {
+@@ -923,4 +940,14 @@ class TableContainerView(
+               // failure chip is sized now, or it keeps the width of the column it failed in.
+               prepareWidthAwareSpans(cellText, maxColumnWidth.toInt(), includeBlockImages = false)
++              // Inline math and its shadow-measurement placeholder cannot wrap or shrink.
++              fixedWidth = 0
++              if (cellText is Spanned) {
++                for (span in cellText.getSpans(0, cellText.length, ReplacementSpan::class.java)) {
++                  if (span is ImageSpan || span is LinkPillSpan) continue
++                  val size = span.getSize(paint, cellText, cellText.getSpanStart(span), cellText.getSpanEnd(span), null)
++                  fixedWidth = max(fixedWidth, size)
++                }
++              }
++              measure?.fixedWidth = fixedWidth
+               val layout =
+                 StaticLayout.Builder
+@@ -932,6 +959,19 @@ class TableContainerView(
+               (if (cellHasBlockImage(cellText)) maxColumnWidth else ceil(textWidth)).also { measure?.effectiveWidth = it }
+             }
++          minimums[colIndex] = max(minimums[colIndex], fixedWidth + horizontalPadding)
+           columnWidths[colIndex] =
+-            max(columnWidths[colIndex], min(max(effectiveWidth + horizontalPadding, minColumnWidth), maxColumnWidth + horizontalPadding))
++            max(columnWidths[colIndex], max(minimums[colIndex], min(effectiveWidth, maxColumnWidth) + horizontalPadding))
++        }
++      }
++
++      // Leave short columns alone and share the remaining width among longer ones.
++      var remaining = availableWidth - style.borderWidth
++      if (availableWidth > 0 && columnWidths.sum() > remaining) {
++        remaining -= minimums.sum()
++        val ordered = columnWidths.indices.sortedBy { columnWidths[it] - minimums[it] }
++        for ((index, column) in ordered.withIndex()) {
++          val share = (remaining.coerceAtLeast(0f) / (ordered.size - index)).toInt()
++          columnWidths[column] = min(columnWidths[column], minimums[column] + share)
++          remaining -= columnWidths[column] - minimums[column]
+         }
+       }
+@@ -972,4 +1012,5 @@ class TableContainerView(
+       config: StyleConfig,
+       context: Context,
++      availableWidth: Int,
+     ): Float {
+       val tableStyle = config.tableStyle
+@@ -999,5 +1040,5 @@ class TableContainerView(
+         }
+       if (texts.isEmpty()) return 0f
+-      val (_, heights) = computeTableDimensions(texts, config, context)
++      val (_, heights) = computeTableDimensions(texts, config, context, availableWidth)
+       return heights.sum() + tableStyle.borderWidth
+     }
+diff --git a/ios/internals/ENRMViewFreeMeasurement.h b/ios/internals/ENRMViewFreeMeasurement.h
+index 9dfd76d..87ee250 100644
+--- a/ios/internals/ENRMViewFreeMeasurement.h
++++ b/ios/internals/ENRMViewFreeMeasurement.h
+@@ -378,5 +378,5 @@ static inline CGSize ENRMMeasureSegmentedMarkdownViewFree(const PropsT &typedPro
+       } else if (segment.kind == ENRMSegmentKindTable && segment.tableSegment) {
+         yOffset += config.tableMarginTop;
+-        yOffset += [TableContainerView measureHeightForTableNode:segment.tableSegment.tableNode
++        yOffset += [TableContainerView measureHeightForTableNode:segment.tableSegment.tableNode maxWidth:maxWidth
+                                                           config:config
+                                                 allowFontScaling:typedProps.allowFontScaling
+diff --git a/ios/segments/ENRMSegmentHeightMeasurer.mm b/ios/segments/ENRMSegmentHeightMeasurer.mm
+index 544e43c..e622a7d 100644
+--- a/ios/segments/ENRMSegmentHeightMeasurer.mm
++++ b/ios/segments/ENRMSegmentHeightMeasurer.mm
+@@ -44,5 +44,5 @@ CGFloat ENRMMeasureSegmentsHeightViewFree(NSArray<ENRMRenderedSegment *> *segmen
+     } else if (segment.kind == ENRMSegmentKindTable && segment.tableSegment) {
+       totalHeight += config.tableMarginTop;
+-      totalHeight += [TableContainerView measureHeightForTableNode:segment.tableSegment.tableNode
++      totalHeight += [TableContainerView measureHeightForTableNode:segment.tableSegment.tableNode maxWidth:contentWidth
+                                                             config:config
+                                                   allowFontScaling:allowFontScaling
+diff --git a/ios/segments/TableContainerView.h b/ios/segments/TableContainerView.h
+index de2d7f1..317b265 100644
+--- a/ios/segments/TableContainerView.h
++++ b/ios/segments/TableContainerView.h
+@@ -27,7 +27,7 @@ typedef void (^TableLinkPressBlock)(NSString *url);
+ /// rendered heights cannot drift — without creating any view. Safe on any
+ /// thread; the iOS counterpart of Android's
+-/// `TableContainerView.measureTableNodeHeight`. Table height is intrinsic
+-/// (content-sized columns, horizontal scroll), so no maxWidth parameter.
++/// `TableContainerView.measureTableNodeHeight`.
+ + (CGFloat)measureHeightForTableNode:(MarkdownASTNode *)tableNode
++                            maxWidth:(CGFloat)maxWidth
+                               config:(StyleConfig *)config
+                     allowFontScaling:(BOOL)allowFontScaling
+diff --git a/ios/segments/TableContainerView.m b/ios/segments/TableContainerView.m
+index 0aeca12..388183c 100644
+--- a/ios/segments/TableContainerView.m
++++ b/ios/segments/TableContainerView.m
+@@ -4,4 +4,7 @@
+ #import "ENRMHorizontalScrollView.h"
+ #import "ENRMImageAttachment.h"
++#if ENRICHED_MARKDOWN_MATH
++#import "ENRMMathInlineAttachment.h"
++#endif
+ #import "ENRMLinkIconAttachment.h"
+ #import "ENRMLinkPillAttachment.h"
+@@ -213,5 +216,5 @@ static NSArray<NSArray<TableCellData *> *> *ENRMTableBuildRows(MarkdownASTNode *
+
+ static void ENRMTableComputeLayout(NSArray<NSArray<TableCellData *> *> *rows, NSUInteger colCount, StyleConfig *config,
+-                                   CGFloat borderWidth, NSMutableArray<NSNumber *> *_Nullable *_Nullable outColWidths,
++                                   CGFloat maxWidth, CGFloat borderWidth, NSMutableArray<NSNumber *> *_Nullable *_Nullable outColWidths,
+                                    NSMutableArray<NSNumber *> *_Nullable *_Nullable outRowHeights,
+                                    CGFloat *_Nullable outTotalWidth, CGFloat *_Nullable outTotalHeight)
+@@ -224,6 +227,9 @@ static void ENRMTableComputeLayout(NSArray<NSArray<TableCellData *> *> *rows, NS
+
+   NSMutableArray<NSNumber *> *colWidths = [NSMutableArray arrayWithCapacity:colCount];
+-  for (NSUInteger i = 0; i < colCount; i++)
++  NSMutableArray<NSNumber *> *minimums = [NSMutableArray arrayWithCapacity:colCount];
++  for (NSUInteger i = 0; i < colCount; i++) {
+     [colWidths addObject:@0];
++    [minimums addObject:@(minimumColumnWidth)];
++  }
+
+   for (NSArray<TableCellData *> *row in rows) {
+@@ -235,4 +241,16 @@ static void ENRMTableComputeLayout(NSArray<NSArray<TableCellData *> *> *rows, NS
+       CGFloat width = MIN(MAX(ceil(boundingRect.size.width) + horizontalPadding, minimumColumnWidth),
+                           maximumColumnWidth + horizontalPadding);
++#if ENRICHED_MARKDOWN_MATH
++      NSAttributedString *text = row[column].attributedText;
++      [text enumerateAttribute:NSAttachmentAttributeName
++                       inRange:NSMakeRange(0, text.length)
++                       options:0
++                    usingBlock:^(id value, NSRange range, __unused BOOL *stop) {
++                      if (![value isKindOfClass:[ENRMMathInlineAttachment class]]) return;
++                      CGFloat fixed = ceil([text attributedSubstringFromRange:range].size.width) + horizontalPadding;
++                      minimums[column] = @(MAX(minimums[column].doubleValue, fixed));
++                    }];
++      width = MAX(width, minimums[column].doubleValue);
++#endif
+       if (width > [colWidths[column] doubleValue])
+         colWidths[column] = @(width);
+@@ -240,4 +258,21 @@ static void ENRMTableComputeLayout(NSArray<NSArray<TableCellData *> *> *rows, NS
+   }
+
++  CGFloat remaining = maxWidth - borderWidth;
++  if (maxWidth > 0 && [[colWidths valueForKeyPath:@"@sum.self"] doubleValue] > remaining) {
++    remaining -= [[minimums valueForKeyPath:@"@sum.self"] doubleValue];
++    NSMutableArray<NSNumber *> *extras = [NSMutableArray arrayWithCapacity:colCount];
++    for (NSUInteger column = 0; column < colCount; column++)
++      [extras addObject:@(colWidths[column].doubleValue - minimums[column].doubleValue)];
++    [extras sortUsingSelector:@selector(compare:)];
++    CGFloat cap = 0;
++    for (NSUInteger index = 0; index < colCount; index++) {
++      cap = MAX(0, floor(remaining / (colCount - index)));
++      if (extras[index].doubleValue >= cap) break;
++      remaining -= extras[index].doubleValue;
++    }
++    for (NSUInteger column = 0; column < colCount; column++)
++      colWidths[column] = @(MIN(colWidths[column].doubleValue, minimums[column].doubleValue + cap));
++  }
++
+   NSMutableArray<NSNumber *> *rowHeights = [NSMutableArray arrayWithCapacity:rows.count];
+   for (NSArray<TableCellData *> *row in rows) {
+@@ -303,4 +338,5 @@ static void ENRMTableComputeLayout(NSArray<NSArray<TableCellData *> *> *rows, NS
+   NSMutableArray<NSNumber *> *_colWidths;
+   NSMutableArray<NSNumber *> *_rowHeights;
++  CGFloat _contentWidth;
+   CGFloat _totalTableWidth;
+   CGFloat _totalTableHeight;
+@@ -524,5 +560,5 @@ static void ENRMTableComputeLayout(NSArray<NSArray<TableCellData *> *> *rows, NS
+   CGFloat totalWidth = 0;
+   CGFloat totalHeight = 0;
+-  ENRMTableComputeLayout(_rows, _colCount, self.config, self.config.tableBorderWidth, &colWidths, &rowHeights,
++  ENRMTableComputeLayout(_rows, _colCount, self.config, _contentWidth, self.config.tableBorderWidth, &colWidths, &rowHeights,
+                          &totalWidth, &totalHeight);
+   _colWidths = colWidths;
+@@ -533,4 +569,5 @@ static void ENRMTableComputeLayout(NSArray<NSArray<TableCellData *> *> *rows, NS
+
+ + (CGFloat)measureHeightForTableNode:(MarkdownASTNode *)tableNode
++                            maxWidth:(CGFloat)maxWidth
+                               config:(StyleConfig *)config
+                     allowFontScaling:(BOOL)allowFontScaling
+@@ -547,5 +584,5 @@ static void ENRMTableComputeLayout(NSArray<NSArray<TableCellData *> *> *rows, NS
+
+   CGFloat totalHeight = 0;
+-  ENRMTableComputeLayout(rows, colCount, config, config.tableBorderWidth, NULL, NULL, NULL, &totalHeight);
++  ENRMTableComputeLayout(rows, colCount, config, maxWidth, config.tableBorderWidth, NULL, NULL, NULL, &totalHeight);
+   return totalHeight;
+ }
+@@ -939,6 +976,10 @@ static void ENRMTableComputeLayout(NSArray<NSArray<TableCellData *> *> *rows, NS
+   if (_rows.count == 0)
+     return 0;
+-  if (_rowHeights.count == 0)
++  if (_rowHeights.count == 0 || _contentWidth != maxWidth) {
++    _contentWidth = maxWidth;
++    _cachedAccessibilityElements = nil;
+     [self computeLayout];
++    [self renderGrid];
++  }
+   return _totalTableHeight;
+ }

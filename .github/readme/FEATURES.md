@@ -12,6 +12,10 @@ Find what Promptician adds to MT Code. Use the headings below or search this pag
 
 ## Write and answer prompts
 
+### Tables that fit the chat
+
+Markdown tables wrap long cell text to fit the message width, leaving short columns compact. When there are too many columns to read comfortably, swipe sideways to see the rest.
+
 ### Next-prompt buttons
 
 After a run, up to four buttons float above the message box with likely next messages. Click one to add it to your message, click another to add that too, and click again to take one back out. Nothing is sent until you press Send.

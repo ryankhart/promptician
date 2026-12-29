@@ -214,7 +214,7 @@ private constructor(
               segment.layoutFor(segWidth, textSizePx, style, density, exact = false)
             }
             is CodeSegment -> segment.layout
-            is TableSegment -> segment.grid
+            is TableSegment -> if (widthPx > 0) segment.gridFor((widthPx - segment.quoteDepth * quoteIndent).coerceAtLeast(1))
             is MathSegment -> Unit
           }
         }
