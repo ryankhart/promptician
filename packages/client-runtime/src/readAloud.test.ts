@@ -726,12 +726,18 @@ it("toggles a reply's reading: read, cancel while speech is made, stop, and resu
   void controller.toggle("1", "reply", settings);
   await until("playing");
   expect(readAloudButtonAction(controller.getSnapshot(), "1")).toBe("stop");
+  controller.scroll.interrupt();
   controller.pause();
   expect(readAloudButtonAction(controller.getSnapshot(), "1")).toBe("resume");
   await controller.toggle("1", "reply", settings);
   expect(controller.getSnapshot().status).toBe("playing");
+  expect(controller.scroll.isFollowing()).toBe(false);
   await controller.toggle("1", "reply", settings);
   expect(controller.getSnapshot().status).toBe("idle");
+  void controller.toggle("1", "reply", settings);
+  await until("playing");
+  expect(controller.scroll.isFollowing()).toBe(true);
+  controller.stop();
 });
 
 it("keeps reading for the reply's host when a reading jumps to another place", async () => {

@@ -577,8 +577,14 @@ function DeviceSelectionLock({ children }: { children: ReactNode }) {
 
 export function ReadAloudSettingsSection() {
   const gt = useGT();
+  const styles = {
+    continuous: gt`Continuous scrolling`,
+    line: gt`One line at a time`,
+    grouped: gt`Every few lines`,
+  };
   const speedFormat = new Intl.NumberFormat(useFormattingLocale());
   const settings = useClientSettings((value) => value.readAloud);
+  const scrolling = settings.scrolling ?? "continuous";
   const { environments } = useEnvironments();
 
   const prepared = Option.getOrNull(usePreparedConnection(settings.environmentId));
@@ -985,6 +991,30 @@ export function ReadAloudSettingsSection() {
               }
             />
           )}
+          <SettingsRow
+            title={gt`Scrolling style`}
+            devicePreference
+            control={
+              <Select
+                value={scrolling}
+                onValueChange={(value) => {
+                  if (value === "continuous" || value === "line" || value === "grouped")
+                    change({ scrolling: value });
+                }}
+              >
+                <SelectTrigger size="sm" aria-label={gt`Scrolling style`}>
+                  <SelectValue>{styles[scrolling]}</SelectValue>
+                </SelectTrigger>
+                <SelectPopup>
+                  {Object.entries(styles).map(([value, label]) => (
+                    <SelectItem key={value} value={value}>
+                      {label}
+                    </SelectItem>
+                  ))}
+                </SelectPopup>
+              </Select>
+            }
+          />
           <SettingsRow
             title={gt`Speed`}
             devicePreference

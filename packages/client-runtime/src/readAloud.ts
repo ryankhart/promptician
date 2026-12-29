@@ -1,3 +1,4 @@
+import { createReadingScroll } from "./readingScroll.ts";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
   SPEECH_SYNTHESIS_MAX_TEXT,
@@ -542,7 +543,9 @@ export function createReadAloudController(
       });
   };
   const listeners = new Set<() => void>();
+  const scroll = createReadingScroll();
   const publish = (next: ReadAloudState) => {
+    scroll.setPlaying(next.status === "playing");
     state = next;
     for (const listener of listeners) listener();
   };
@@ -639,7 +642,9 @@ export function createReadAloudController(
     if (offset === undefined) return;
     // Read after the wait, so a pause or resume made meanwhile is kept.
     const startPaused = resumeAt !== undefined && paused;
+    const follow = resumeAt === undefined || scroll.isFollowing();
     release();
+    scroll.start(settings, follow);
     if (settings.provider === "off" || !speech.text.slice(offset).trim()) return;
     reading = { id, markdown, settings, words, speech };
     // Environments make speech picked up mid-sentence from the sentence's start, for context.
@@ -746,6 +751,7 @@ export function createReadAloudController(
   const isReading = (id: string) =>
     reading?.id === id && state.status !== "idle" && state.status !== "error";
   const controller = {
+    scroll,
     getSnapshot: () => state,
     subscribe: (listener: () => void) => {
       listeners.add(listener);
@@ -831,6 +837,7 @@ export function createReadAloudController(
       if (!reading || !isReading(id)) return null;
       const at = spokenWordStart(reading.speech, from);
       if (at === undefined) return null;
+      scroll.resume();
       if (at >= chunkFrom && at < chunkEnd && playback?.seek?.(at - chunkStart))
         return Promise.resolve();
       return start(id, reading.markdown, reading.settings, from, true, undefined, reading.words);
@@ -838,6 +845,7 @@ export function createReadAloudController(
     /** Reads on at `speed`; players that cannot change rate read again from the current word. */
     setSpeed(speed: number) {
       if (!reading) return null;
+      scroll.speed(speed);
       const current = reading;
       reading = { ...current, settings: { ...current.settings, speed } };
       if (playback?.setSpeed) {

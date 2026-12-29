@@ -1,4 +1,5 @@
 import { paragraphSeparator } from "@t3tools/shared/composerParagraph";
+import { markReadAloudNavigation } from "../speech/readAloudHighlight";
 import { useInlineQuestion } from "./chat/useInlineQuestion";
 import { autoWorkspaceOutcomes } from "@t3tools/client-runtime/auto-workspace";
 import {
@@ -4352,6 +4353,10 @@ export default function ChatView(props: ChatViewProps) {
   const threadOwesWorkStable = useStableCallback(
     () => hasQueuedTurns || backgroundWorkHoldsCompletion(pendingBackgroundTasks),
   );
+  const navigateToEnd = () => {
+    markReadAloudNavigation(routeThreadKey);
+    scrollToEnd(true);
+  };
   const scrollToEndSummary =
     [
       childInputNow?.waitingLabel ?? null,
@@ -4877,7 +4882,7 @@ export default function ChatView(props: ChatViewProps) {
                   {...(threadHistoryControls === undefined
                     ? {}
                     : { historyControls: threadHistoryControls })}
-                  onPromptEnd={() => scrollToEnd(true)}
+                  onPromptEnd={navigateToEnd}
                 />
               </ThreadWorkspaceMutationIdProvider>
 
@@ -4886,7 +4891,7 @@ export default function ChatView(props: ChatViewProps) {
                   bottom={scrollToEndClearance + 4}
                   summary={scrollToEndSummary}
                   answer={question.below}
-                  onScrollToEnd={question.below ? question.open : () => scrollToEnd(true)}
+                  onScrollToEnd={question.below ? question.open : navigateToEnd}
                 />
               )}
             </div>

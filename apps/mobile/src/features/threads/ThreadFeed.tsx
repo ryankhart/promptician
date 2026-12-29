@@ -236,7 +236,12 @@ import { ThreadInlineFilePreview } from "./ThreadInlineFilePreview";
 import { flattenThemeColor, themeColorWithContrast } from "../../lib/mobileTheme";
 import { PresentationSource } from "../../components/ui/NativePresentation";
 import { NativeScrollViewMarker } from "../../native/NativeScrollViewMarker";
-import Animated, { FadeIn, FadeInDown, type SharedValue } from "react-native-reanimated";
+import Animated, {
+  useReducedMotion,
+  FadeIn,
+  FadeInDown,
+  type SharedValue,
+} from "react-native-reanimated";
 import { useDefaultSelectionGradient, useUniwindTheme } from "../../lib/useUniwindTheme";
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import {
@@ -3869,6 +3874,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   const htmlRenderPageTouch = useRef<number | null>(null);
   const htmlRenderPageTouchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [htmlRenderFieldFocused, setHtmlRenderFieldFocused] = useState(false);
+  const reducedMotion = useReducedMotion();
   const viewportRef = useRef<ViewInstance>(null);
   const workRowCopyRef = useRef<WorkRowCopyCoordinator | null>(null);
   const headerMaterialVisibleRef = useRef(false);
@@ -4983,21 +4989,22 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   useEffect(
     () =>
       registerReadAloudFeed({
+        reducedMotion,
         measure: (callback) =>
-          viewportRef.current?.measureInWindow((_x, top, _width, height) =>
-            callback({ top, height }),
-          ),
+          viewportRef.current?.measureInWindow((_x, top, _width, height) => {
+            const covered =
+              Math.max(0, KeyboardController.state().height - props.keyboardOffset) +
+              contentInsetEndAdjustment.get();
+            callback({ top, height: Math.min(height, windowHeight - covered - top) });
+          }),
         offset: () => listRef.current?.getState().scroll ?? 0,
-        scrollBy: (delta) => {
-          const list = listRef.current;
-          if (list)
-            void list.scrollToOffset({
-              offset: Math.max(0, list.getState().scroll + delta),
-              animated: true,
-            });
+        move: (offset) => {
+          listRef.current
+            ?.getNativeScrollRef()
+            ?.scrollTo({ y: Math.max(0, offset), animated: false });
         },
       }),
-    [listRef],
+    [listRef, windowHeight, props.keyboardOffset, contentInsetEndAdjustment, reducedMotion],
   );
 
   const handleViewportLayout = (event: LayoutChangeEvent) => {

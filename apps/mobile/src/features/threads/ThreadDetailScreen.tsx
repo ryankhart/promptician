@@ -277,6 +277,7 @@ import { useThreadQueuedCount } from "./ThreadQueueControl";
 import { useThreadScheduledTasksLine } from "./ThreadScheduledTasksSheet";
 import { ThreadGuestShareBar } from "./ThreadGuestShareBar";
 import { ThreadSideChatsRow } from "./ThreadSideChatsRow";
+import { markReadAloudUserScroll } from "../read-aloud/readAloudFollow";
 import { ReadAloudBar } from "../read-aloud/ReadAloudBar";
 import {
   LiveVoiceThreadSession,
@@ -1874,6 +1875,7 @@ function ThreadDetailBody(
   useEffect(() => onBallotPicks((request) => appendBallotPicksToDraft(request)), []);
 
   const handleScrollToEnd = () => {
+    markReadAloudUserScroll();
     void scrollMessageToEnd({ animated: !reduceMotion, closeKeyboard: false }).catch(() => {
       freeze.set(false);
     });
@@ -2213,7 +2215,10 @@ function ThreadDetailBody(
               p && {
                 key: p.key,
                 text: p.item?.message?.text,
-                commit: () => void p.commit(promptJumpScroll),
+                commit: () => {
+                  markReadAloudUserScroll();
+                  void p.commit(promptJumpScroll);
+                },
               }
             );
           }}

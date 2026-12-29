@@ -1,7 +1,7 @@
 import { readAloudShownText } from "@t3tools/shared/read-aloud";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useGT } from "gt-react-native";
-import { Platform, View, type ViewInstance } from "react-native";
+import { I18nManager, Platform, View, type ViewInstance } from "react-native";
 import type {
   HighlightLayoutEvent,
   RenderedTextChangeEvent,
@@ -90,8 +90,13 @@ export function ReadAloudMarkdownText(
   const onHighlightLayout = ({ highlights: rects }: HighlightLayoutEvent) => {
     const target = rects.at(-1);
     if (!target) return;
-    container.current?.measureInWindow((_x, y) =>
-      followReadAloud(readAloud.id, { top: y + target.y, height: target.height }),
+    container.current?.measureInWindow((_x, y, width) =>
+      followReadAloud(
+        readAloud.id,
+        { top: y + target.y, height: target.height },
+        (I18nManager.isRTL ? width - target.x - target.width / 2 : target.x + target.width / 2) /
+          Math.max(1, width),
+      ),
     );
   };
   return (

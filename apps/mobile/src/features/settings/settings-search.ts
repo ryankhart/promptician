@@ -160,6 +160,8 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`speech provider`,
     msg("Read aloud"),
     msg("Speech provider"),
+    msg("Scrolling style"),
+    msg("Follow along"),
     msg({ context: "text-to-speech model setting" })`Model`,
     msg({ context: "the speaker voice used to read text aloud" })`Voice`,
     msg("Speed"),

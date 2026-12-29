@@ -50,6 +50,7 @@ export const ReadAloudSettings = Schema.Struct({
   voice: Schema.String.check(Schema.isMaxLength(160)),
   speed: Schema.Number.check(Schema.isBetween({ minimum: 0.7, maximum: 1.5 })),
   language: Schema.String.check(Schema.isMinLength(2), Schema.isMaxLength(16)),
+  scrolling: Schema.optionalKey(Schema.Literals(["continuous", "line", "grouped"])),
   skipCodeBlocks: Schema.Boolean,
   backgroundPlayback: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
 });

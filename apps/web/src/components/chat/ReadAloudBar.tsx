@@ -27,6 +27,8 @@ export function ReadAloudBar() {
     readAloudController.subscribe,
     readAloudController.getSnapshot,
   );
+  const { scroll } = readAloudController;
+  const following = useSyncExternalStore(scroll.subscribe, scroll.isFollowing);
   const away = useSyncExternalStore(subscribeReadAloudAway, readAloudAway);
   const settings = useClientSettings((value) => value.readAloud);
   const shown =
@@ -73,14 +75,20 @@ export function ReadAloudBar() {
             </span>
           </ComposerBanner.Content>
           <ComposerBanner.Actions className="flex-nowrap">
-            {away ? (
+            {state.status !== "loading" ? (
               <Badge
                 variant="info"
                 size="control"
-                render={<button type="button" onClick={returnToReadAloud} />}
+                render={
+                  <button
+                    type="button"
+                    aria-pressed={following}
+                    onClick={following ? scroll.interrupt : returnToReadAloud}
+                  />
+                }
               >
-                {away === "above" ? <ArrowUpIcon /> : <ArrowDownIcon />}
-                {gt`Jump to current`}
+                {!following && away && (away === "above" ? <ArrowUpIcon /> : <ArrowDownIcon />)}
+                {following ? gt`Following` : gt`Follow along`}
               </Badge>
             ) : null}
             <div className="flex w-12 items-center">

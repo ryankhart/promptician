@@ -48,14 +48,22 @@ import { useReadAloudSettings } from "../read-aloud/useReadAloudSettings";
 
 export function ReadAloudSection() {
   const gt = useGT();
+  const styles = {
+    continuous: gt`Continuous scrolling`,
+    line: gt`One line at a time`,
+    grouped: gt`Every few lines`,
+  };
   const speedFormat = new Intl.NumberFormat(useFormattingLocale());
   const savePreferences = useAtomCommand(saveMobilePreferences);
   const settings = useReadAloudSettings();
+  const scrolling = settings.scrolling ?? "continuous";
   const prepared = Option.getOrNull(usePreparedConnection(settings.environmentId));
   const canManage = useEnvironmentScope(settings.environmentId, AuthSettingsWriteScope);
   const { environments } = useEnvironments();
 
-  const [sheet, setSheet] = useState<"source" | "model" | "voice" | "speed" | null>(null);
+  const [sheet, setSheet] = useState<"source" | "model" | "voice" | "speed" | "scrolling" | null>(
+    null,
+  );
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- The preview belongs to this screen, so leaving it stops the sample.
   useEffect(
     () => () => {
@@ -317,6 +325,11 @@ export function ReadAloudSection() {
               />
             )}
             <ListActionRow
+              label={gt`Scrolling style`}
+              detail={styles[scrolling]}
+              onPress={() => setSheet("scrolling")}
+            />
+            <ListActionRow
               label={gt`Speed`}
               detail={gt`${{ speed: speedFormat.format(settings.speed) }}×`}
               onPress={() => setSheet("speed")}
@@ -513,9 +526,11 @@ export function ReadAloudSection() {
                 ? settings.provider === "edge"
                   ? gt({ context: "language of the Edge read-aloud voices" })`Language`
                   : gt({ context: "text-to-speech model setting" })`Model`
-                : sheet === "speed"
-                  ? gt`Speed`
-                  : gt({ context: "the speaker voice used to read text aloud" })`Voice`
+                : sheet === "scrolling"
+                  ? gt`Scrolling style`
+                  : sheet === "speed"
+                    ? gt`Speed`
+                    : gt({ context: "the speaker voice used to read text aloud" })`Voice`
           }
           onClose={() => setSheet(null)}
         >
@@ -609,6 +624,20 @@ export function ReadAloudSection() {
                   </ListSection>
                 ))}
               </>
+            ) : sheet === "scrolling" ? (
+              <ListSection>
+                {(["continuous", "line", "grouped"] as const).map((style) => (
+                  <ListChoiceRow
+                    key={style}
+                    label={styles[style]}
+                    selected={scrolling === style}
+                    onPress={() => {
+                      change({ scrolling: style });
+                      setSheet(null);
+                    }}
+                  />
+                ))}
+              </ListSection>
             ) : sheet === "speed" ? (
               <ListSection>
                 {READ_ALOUD_SPEEDS.map((speed) => (

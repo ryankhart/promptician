@@ -1,7 +1,5 @@
-/** After the user scrolls, following waits this long and for the word to be back in view. */
-const FOLLOW_PAUSE_MS = 3_000;
-/** The word stays in the middle of the feed; leaving that band scrolls it to 40%. As on the web. */
-const FOLLOW_BAND = { top: 0.2, bottom: 0.8, target: 0.4 };
+import { readAloudController } from "./playback";
+const scroll = readAloudController.scroll;
 
 /** A vertical span in window coordinates. */
 export interface ReadAloudSpan {
@@ -13,37 +11,12 @@ export interface ReadAloudSpan {
 export interface ReadAloudFeed {
   readonly measure: (callback: (view: ReadAloudSpan) => void) => void;
   readonly offset: () => number;
-  readonly scrollBy: (delta: number) => void;
+  readonly move: (offset: number) => void;
+  readonly reducedMotion: boolean;
 }
 
 /** Which way the word read lies when it is outside the feed's visible area. */
 export type ReadAloudAway = "above" | "below";
-
-/**
- * How far to scroll so `target` sits in the follow band of `view`, or 0. While the user's own
- * scroll is recent, or has left the word out of view, following waits and never pulls them back.
- */
-function readAloudFollowDelta(input: {
-  readonly target: ReadAloudSpan;
-  readonly view: ReadAloudSpan;
-  readonly userScrolledAt: number | null;
-  readonly now: number;
-}): { readonly delta: number; readonly resumed: boolean } {
-  const { target, view, userScrolledAt, now } = input;
-  const bottom = target.top + target.height;
-  if (userScrolledAt !== null) {
-    if (now - userScrolledAt < FOLLOW_PAUSE_MS) return { delta: 0, resumed: false };
-    if (bottom < view.top || target.top > view.top + view.height)
-      return { delta: 0, resumed: false };
-  }
-  const inBand =
-    target.top >= view.top + view.height * FOLLOW_BAND.top &&
-    bottom <= view.top + view.height * FOLLOW_BAND.bottom;
-  return {
-    delta: inBand ? 0 : target.top - (view.top + view.height * FOLLOW_BAND.target),
-    resumed: true,
-  };
-}
 
 /**
  * Where `target`, measured at feed scroll `offset`, lies at feed scroll `now`: outside `view`
@@ -62,11 +35,10 @@ function readAloudAway(input: {
 }
 
 let feed: ReadAloudFeed | null = null;
-let userScrolledAt: number | null = null;
-let followingId: string | null = null;
 // The last line read and where the feed was scrolled then, so scrolling can tell if it left view.
 let lastRead: {
   readonly id: string;
+  readonly progress: number;
   readonly target: ReadAloudSpan;
   readonly offset: number;
 } | null = null;
@@ -88,8 +60,17 @@ function updateAway() {
 /** The mounted thread feed; read aloud only reads replies on screen, so there is one. */
 export function registerReadAloudFeed(next: ReadAloudFeed) {
   feed = next;
+  const unsubscribe = readAloudController.subscribe(() => {
+    const state = readAloudController.getSnapshot();
+    if (state.status === "idle" || state.status === "error") {
+      lastRead = null;
+      updateAway();
+    } else if (state.status === "playing") track(false);
+  });
   return () => {
+    unsubscribe();
     if (feed !== next) return;
+    scroll.cancel();
     feed = null;
     lastRead = null;
     updateAway();
@@ -113,38 +94,47 @@ export function subscribeReadAloudAway(listener: () => void) {
   };
 }
 
-/** Scrolls the line read back into view and follows it again, as after starting to read. */
+function track(force: boolean) {
+  if (!feed || !lastRead || !lastView || lastView.height <= 0) return;
+  const { target, offset, progress } = lastRead;
+  scroll.track(
+    {
+      offset: feed.offset(),
+      center: offset + target.top + target.height / 2 - lastView.top - lastView.height / 2,
+      lineHeight: target.height,
+      viewHeight: lastView.height,
+      progress,
+      reducedMotion: feed.reducedMotion,
+      move: feed.move,
+    },
+    force,
+  );
+}
+
 export function scrollToReadAloud() {
+  scroll.resume();
   const current = feed;
-  if (!current || !lastRead || !lastView) return;
-  userScrolledAt = null;
-  const top = lastRead.target.top - (current.offset() - lastRead.offset);
-  current.scrollBy(top - (lastView.top + lastView.height * FOLLOW_BAND.target));
-}
-
-/** The user dragged the feed; following pauses so it does not fight them. */
-export function markReadAloudUserScroll() {
-  userScrolledAt = Date.now();
-}
-
-/**
- * Scrolls the feed so the line read in message `id`, in window coordinates, stays in view.
- * Starting another message follows at once, whatever the user scrolled before.
- */
-export function followReadAloud(id: string, target: ReadAloudSpan) {
-  if (id !== followingId) {
-    followingId = id;
-    userScrolledAt = null;
-  }
-  const current = feed;
+  const id = lastRead?.id;
   current?.measure((view) => {
-    lastRead = { id, target, offset: current.offset() };
+    if (current !== feed || id !== lastRead?.id) return;
     lastView = view;
-    const next = readAloudFollowDelta({ target, view, userScrolledAt, now: Date.now() });
-    if (next.resumed) {
-      userScrolledAt = null;
-      if (Math.abs(next.delta) >= 1) current.scrollBy(next.delta);
-    }
+    track(true);
+  });
+}
+
+export function markReadAloudUserScroll() {
+  if (readAloudController.getSnapshot().id) scroll.interrupt();
+}
+
+export function followReadAloud(id: string, target: ReadAloudSpan, progress: number) {
+  const current = feed;
+  if (!current) return;
+  const offset = current.offset();
+  current.measure((view) => {
+    if (current !== feed || !readAloudController.isReading(id)) return;
+    lastRead = { id, target, offset, progress };
+    lastView = view;
+    track(false);
     updateAway();
   });
 }

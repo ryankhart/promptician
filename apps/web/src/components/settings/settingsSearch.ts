@@ -862,6 +862,8 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [
       msg("tts text to speech speak read aloud Edge Grok OpenRouter ElevenLabs voice playback"),
       msg("Speech provider"),
+      msg("Scrolling style"),
+      msg("Follow along"),
       msg("Models"),
       msg({ context: "text-to-speech model setting" })`Model`,
       msg("Speed"),

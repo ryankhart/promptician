@@ -73,6 +73,9 @@ function ReadAloudBarControls(props: {
   const gt = useGT();
   const savePreferences = useAtomCommand(saveMobilePreferences);
   const settings = useReadAloudSettings();
+  const { scroll } = readAloudController;
+  const following = useSyncExternalStore(scroll.subscribe, scroll.isFollowing);
+  const label = following ? gt`Following` : gt`Follow along`;
   const away = useSyncExternalStore(subscribeReadAloudAway, getReadAloudAway);
   const levels = useSharedValue(SILENT_LEVELS);
   const silent = useSharedValue(SILENT_LEVELS);
@@ -120,26 +123,28 @@ function ReadAloudBarControls(props: {
             }}
           />
         )}
-        {/* What it is doing; the way back to the word read takes its place once scrolled away. */}
         <View className="min-w-0 flex-1 flex-row items-center">
-          {away?.id === id ? (
+          {status !== "loading" ? (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={gt`Jump to current`}
+              accessibilityLabel={label}
               className="h-11 min-w-0 shrink flex-row items-center gap-1 active:opacity-70"
-              onPress={scrollToReadAloud}
+              accessibilityState={{ selected: following }}
+              onPress={following ? scroll.interrupt : scrollToReadAloud}
             >
-              <SymbolView
-                name={away.side === "above" ? "arrow.up" : "arrow.down"}
-                size={12}
-                tintColorClassName="accent-icon"
-                type="monochrome"
-              />
+              {!following && away?.id === id && (
+                <SymbolView
+                  name={away.side === "above" ? "arrow.up" : "arrow.down"}
+                  size={12}
+                  tintColorClassName="accent-icon"
+                  type="monochrome"
+                />
+              )}
               <Text
                 className="min-w-0 shrink font-t3-medium text-sm text-foreground"
                 numberOfLines={1}
               >
-                {gt`Jump to current`}
+                {label}
               </Text>
             </Pressable>
           ) : (
@@ -147,11 +152,7 @@ function ReadAloudBarControls(props: {
               className="min-w-0 shrink font-t3-medium text-sm text-foreground"
               numberOfLines={1}
             >
-              {status === "loading"
-                ? gt`Preparing to read`
-                : status === "paused"
-                  ? gt`Paused`
-                  : gt`Reading aloud`}
+              {gt`Preparing to read`}
             </Text>
           )}
         </View>

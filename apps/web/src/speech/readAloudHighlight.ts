@@ -21,12 +21,8 @@ const UNSPOKEN_SELECTOR =
 /** A file chip. Read aloud says the ones marked spoken, as the name and lines in their label. */
 const FILE_CHIP_SELECTOR = ".chat-markdown-file-link";
 const FILE_LABEL_SELECTOR = "[data-slot=context-chip-label]";
-/** After the user scrolls, following waits this long and for the word to be back in view. */
-const FOLLOW_PAUSE_MS = 3_000;
 /** Following holds still this long after the pointer lands on a word, so a click hits that word. */
 const HOVER_HOLD_MS = 1_500;
-/** The word stays in the middle of the timeline; leaving that band scrolls it to 40%. */
-const FOLLOW_BAND = { top: 0.2, bottom: 0.8, target: 0.4 };
 /** The elements read aloud as one block each; matches `rehypeSpeechOffsets`. */
 const SPEECH_BLOCK_SELECTOR = "p, li, h1, h2, h3, h4, h5, h6, tr, pre";
 /** Elements that keep their own clicks: links, controls, code blocks, and math. */
@@ -46,7 +42,7 @@ let highlights: {
   readonly hover: Highlight;
 } | null = null;
 let scroller: HTMLElement | null = null;
-let userScrolledAt: number | null = null;
+const scroll = readAloudController.scroll;
 let hoveredAt: number | null = null;
 let readingId: string | null = null;
 let alignedBlock: { root: HTMLElement; start: number; element: HTMLElement } | null = null;
@@ -65,13 +61,27 @@ function setAway(next: typeof away) {
   for (const listener of awayListeners) listener();
 }
 
+function visibleArea(element: HTMLElement) {
+  const rect = element.getBoundingClientRect();
+  const inset = Number(
+    element.closest<HTMLElement>("[data-timeline-bottom-inset]")?.dataset.timelineBottomInset ?? 0,
+  );
+  const viewport = element.ownerDocument.defaultView?.visualViewport;
+  const top = Math.max(rect.top, viewport?.offsetTop ?? 0);
+  const bottom = Math.min(
+    rect.bottom - inset,
+    viewport ? viewport.offsetTop + viewport.height : rect.bottom,
+  );
+  return { top, bottom, height: Math.max(0, bottom - top) };
+}
+
 function measureAway() {
   if (!readingId) return setAway(null);
   // Virtualized out of the DOM: it went the way it was last seen going.
   if (!readingRange || !scroller || !readingRange.startContainer.isConnected)
     return setAway(away ?? "below");
   const rect = readingRange.getBoundingClientRect();
-  const view = scroller.getBoundingClientRect();
+  const view = visibleArea(scroller);
   setAway(rect.bottom < view.top ? "above" : rect.top > view.bottom ? "below" : null);
 }
 
@@ -94,8 +104,8 @@ export function setReadAloudRevealer(next: (id: string) => boolean) {
 
 /** Brings the word being read back into view and lets the thread follow it again. */
 export function returnToReadAloud() {
+  scroll.resume();
   if (!readingId) return;
-  userScrolledAt = null;
   if (readingRange?.startContainer.isConnected) return follow(readingRange, true);
   for (const reveal of revealers) {
     if (reveal(readingId)) return;
@@ -168,6 +178,7 @@ function formulaAt(root: HTMLElement, start: number, end: number) {
 /** The hover underline shows as soon as a reply is being read, before its first word is spoken. */
 function markReading() {
   const { status } = readAloudController.getSnapshot();
+  if (status === "playing") follow(readingRange);
   document.documentElement.toggleAttribute(
     HIGHLIGHT_MARKER,
     status !== "idle" && status !== "error",
@@ -186,14 +197,12 @@ function paint() {
     alignedBlock = null;
     readingRange = null;
     highlights.hover.clear();
+    scroll.cancel();
     watchScroller(null);
     measureAway();
     return;
   }
-  if (highlight.id !== readingId) {
-    readingId = highlight.id;
-    userScrolledAt = null;
-  }
+  readingId = highlight.id;
   const root = roots.get(highlight.id);
   const found = root?.isConnected ? blockElement(root, highlight) : null;
   const block = found?.element;
@@ -540,26 +549,37 @@ function range(text: SpokenText, start: number, end: number) {
 }
 
 function follow(target: Range | null, force = false) {
-  if (!target || !scroller) return;
+  if (!target || !scroller || !scroll.isFollowing()) return;
   if (!force && hoveredAt !== null && performance.now() - hoveredAt < HOVER_HOLD_MS) return;
   const rect = target.getClientRects()[0] ?? target.getBoundingClientRect();
   if (rect.width === 0 && rect.height === 0) return;
-  const view = scroller.getBoundingClientRect();
-  if (userScrolledAt !== null && !force) {
-    if (performance.now() - userScrolledAt < FOLLOW_PAUSE_MS) return;
-    // Never pull the user back; follow again once they bring the word into view themselves.
-    if (rect.bottom < view.top || rect.top > view.bottom) return;
-    userScrolledAt = null;
-  }
-  if (
-    rect.top >= view.top + view.height * FOLLOW_BAND.top &&
-    rect.bottom <= view.top + view.height * FOLLOW_BAND.bottom
-  )
-    return;
-  scroller.scrollBy({
-    top: rect.top - (view.top + view.height * FOLLOW_BAND.target),
-    behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
-  });
+  const view = visibleArea(scroller);
+  if (!view.height) return;
+  const element = scroller;
+  const offset = element.scrollTop;
+  const bounds =
+    target.startContainer.parentElement?.closest(SPEECH_BLOCK_SELECTOR)?.getBoundingClientRect() ??
+    element.getBoundingClientRect();
+  const progress = (rect.left + rect.width / 2 - bounds.left) / Math.max(1, bounds.width);
+  scroll.track(
+    {
+      offset,
+      center: offset + rect.top + rect.height / 2 - view.top - view.height / 2,
+      lineHeight: rect.height,
+      viewHeight: view.height,
+      progress:
+        target.startContainer.parentElement?.closest("[dir]")?.getAttribute("dir") === "rtl"
+          ? 1 - progress
+          : progress,
+      reducedMotion:
+        element.ownerDocument.defaultView?.matchMedia("(prefers-reduced-motion: reduce)").matches ??
+        false,
+      move: (top) => {
+        element.scrollTop = top;
+      },
+    },
+    force,
+  );
 }
 
 // The text moved under the pointer, so the hovered word may no longer be the one under it.
@@ -567,19 +587,28 @@ const onScroll = () => {
   highlights?.hover.clear();
   measureAway();
 };
+export function markReadAloudNavigation(threadKey: string) {
+  if (readAloudController.getSnapshot().id?.startsWith(`${threadKey}:`)) scroll.interrupt();
+}
 const markUserScroll = () => {
-  userScrolledAt = performance.now();
+  scroll.interrupt();
 };
 const markScrollKey = (event: KeyboardEvent) => {
   if (SCROLL_KEYS.has(event.key)) markUserScroll();
 };
 // Dragging the scrollbar targets the scroll element itself.
 const markScrollbarDrag = (event: PointerEvent) => {
-  if (event.target === scroller) markUserScroll();
+  if (
+    scroller &&
+    event.target === scroller &&
+    event.clientX >= scroller.getBoundingClientRect().left + scroller.clientWidth
+  )
+    markUserScroll();
 };
 
 function watchScroller(next: HTMLElement | null) {
   if (next === scroller) return;
+  scroll.cancel();
   scroller?.removeEventListener("wheel", markUserScroll);
   scroller?.removeEventListener("touchmove", markUserScroll);
   scroller?.removeEventListener("keydown", markScrollKey);

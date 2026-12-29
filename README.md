@@ -185,6 +185,8 @@ Lots of pinned threads can push the rest of the list off screen. **Settings → 
 
 ### Edge voices for read aloud, and how much work a run took
 
+Read aloud follows the spoken words automatically. Scroll or select **Following** to look elsewhere while listening. **Follow along** brings you back. Each new reading follows again. Under **Settings → Voice → Read aloud → Scrolling style**, choose continuous scrolling (the default), one line at a time, or every few lines.
+
 Read aloud (**Settings → Voice → Read aloud**) gets one more choice, **Edge voices**: Microsoft Edge's free natural voices, with each word highlighted as it is read. On Android 8 and later, holding a reply prepares a connection to Microsoft. Your phone sends text directly to Microsoft when you choose Read. If the connection fails before audio arrives, the app tries the same voice through your PC. Long replies start with a short passage so you can listen while the rest loads. Pick a language and voice there. Desktop playback, voice selection and the fallback need [`edge-tts`](https://github.com/rany2/edge-tts) on the PC (`uv tool install edge-tts`). A collapsed run shows how many steps it took. Turn on **Show skills when steps are collapsed** in Chat settings to see the skills the agent opened. Select a skill to read its current instructions without expanding the steps. This is off by default.
 
 ### Markdown frontmatter as a table
