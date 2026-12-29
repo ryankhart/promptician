@@ -1,9 +1,12 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { ScrollView, View } from "react-native";
+import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
+import { View } from "react-native";
 import { GestureDetector, useNativeGesture, usePanGesture } from "react-native-gesture-handler";
 import Animated, {
   runOnJS,
+  scrollTo,
+  useAnimatedRef,
   useAnimatedStyle,
+  useScrollOffset,
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
@@ -35,7 +38,9 @@ export function WorkingDrawer(props: {
   const [available, setAvailable] = useState(0);
   const [handle, setHandle] = useState(48);
   const [rowHeight, setRowHeight] = useState(0);
-  const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const scroll = useAnimatedRef<Animated.ScrollView>();
+  const offset = useScrollOffset(scroll);
+  const fromHeader = useSharedValue(false);
   const gate = useSwipeableScrollGate();
   const nativeGesture = useNativeGesture();
   const pending = usePendingReveal();
@@ -54,7 +59,6 @@ export function WorkingDrawer(props: {
   const height =
     stop === "full" ? available : stop === "half" ? half : stop === "peek" ? peek : handle;
   const current = useSharedValue(48);
-  const origin = useSharedValue(0);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- consume the same one-shot Back request as the main list, even when blinking is off
   useEffect(() => {
@@ -63,7 +67,6 @@ export function WorkingDrawer(props: {
       () => {
         clearPendingReveal(pending);
         setReturned(pending.threadKey);
-        scroll.current?.scrollTo({ y: 0, animated: false });
         setStop("peek");
         startReturnPulse(pending.threadKey, pending);
       },
@@ -74,19 +77,34 @@ export function WorkingDrawer(props: {
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reserve the settled height in the underlying list, without resizing it during a drag
   useLayoutEffect(() => {
+    if (stop !== "full") scroll.current?.scrollTo({ y: 0, animated: false });
     onHeightChange(height);
     current.set(withTiming(height, { duration: 200 }));
-  }, [height, current, onHeightChange]);
+  }, [height, current, onHeightChange, scroll, stop]);
 
   const pan = usePanGesture({
+    simultaneousWith: nativeGesture,
     activeOffsetY: [-6, 6],
-    onActivate: () => {
-      origin.set(current.value);
+    failOffsetX: [-12, 12],
+    onBegin: (event) => {
+      fromHeader.set(event.y <= handle);
     },
     onUpdate: (event) => {
-      current.set(Math.max(handle, Math.min(available, origin.value - event.translationY)));
+      // At full height native scrolling owns the list until a pull passes its first row.
+      const native = !fromHeader.value && stop === "full" && current.value === available;
+      if (native && (offset.value > 0 || event.changeY <= 0)) return;
+      const overflow = !fromHeader.value && stop !== "full" ? offset.value : 0;
+      const position = current.value + overflow - event.changeY;
+      current.set(Math.max(handle, Math.min(available, position)));
+      if (!fromHeader.value && (position > available || offset.value > 0)) {
+        scrollTo(scroll, 0, Math.max(0, position - available), false);
+      }
     },
     onDeactivate: (event) => {
+      if (!fromHeader.value && current.value === available) {
+        if (stop !== "full") runOnJS(setStop)("full");
+        return;
+      }
       const projected = current.value - event.velocityY * 0.15;
       const next =
         projected > (available + half) / 2
@@ -116,46 +134,49 @@ export function WorkingDrawer(props: {
         style={{ bottom: props.bottom }}
         onLayout={(event) => setAvailable(event.nativeEvent.layout.height)}
       >
-        <Animated.View
-          className="absolute inset-x-0 bottom-0 overflow-hidden bg-screen"
-          style={style}
-        >
-          <GestureDetector gesture={pan}>
+        <GestureDetector gesture={pan}>
+          <Animated.View
+            className="absolute inset-x-0 bottom-0 overflow-hidden bg-screen"
+            style={style}
+          >
             <View
               className="border-t border-border bg-card"
               onLayout={(event) => setHandle(event.nativeEvent.layout.height)}
             >
               {props.renderHeader(expanded, () => setStop(expanded ? "closed" : "half"))}
             </View>
-          </GestureDetector>
-          <SwipeableScrollGateProvider enabled={gate.swipeEnabled}>
-            <GestureDetector gesture={nativeGesture}>
-              <ScrollView
-                ref={scroll}
-                {...gate.scrollGateHandlers}
-                scrollEnabled={expanded}
-                importantForAccessibility={stop === "closed" ? "no-hide-descendants" : "auto"}
-                style={{ flex: 1 }}
-              >
-                {ordered.map((row, index) => (
-                  <View
-                    key={row.key}
-                    importantForAccessibility={
-                      !expanded && index > 0 ? "no-hide-descendants" : "auto"
-                    }
-                    onLayout={
-                      index === 0
-                        ? (event) => setRowHeight(event.nativeEvent.layout.height)
-                        : undefined
-                    }
-                  >
-                    {props.renderRow(row, nativeGesture)}
-                  </View>
-                ))}
-              </ScrollView>
-            </GestureDetector>
-          </SwipeableScrollGateProvider>
-        </Animated.View>
+            <SwipeableScrollGateProvider enabled={gate.swipeEnabled}>
+              <GestureDetector gesture={nativeGesture}>
+                <Animated.ScrollView
+                  ref={scroll}
+                  {...gate.scrollGateHandlers}
+                  scrollEnabled={stop === "full"}
+                  scrollEventThrottle={16}
+                  bounces={false}
+                  overScrollMode="never"
+                  importantForAccessibility={stop === "closed" ? "no-hide-descendants" : "auto"}
+                  style={{ flex: 1 }}
+                >
+                  {ordered.map((row, index) => (
+                    <View
+                      key={row.key}
+                      importantForAccessibility={
+                        !expanded && index > 0 ? "no-hide-descendants" : "auto"
+                      }
+                      onLayout={
+                        index === 0
+                          ? (event) => setRowHeight(event.nativeEvent.layout.height)
+                          : undefined
+                      }
+                    >
+                      {props.renderRow(row, nativeGesture)}
+                    </View>
+                  ))}
+                </Animated.ScrollView>
+              </GestureDetector>
+            </SwipeableScrollGateProvider>
+          </Animated.View>
+        </GestureDetector>
       </View>
     </>
   );

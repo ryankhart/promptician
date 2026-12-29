@@ -522,7 +522,7 @@ function ThreadListShelfHeader(
       )}
       disabled={props.disabled}
       onPress={props.onToggle}
-      style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+      style={props.dragHandle ? undefined : ({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
     >
       <Text
         className={cn("min-w-0 flex-1 text-xs font-t3-medium", textToneClassName)}
