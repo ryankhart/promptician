@@ -25,6 +25,31 @@ function getAudioContext(): AudioContext | null {
   return audioContextInstance;
 }
 
+export function playDictationChime(cue: "dictation-ready" | "dictation-stopped"): void {
+  try {
+    const ctx = getAudioContext();
+    if (!ctx) return;
+    if (ctx.state === "suspended") void ctx.resume().catch(() => {});
+
+    const now = ctx.currentTime;
+    const pitch = cue === "dictation-ready" ? 392 : 261.63;
+    const ring = (frequency: number, peak: number, duration: number) => {
+      const tone = ctx.createOscillator();
+      const envelope = ctx.createGain();
+      tone.frequency.setValueAtTime(frequency, now);
+      envelope.gain.setValueAtTime(0, now);
+      envelope.gain.linearRampToValueAtTime(peak, now + 0.012);
+      envelope.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+      tone.connect(envelope);
+      envelope.connect(ctx.destination);
+      tone.start(now);
+      tone.stop(now + duration);
+    };
+    ring(pitch, 0.105, 0.36);
+    ring(pitch * 2.01, 0.024, 0.18);
+  } catch {}
+}
+
 export function playTurnCompletionSound(): void {
   try {
     const ctx = getAudioContext();

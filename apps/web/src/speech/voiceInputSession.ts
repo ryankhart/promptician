@@ -26,6 +26,7 @@ import { resolveSpeechVocabulary } from "@t3tools/shared/speech";
 import * as Schema from "effect/Schema";
 import { useEffect, useSyncExternalStore } from "react";
 
+import { playDictationChime } from "../audio/turnChime";
 import { toastManager } from "../components/ui/toast";
 import { chooseRecordingMicrophone } from "./browserMicrophones";
 import {
@@ -309,6 +310,12 @@ export class VoiceInputSession {
         }
       },
       onStateChange: (state) => {
+        // Disposal can end a recording after the last editor has gone away.
+        const wasRecording = this.snapshot.state.phase === "recording";
+        const recording = state.phase === "recording";
+        if (window.desktopBridge && !this.target?.attachRecording && recording !== wasRecording) {
+          playDictationChime(recording ? "dictation-ready" : "dictation-stopped");
+        }
         if (this.disposed) return;
         const recordingStartedAt =
           state.phase !== "recording" ? null : (this.snapshot.recordingStartedAt ?? Date.now());
