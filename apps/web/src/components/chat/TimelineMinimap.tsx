@@ -181,8 +181,8 @@ export function TimelineMinimap({
     <div
       className={cn(
         "pointer-events-none absolute bottom-0 h-[calc(100cqh+var(--chat-header-height,0px))] w-18",
-        // Align to the viewport edge even when the scroller's lane insets differ.
-        "left-[calc(50%-50cqw+(var(--chat-lane-inset-end,0px)-var(--chat-lane-inset-start,0px))/2)]",
+        // The end inset can contain percentages that resolve differently inside the padded scroller.
+        "left-[calc(-1*var(--timeline-content-start,0px))]",
       )}
       data-testid="timeline-minimap"
       data-persistent-gutter={hasPersistentGutter ? "true" : "false"}
@@ -315,19 +315,26 @@ export function TimelineMinimap({
           }}
         >
           {prompts ? (
-            <button
-              type="button"
-              data-prompt-fan-end
-              aria-label={gt`Jump to bottom`}
-              onClick={prompts.end}
-              disabled={atEnd}
-              className={cn(
-                "absolute left-2 top-[calc(100%+30px)] flex size-5 -translate-x-1/2 items-center justify-center rounded-sm hover:bg-muted disabled:opacity-40",
-                !passThrough && "pointer-events-auto",
-              )}
-            >
-              <ArrowDownToLineIcon className="size-4" />
-            </button>
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <button
+                    type="button"
+                    data-prompt-fan-end
+                    aria-label={gt`Jump to bottom`}
+                    onClick={prompts.end}
+                    disabled={atEnd}
+                    className={cn(
+                      "absolute left-2 top-[calc(100%+30px)] flex size-5 -translate-x-1/2 items-center justify-center cursor-pointer rounded-sm hover:bg-foreground/10 active:scale-90 disabled:cursor-default disabled:opacity-40",
+                      !passThrough && "pointer-events-auto",
+                    )}
+                  >
+                    <ArrowDownToLineIcon className="size-4" />
+                  </button>
+                }
+              />
+              <TooltipPopup side="right">{gt`Jump to bottom`}</TooltipPopup>
+            </Tooltip>
           ) : null}
           {focus?.control === "rail" && focus.visible ? (
             <span
@@ -366,7 +373,9 @@ export function TimelineMinimap({
                 aria-hidden="true"
                 className={cn(
                   "pointer-events-none absolute left-0 h-px w-4 origin-center -translate-y-1/2 rounded-full transition-transform duration-150 after:absolute after:inset-0 after:rounded-full after:bg-foreground/55 after:opacity-0 after:transition-opacity after:duration-150 data-[in-view=true]:after:opacity-100",
-                  current ? "bg-voice-wave-blue after:hidden" : "bg-muted-foreground/55",
+                  current || activeDistance === 0
+                    ? "bg-voice-wave-blue after:hidden"
+                    : "bg-muted-foreground/55",
                   activeDistance === 0 || current
                     ? "scale-x-100"
                     : activeDistance === 1
@@ -461,6 +470,7 @@ function TimelineMinimapNavigationButton({
             className={cn(
               NAVIGATION_PLACEMENT[direction],
               "opacity-0",
+              !disabled && "cursor-pointer",
               interactive ? "pointer-events-auto" : "pointer-events-none",
             )}
           />
@@ -475,7 +485,7 @@ function TimelineMinimapNavigationButton({
           variant="ghost-muted"
         />
       </TooltipTrigger>
-      <TooltipPopup side={previous ? "top" : "bottom"}>{label}</TooltipPopup>
+      <TooltipPopup side="right">{label}</TooltipPopup>
     </Tooltip>
   );
 }
@@ -499,7 +509,8 @@ function TimelineMinimapNavigationIcon({
       aria-hidden="true"
       className={cn(
         NAVIGATION_PLACEMENT[direction],
-        "rounded-sm transition-opacity duration-150",
+        "rounded-sm transition-[opacity,background-color,scale] duration-150",
+        hovered && !disabled && "scale-110 bg-foreground/10",
         focusVisible && "ring-2 ring-inset ring-ring",
         hovered || focused ? "opacity-100" : disabled ? "opacity-40" : "opacity-80",
       )}
