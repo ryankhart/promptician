@@ -298,7 +298,6 @@ import { effectiveShortcutsForCommand, shortcutLabelForCommand } from "../keybin
 import { cn } from "~/lib/utils";
 import { COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS } from "~/workspaceTitlebar";
 import { toastManager } from "./ui/toast";
-import { BallotResume } from "./chat/BallotResume";
 import { onBallotPicks } from "../ballot";
 import { projectScriptIdFromCommand } from "~/projectScripts";
 import { newMessageId, randomUUID } from "~/lib/utils";
@@ -4950,9 +4949,6 @@ export default function ChatView(props: ChatViewProps) {
                     />
                     {/* Custom build: next-prompt buttons, drawn by ChatComposer above its card. */}
                     <div ref={setNextPromptChipsSlot} />
-                    {activeThreadRef && (
-                      <BallotResume key={activeThreadKey} thread={activeThreadRef} />
-                    )}
                     <div className="relative">
                       <ComposerSurface.Shell contextRow={showComposerContextStrip}>
                         <ComposerSurface.Host

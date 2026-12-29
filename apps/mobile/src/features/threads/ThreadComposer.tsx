@@ -162,7 +162,6 @@ import { ComposerPopoverAnchor } from "./ComposerPopoverAnchor";
 import { ComposerQueuedEditAttachments } from "./ComposerQueuedEdit";
 import { watchShownPage } from "./threadForkNavigation";
 import { useComposerCommandMenu } from "./use-composer-command-menu";
-import { BallotResumeBar } from "./BallotResumeBar";
 import { NextPromptSuggestionChips, useNextPromptChips } from "./NextPromptSuggestionChips";
 import { endsInRightToLeftParagraph } from "./promptCompletionDirection";
 import { usePromptCompletion } from "./usePromptCompletion";
@@ -1294,11 +1293,6 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
           chips={offeredNextPrompts}
           draft={draftMessage}
           onPick={pickNextPrompt}
-        />
-        <BallotResumeBar
-          environmentId={props.environmentId}
-          threadId={props.selectedThread.id}
-          enabled={!props.isDraft && !props.hidden}
         />
         <TalkModeBar seatKey={composerOwnerKey} draftKey={composerDraftKey} />
 

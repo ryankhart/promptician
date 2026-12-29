@@ -26,7 +26,6 @@ import type {
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { PreviewAnnotationPayload } from "@t3tools/contracts/ipc";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
-import { ballotMessageSent } from "~/unfinishedBallots";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import {
   restoreAttachmentOnlyBootstrapPrompt,
@@ -696,7 +695,6 @@ export function useQueuedRunEdit(input: {
       return;
     }
     if (error !== null) return;
-    ballotMessageSent(editKey, content.prompt);
     if (changedAfterSave) return;
     releaseDraftAttachments(newAttachments);
     clearEditDraft(editing.runId);

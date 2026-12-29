@@ -66,8 +66,6 @@ import { ExpandedImageDialog } from "~/components/chat/ExpandedImageDialog";
 import type { ExpandedImagePreview } from "~/components/chat/ExpandedImagePreview";
 import { useHtmlRenderReveal } from "~/hooks/useHtmlRenderReveal";
 import { useHtmlRenderTheme } from "~/hooks/useHtmlRenderTheme";
-import { scopedThreadKey } from "@t3tools/client-runtime/environment";
-import { rememberBallot } from "~/unfinishedBallots";
 import { requestBallotPicks } from "~/ballot";
 import { resolveShortcutCommand, shortcutConflictKey } from "~/keybindings";
 import { normalizeModifierKey } from "~/shortcutModifierState";
@@ -381,13 +379,7 @@ function FileDocument(props: {
 
 const editors = new Map<string, Set<MessagePort>>();
 
-function connectBallot(
-  key: string,
-  port: MessagePort,
-  onFailure: () => void,
-  resume: boolean,
-  edited: () => void,
-) {
+function connectBallot(key: string, port: MessagePort, onFailure: () => void) {
   let warned = false;
   const views = editors.get(key) ?? new Set<MessagePort>();
   views.add(port);
@@ -404,7 +396,6 @@ function connectBallot(
     try {
       if (localStorage.getItem(key) !== next) {
         localStorage.setItem(key, next);
-        if (event.data.ballot) edited();
       }
     } catch {
       if (!warned) onFailure();
@@ -414,7 +405,7 @@ function connectBallot(
       if (other !== port) other.postMessage(ballotRestoreMessage(next), []);
     }
   };
-  port.postMessage(ballotRestoreMessage(saved, resume), []);
+  port.postMessage(ballotRestoreMessage(saved), []);
   return () => {
     views.delete(port);
     if (!views.size) editors.delete(key);
@@ -424,8 +415,6 @@ function connectBallot(
 
 /** Keep the initial URL while mounted; re-signing must not reload the page. */
 export function HtmlRenderDocument(props: {
-  readonly resume?: boolean | undefined;
-  readonly onBallotDone?: (() => void) | undefined;
   readonly attachmentId?: string | undefined;
   readonly onSelectionHandled?: () => void;
   readonly onAskInSideChat?: ((text: string) => boolean) | undefined;
@@ -457,15 +446,6 @@ export function HtmlRenderDocument(props: {
       description: props.title,
     }),
   );
-  const picks = useRef<string[]>([]);
-  const record = useEffectEvent((answer?: string) => {
-    if (props.threadRef && props.attachmentId)
-      rememberBallot(scopedThreadKey(props.threadRef), {
-        attachmentId: props.attachmentId,
-        title: props.title,
-        ...(answer ? { answer } : {}),
-      });
-  });
   const draftKey =
     props.threadRef && props.attachmentId
       ? ballotDraftKey(props.threadRef.environmentId, props.threadRef.threadId, props.attachmentId)
@@ -654,18 +634,7 @@ export function HtmlRenderDocument(props: {
     // Same focus and activation gate as links, so only the reader's click can fill the box.
     const ballotPicks = readBallotPicksRequest(event.data);
     if (ballotPicks !== undefined) {
-      if (requestBallotPicks({ threadRef: props.threadRef, text: ballotPicks.text })) {
-        const batch = picks.current;
-        batch.push(ballotPicks.text);
-        record(batch.join("\n\n"));
-        if (batch.length === 1) {
-          const close = props.onBallotDone;
-          requestAnimationFrame(() => {
-            picks.current = [];
-            if (frame.isConnected) close?.();
-          });
-        }
-      }
+      requestBallotPicks({ threadRef: props.threadRef, text: ballotPicks.text });
     }
   });
   // Attach at commit because a fast page may post its initial height before passive effects run.
@@ -678,7 +647,7 @@ export function HtmlRenderDocument(props: {
       if (event.source !== frame.contentWindow) return;
       if (draftKey && event.data?.method === "t3/ballot-ready" && event.ports[0]) {
         disconnect?.();
-        disconnect = connectBallot(draftKey, event.ports[0], saveFailed, !!props.resume, record);
+        disconnect = connectBallot(draftKey, event.ports[0], saveFailed);
         return;
       }
       onFrameMessage(frame, event);
@@ -690,7 +659,7 @@ export function HtmlRenderDocument(props: {
       disconnect?.();
       view.removeEventListener("message", onMessage);
     };
-  }, [frameRef, draftKey, props.resume]);
+  }, [frameRef, draftKey]);
   return (
     <>
       <iframe

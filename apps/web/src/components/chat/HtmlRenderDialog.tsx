@@ -19,7 +19,6 @@ export function HtmlRenderDialog(props: {
   readonly onAskInSideChat?: ((text: string) => boolean) | undefined;
   readonly onCite?: ((text: string) => boolean) | undefined;
   readonly src: string;
-  readonly resume?: boolean;
   readonly htmlRender: HtmlRenderReference;
   readonly threadRef?: ScopedThreadRef | undefined;
   readonly onComplete?: () => void;
@@ -70,9 +69,7 @@ export function HtmlRenderDialog(props: {
                 className="relative"
                 style={{
                   zoom,
-                  height: props.resume
-                    ? `min(${contentHeight ?? 10000}px, calc(min(78vh, 100vh - 200px) / ${zoom}))`
-                    : height,
+                  height,
                 }}
               >
                 <HtmlRenderDocument
@@ -83,10 +80,8 @@ export function HtmlRenderDialog(props: {
                   title={title}
                   threadRef={props.threadRef}
                   className="block size-full outline-none"
-                  resume={props.resume}
                   awaitingHeight={contentHeight === undefined}
                   onContentHeight={(height) => setContentHeight(height)}
-                  onBallotDone={props.resume ? props.onClose : undefined}
                   {...(props.onComplete ? { onComplete: props.onComplete } : {})}
                   onCite={props.onCite}
                   onAskInSideChat={props.onAskInSideChat}

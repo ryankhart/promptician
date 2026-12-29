@@ -237,8 +237,6 @@ export function HtmlRenderWebView(props: {
   readonly onCite?: ((text: string) => boolean) | undefined;
   readonly nested: boolean;
   readonly ballotDraftKey?: string;
-  /** Custom build: true only when opened from the Resume shortcut. */
-  readonly ballotResume?: boolean;
   readonly onBallotDraftSave?: () => void;
   readonly onPageDrag?: () => void;
   readonly onLoad?: () => void;
@@ -288,12 +286,9 @@ export function HtmlRenderWebView(props: {
   const [preview, setPreview] = useState<FilePreviewSource | null>(null);
   const webView = useRef<WebView<object>>(null);
   const draftKey = props.ballotDraftKey;
-  const pendingResume = useRef(props.ballotResume === true);
-  const restore = useCallback((value: string | null, resume = false) => {
+  const restore = useCallback((value: string | null) => {
     webView.current?.injectJavaScript(
-      `window.postMessage(${JSON.stringify(
-        resume ? ballotRestoreMessage(value, true) : ballotRestoreMessage(value),
-      )}, "*"); true;`,
+      `window.postMessage(${JSON.stringify(ballotRestoreMessage(value))}, "*"); true;`,
     );
   }, []);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- forward edits between inline and full-screen WebViews
@@ -457,9 +452,7 @@ export function HtmlRenderWebView(props: {
               const view = webView.current;
               void readDraft(draftKey).then((value) => {
                 if (view !== webView.current) return;
-                const resume = pendingResume.current;
-                pendingResume.current = false;
-                restore(value, resume);
+                restore(value);
               });
               return;
             }

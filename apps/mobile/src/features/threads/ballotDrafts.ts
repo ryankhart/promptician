@@ -4,7 +4,6 @@ import {
   upsertUnfinishedBallot,
   type UnfinishedBallot,
 } from "@t3tools/shared/htmlRender";
-import { useCallback, useSyncExternalStore } from "react";
 
 import { SerializedAsyncQueue } from "../../lib/serialized-async-queue";
 
@@ -16,11 +15,8 @@ const unsaved = new Map<string, string>();
 const EMPTY_UNFINISHED: ReadonlyArray<UnfinishedBallot> = [];
 const unfinishedCache = new Map<string, ReadonlyArray<UnfinishedBallot>>();
 
-const unfinishedListeners = new Map<string, Set<() => void>>();
 const unfinishedIndexListeners = new Set<() => void>();
 const UNFINISHED_PREFIX = "ballot-unfinished-v1:";
-
-const noopUnsubscribe = () => {};
 
 function unfinishedBallotsKey(environmentId: string, threadId: string): string {
   return UNFINISHED_PREFIX + JSON.stringify([environmentId, threadId]);
@@ -30,11 +26,8 @@ export function ballotTitleFromFileName(name: string): string {
   return name.replace(/\.html$/i, "").trim() || name.trim();
 }
 
-function notifyUnfinished(listKey: string): void {
+function notifyUnfinished(): void {
   for (const listener of unfinishedIndexListeners) listener();
-  for (const listener of unfinishedListeners.get(listKey) ?? []) {
-    listener();
-  }
 }
 
 export function subscribeUnfinishedIndex(
@@ -95,7 +88,7 @@ function mutateUnfinished(
       const next = transform(current);
       if (next === current) return;
       unfinishedCache.set(listKey, next);
-      notifyUnfinished(listKey);
+      notifyUnfinished();
       await persistUnfinishedList(listKey, next);
     })
     .catch(() => console.warn("Ballot resume list is only available in memory."));
@@ -176,46 +169,6 @@ export function readUnfinishedBallots(
 ): Promise<ReadonlyArray<UnfinishedBallot>> {
   const listKey = unfinishedBallotsKey(environmentId, threadId);
   return queue.run(() => loadUnfinishedLocked(listKey)).catch(() => EMPTY_UNFINISHED);
-}
-
-function subscribeUnfinished(listKey: string, listener: () => void): () => void {
-  let active = unfinishedListeners.get(listKey);
-  if (!active) {
-    active = new Set();
-    unfinishedListeners.set(listKey, active);
-  }
-  active.add(listener);
-  if (!unfinishedCache.has(listKey)) {
-    void queue
-      .run(async () => {
-        const list = await loadUnfinishedLocked(listKey);
-        if (list.length > 0) notifyUnfinished(listKey);
-      })
-      .catch(() => undefined);
-  }
-  return () => {
-    active.delete(listener);
-    if (active.size === 0) unfinishedListeners.delete(listKey);
-  };
-}
-
-export function useUnfinishedBallots(
-  environmentId: string,
-  threadId: string,
-  enabled = true,
-): ReadonlyArray<UnfinishedBallot> {
-  const listKey = enabled ? unfinishedBallotsKey(environmentId, threadId) : null;
-  const subscribe = useCallback(
-    (listener: () => void) =>
-      listKey === null ? noopUnsubscribe : subscribeUnfinished(listKey, listener),
-    [listKey],
-  );
-  const getSnapshot = useCallback(
-    () =>
-      listKey === null ? EMPTY_UNFINISHED : (unfinishedCache.get(listKey) ?? EMPTY_UNFINISHED),
-    [listKey],
-  );
-  return useSyncExternalStore(subscribe, getSnapshot);
 }
 
 export function flushBallotDrafts(): Promise<void> {

@@ -89,8 +89,8 @@ export function remainingBallots<T extends { readonly answer?: string }>(
   return sent.size ? items.filter((item) => !sent.has(item)) : items;
 }
 
-export function ballotRestoreMessage(saved: string | null, resume = false) {
-  return { method: "t3/ballot-restore", state: saved, resume };
+export function ballotRestoreMessage(saved: string | null) {
+  return { method: "t3/ballot-restore", state: saved };
 }
 
 // Runs inside the sandbox. Only the host knows the attachment identity and storage key.
@@ -141,31 +141,6 @@ export const ballotDraftScript = String.raw`
     }
     save();
   }
-  function resumeBallot() {
-    const fields = controls().filter(el => !el.matches(':disabled') && !el.closest('[hidden],[data-ballot-optional]'));
-    const hasChoices = fields.some(el => el.matches('select,input[type=radio],input[type=checkbox]'));
-    const group = el => el.closest('[data-ballot-question],fieldset,[role=group],[role=radiogroup]');
-    function unanswered(el) {
-      if (el.matches('[data-ballot-unanswered]')) return !el.closest('[hidden],[data-ballot-optional]');
-      if (!fields.includes(el)) return false;
-      if (el.type === 'radio' || el.type === 'checkbox') {
-        if (el.required && el.type === 'checkbox') return !el.checked;
-        return !fields.some(other => other.checked && other.type === el.type && other.form === el.form &&
-          (el === other || (el.name ? other.name === el.name : group(el) && group(el) === group(other))));
-      }
-      if (!el.required && !el.matches('select,[data-ballot-answer]') &&
-        (hasChoices || /note|comment|optional/i.test([el.name,el.id,el.placeholder].join(' ')))) return false;
-      return !el.value.trim();
-    }
-    const first = Array.from(document.querySelectorAll(selector + ',[data-ballot-unanswered]')).find(unanswered);
-    const done = document.querySelector('[data-ballot-done],#done') ||
-      Array.from(document.querySelectorAll('button,input[type=submit],[role=button]')).find(el => /done|finish|add to (chat|prompt)/i.test(el.textContent || el.value));
-    const target = first ? group(first) || first.closest('label') || first : done;
-    if (target) {
-      for (let node=target;node;node=node.parentElement) if (node.tagName==='DETAILS') node.open=true;
-      target.scrollIntoView({block:'center',behavior:'instant'});
-    }
-  }
   function restore(event) {
     const message = event.data;
     if (message?.method !== 't3/ballot-restore') return;
@@ -190,7 +165,6 @@ export const ballotDraftScript = String.raw`
       ready = true;
       window.dispatchEvent(new CustomEvent('t3-ballot-restored',{detail:custom}));
     } finally { restoring = false; }
-    if (message.resume) requestAnimationFrame(resumeBallot);
     if (pending.size || customPending) { pending.clear(); customPending = false; save(); }
   }
   window.t3Ballot = {

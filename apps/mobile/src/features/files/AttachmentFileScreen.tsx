@@ -55,7 +55,6 @@ export type AttachmentFileRouteParams = {
   readonly sizeBytes: string;
   readonly draftKey?: string;
   readonly htmlRender?: "1";
-  readonly resume?: "1";
   readonly citeItemId?: string;
 };
 
@@ -354,9 +353,6 @@ export function AttachmentFileScreen(props: AttachmentFileScreenProps) {
         }
         {...(htmlRenderBallotDraftKey !== undefined
           ? { ballotDraftKey: htmlRenderBallotDraftKey }
-          : {})}
-        {...(params.resume === "1" && htmlRenderBallotDraftKey !== undefined
-          ? { ballotResume: true }
           : {})}
         {...(environmentId && htmlRenderThreadId
           ? {
