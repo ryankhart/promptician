@@ -4973,6 +4973,8 @@ export const OrchestrationV2WorktreeThreadIds = Schema.Struct({
 export type OrchestrationV2WorktreeThreadIds = typeof OrchestrationV2WorktreeThreadIds.Type;
 
 export const OrchestrationV2SubscribeThreadInput = Schema.Struct({
+  /** This client reports focus independently of its live message streams. */
+  separateThreadView: Schema.optionalKey(Schema.Boolean),
   threadId: ThreadId,
   afterSequence: Schema.optionalKey(NonNegativeInt),
   eventLogId: EventLogId,

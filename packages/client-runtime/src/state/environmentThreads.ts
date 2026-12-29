@@ -373,6 +373,7 @@ export const makeEnvironmentThreadState = Effect.fn("EnvironmentThreadState.make
   const cache = yield* Persistence.EnvironmentCacheStore;
   const snapshotLoader = yield* ThreadSnapshotLoader.ThreadSnapshotLoader;
   const historyGap = yield* ClientCapabilities.TimelineHistoryGaps;
+  const separateView = yield* ClientCapabilities.SeparateThreadView;
   const historyController = yield* Effect.serviceOption(
     ThreadHistoryController.ThreadHistoryController,
   );
@@ -1883,6 +1884,10 @@ export const makeEnvironmentThreadState = Effect.fn("EnvironmentThreadState.make
 
             const input = {
               threadId,
+              ...(separateView &&
+              Option.exists(config, (value) => value.separateThreadView === true)
+                ? { separateThreadView: true as const }
+                : {}),
               ...(canResume ? { afterSequence: sequence } : {}),
               ...(canResume && eventLogId !== undefined ? { eventLogId } : {}),
               requestCompletionMarker: true as const,

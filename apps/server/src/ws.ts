@@ -2549,6 +2549,7 @@ export const layerServerConfigWsRpc = (options: {
           shellOlderSettled: true,
           threadResumeCompletionMarker: true,
           threadSnapshotPagination: true,
+          separateThreadView: true,
           threadFind: true,
           threadFindProgressive: true,
           threadFindServerSkills: true,
@@ -3323,7 +3324,9 @@ export const layerOrchestrationReadWsRpc = OrchestrationReadWsRpcGroup.toLayer(
       [ORCHESTRATION_V2_WS_METHODS.subscribeThread]: (input) =>
         Stream.unwrap(
           Effect.annotateCurrentSpan({ "orchestration_v2.thread_id": input.threadId }).pipe(
-            Effect.andThen(threadViewers.view(input.threadId)),
+            Effect.andThen(
+              input.separateThreadView ? Effect.void : threadViewers.view(input.threadId),
+            ),
             Effect.andThen(subscribeOrchestrationV2Thread(input, providers.preloadAdapter)),
           ),
         ),
@@ -5585,6 +5588,12 @@ const layerWsRpc = (
               ),
             ),
           [WS_METHODS.subscribePreviewEvents]: (_input) => previewManager.events,
+          [WS_METHODS.subscribeThreadView]: ({ threadId }) =>
+            Stream.unwrap(
+              threadViewers
+                .view(threadId)
+                .pipe(Effect.as(Stream.succeed(true as const).pipe(Stream.concat(Stream.never)))),
+            ),
           [WS_METHODS.subscribeHtmlPreviewTheme]: ({ threadId, theme }) =>
             threadViewers.watchPreviewTheme(threadId, theme),
           [WS_METHODS.deviceConfigure]: (input) => deviceService.configure(input),

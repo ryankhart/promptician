@@ -28,6 +28,7 @@ const layerSnapshotLoader = Layer.mergeAll(
   ShellSnapshotLoader.layer,
   ThreadHistoryController.layer,
   Layer.succeed(ClientCapabilities.TimelineHistoryGaps, true),
+  Layer.succeed(ClientCapabilities.SeparateThreadView, true),
 );
 
 // The sessions' config subscription options; the server config state reuses that subscription.

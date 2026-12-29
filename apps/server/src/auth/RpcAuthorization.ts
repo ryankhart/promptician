@@ -295,6 +295,7 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.computerViewStream]: AuthTerminalReadScope,
   [WS_METHODS.computerViewInput]: AuthTerminalOperateScope,
   [WS_METHODS.subscribePreviewEvents]: AuthOrchestrationReadScope,
+  [WS_METHODS.subscribeThreadView]: AuthOrchestrationReadScope,
   [WS_METHODS.subscribeHtmlPreviewTheme]: AuthOrchestrationReadScope,
   [WS_METHODS.subscribeDiscoveredLocalServers]: AuthOrchestrationReadScope,
   [WS_METHODS.deviceConfigure]: AuthSettingsWriteScope,
@@ -337,6 +338,7 @@ const SettingsUpdate = Schema.Struct({
 });
 // Middleware receives the payload already decoded, so it is checked against the decoded shape.
 const decodeSettingsUpdate = Schema.decodeUnknownSync(Schema.toType(SettingsUpdate));
+const decodeProjectTransfer = Schema.decodeUnknownSync(ProjectTransferInput);
 
 const requiredScopesForSettingsUpdate = (payload: unknown) => {
   const input = decodeSettingsUpdate(payload);
@@ -354,7 +356,7 @@ const requiredScopesForSettingsUpdate = (payload: unknown) => {
 const requiredScopesForProjectTransfer = (
   payload: unknown,
 ): ReadonlyArray<AuthEnvironmentScope> => {
-  const { operation } = Schema.decodeUnknownSync(ProjectTransferInput)(payload);
+  const { operation } = decodeProjectTransfer(payload);
   switch (operation) {
     case "prepare":
     case "read":

@@ -41,6 +41,7 @@ import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import { pendingBackgroundTurnItems } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 
+import { SeparateThreadView } from "../platform/capabilities.ts";
 import type { WsRpcProtocolClient } from "../rpc/protocol.ts";
 import {
   AVAILABLE_CONNECTION_STATE,
@@ -160,6 +161,7 @@ const makeHarness = Effect.fn("TestEnvironmentThreads.makeHarness")(function* (o
   const subscriptionCount = yield* SubscriptionRef.make(0);
   const loaderCalls = yield* Ref.make(0);
   const lastSubscribeAfterSequence = yield* Ref.make<number | undefined>(undefined);
+  const lastSeparateView = yield* Ref.make<boolean | undefined>(undefined);
   const lastRequestCompletionMarker = yield* Ref.make(false);
   const lastAcceptBoundedSnapshot = yield* Ref.make<true | undefined>(undefined);
   const lastAcceptCompactTurnItems = yield* Ref.make<true | undefined>(undefined);
@@ -183,6 +185,7 @@ const makeHarness = Effect.fn("TestEnvironmentThreads.makeHarness")(function* (o
   const client = {
     [ORCHESTRATION_V2_WS_METHODS.subscribeThread]: (input: {
       readonly afterSequence?: number;
+      readonly separateThreadView?: boolean;
       readonly requestCompletionMarker?: true;
       readonly acceptBoundedSnapshot?: true;
       readonly acceptCompactTurnItems?: true;
@@ -190,6 +193,7 @@ const makeHarness = Effect.fn("TestEnvironmentThreads.makeHarness")(function* (o
       Stream.unwrap(
         Effect.all([
           Ref.set(lastSubscribeAfterSequence, input.afterSequence),
+          Ref.set(lastSeparateView, input.separateThreadView),
           Ref.set(lastRequestCompletionMarker, input.requestCompletionMarker === true),
           Ref.set(lastAcceptBoundedSnapshot, input.acceptBoundedSnapshot),
           Ref.set(lastAcceptCompactTurnItems, input.acceptCompactTurnItems),
@@ -365,6 +369,7 @@ const makeHarness = Effect.fn("TestEnvironmentThreads.makeHarness")(function* (o
     subscriptionCount,
     loaderCalls,
     lastSubscribeAfterSequence,
+    lastSeparateView,
     lastRequestCompletionMarker,
     lastAcceptBoundedSnapshot,
     lastAcceptCompactTurnItems,
@@ -486,6 +491,22 @@ const deleted = (sequence = 3): OrchestrationV2ThreadStreamItem => {
 };
 
 describe("EnvironmentThreads", () => {
+  it.effect.each([
+    [true, true, true],
+    [true, false, undefined],
+    [false, true, undefined],
+  ] as const)(
+    "separates viewing from sync only with mutual support (client %s, server %s)",
+    ([client, server, expected]) =>
+      Effect.gen(function* () {
+        const harness = yield* makeHarness({
+          initialConfig: Effect.succeed(server ? { separateThreadView: true } : {}),
+        }).pipe(Effect.provideService(SeparateThreadView, client));
+        yield* awaitSubscriptionCount(harness, 1);
+        expect(yield* Ref.get(harness.lastSeparateView)).toBe(expected);
+      }),
+  );
+
   it.effect.each([
     ["disk", false],
     ["retained", false],

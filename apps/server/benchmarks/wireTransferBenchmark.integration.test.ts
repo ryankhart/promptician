@@ -172,6 +172,7 @@ const CLIENT_SHELL_OPT_INS = {
   Omit<typeof EnvironmentOrchestrationShellSnapshotQuery.Type, "resumeFrom" | "eventLogId">
 >;
 const CLIENT_THREAD_SUBSCRIPTION = {
+  separateThreadView: true,
   requestCompletionMarker: true,
   acceptBoundedSnapshot: true,
   acceptDeferredWork: true,

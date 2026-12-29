@@ -204,6 +204,7 @@ import {
   environmentThreadDetails,
   environmentThreadShells,
   threadEnvironment,
+  threadView,
 } from "../../state/threads";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { threadStreamHaptics } from "./threadStreamHaptics";
@@ -431,6 +432,7 @@ function ThreadViewEffects(props: { readonly threadRef: ScopedThreadRef | null }
   const config = useEnvironmentServerConfig(threadRef?.environmentId ?? null);
   const theme = useHtmlRenderTheme();
   useAtomMount(threadStreamHaptics(threadRef));
+  useAtomMount(threadView(config?.separateThreadView === true ? threadRef : null));
   useAtomMount(
     previewEnvironment.htmlPreviewTheme(
       config?.environment.capabilities.htmlPreviewTheme === true ? threadRef : null,

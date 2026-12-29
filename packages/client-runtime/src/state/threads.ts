@@ -2,13 +2,30 @@ import type {
   EnvironmentId as EnvironmentIdType,
   ThreadId as ThreadIdType,
 } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
 import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
 import * as Atom from "effect/reactivity/Atom";
 
+import type { EnvironmentRegistry } from "../connection/registry.ts";
+import { createEnvironmentRpcSubscriptionAtomFamily } from "./runtime.ts";
 import { parseThreadKey, threadKey } from "./entities.ts";
 import * as EnvironmentThreads from "./environmentThreads.ts";
 import { EMPTY_ENVIRONMENT_THREAD_STATE } from "./threadState.ts";
+
+export function createThreadViewAtom<R, E>(runtime: Atom.AtomRuntime<EnvironmentRegistry | R, E>) {
+  const idle = Atom.make(null);
+  const view = createEnvironmentRpcSubscriptionAtomFamily(runtime, {
+    label: "environment-data:thread-view",
+    tag: WS_METHODS.subscribeThreadView,
+    idleTtlMs: 0,
+  });
+  return (ref: ScopedThreadRef | null) =>
+    ref === null
+      ? idle
+      : view({ environmentId: ref.environmentId, input: { threadId: ref.threadId } });
+}
 
 export function createEnvironmentThreadStateAtoms<R, E>(
   runtime: Atom.AtomRuntime<EnvironmentThreads.EnvironmentThreads | R, E>,

@@ -70,3 +70,4 @@ data-prompt-fan-end
 dictation-ready
 data-sidebar-project-picker
 Continuous scrolling
+subscribeThreadView

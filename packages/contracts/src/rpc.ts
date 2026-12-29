@@ -885,6 +885,7 @@ export const WS_METHODS = {
   worktreeSetupCancel: "worktreeSetup.cancel",
   subscribeTerminalMetadata: "subscribeTerminalMetadata",
   subscribePreviewEvents: "subscribePreviewEvents",
+  subscribeThreadView: "subscribeThreadView",
   subscribeHtmlPreviewTheme: "subscribeHtmlPreviewTheme",
   subscribeDiscoveredLocalServers: "subscribeDiscoveredLocalServers",
   subscribeDeviceState: "subscribeDeviceState",
@@ -2523,6 +2524,13 @@ const WsSubscribePreviewEventsRpc = Rpc.make(WS_METHODS.subscribePreviewEvents, 
   stream: true,
 });
 
+const WsSubscribeThreadViewRpc = Rpc.make(WS_METHODS.subscribeThreadView, {
+  payload: Schema.Struct({ threadId: ThreadId }),
+  success: Schema.Literal(true),
+  error: EnvironmentAuthorizationError,
+  stream: true,
+});
+
 const WsSubscribeHtmlPreviewThemeRpc = Rpc.make(WS_METHODS.subscribeHtmlPreviewTheme, {
   payload: Schema.Struct({ threadId: ThreadId, theme: HtmlPreviewTheme }),
   success: Schema.Literal(true),
@@ -3347,6 +3355,7 @@ export const WsRpcGroupThird = RpcGroup.make(
   WsComputerViewStreamRpc,
   WsComputerViewInputRpc,
   WsSubscribePreviewEventsRpc,
+  WsSubscribeThreadViewRpc,
   WsSubscribeHtmlPreviewThemeRpc,
   WsPreviewStopLocalServerRpc,
   WsSubscribeDiscoveredLocalServersRpc,

@@ -66,6 +66,11 @@ export class TimelineHistoryGaps extends Context.Reference<boolean>(
   { defaultValue: () => false },
 ) {}
 
+export class SeparateThreadView extends Context.Reference<boolean>(
+  "@t3tools/client-runtime/platform/capabilities/SeparateThreadView",
+  { defaultValue: () => false },
+) {}
+
 export class ClientPresentation extends Context.Service<
   ClientPresentation,
   {
