@@ -610,6 +610,14 @@ it.layer(NodeServices.layer)("Antigravity profile preparation", (it) => {
         yield* fs.writeFileString(path.join(userGemini, "AGENTS.md"), "global agents rule");
         yield* fs.writeFileString(path.join(userGemini, "GEMINI.md"), "global gemini rule");
         yield* fs.writeFileString(
+          path.join(userGemini, "config", "AGENTS.md"),
+          "global config agents rule",
+        );
+        yield* fs.writeFileString(
+          path.join(userGemini, "config", "GEMINI.md"),
+          "global config gemini rule",
+        );
+        yield* fs.writeFileString(
           path.join(userGemini, "config", "rules", "custom.md"),
           "global custom rule",
         );
@@ -621,16 +629,29 @@ it.layer(NodeServices.layer)("Antigravity profile preparation", (it) => {
         expect(yield* fs.readLink(path.join(profileDirectory, "GEMINI.md"))).toBe(
           path.join(userGemini, "GEMINI.md"),
         );
+        expect(yield* fs.readLink(path.join(profileDirectory, "config", "AGENTS.md"))).toBe(
+          path.join(userGemini, "config", "AGENTS.md"),
+        );
+        expect(yield* fs.readLink(path.join(profileDirectory, "config", "GEMINI.md"))).toBe(
+          path.join(userGemini, "config", "GEMINI.md"),
+        );
         expect(yield* fs.readLink(path.join(profileDirectory, "config", "rules"))).toBe(
           path.join(userGemini, "config", "rules"),
         );
 
         yield* fs.remove(path.join(userGemini, "AGENTS.md"));
+        yield* fs.remove(path.join(userGemini, "config", "AGENTS.md"));
         yield* fs.remove(path.join(userGemini, "config", "rules"), { recursive: true });
         yield* fs.remove(path.join(profileDirectory, "GEMINI.md"));
         yield* fs.writeFileString(path.join(profileDirectory, "GEMINI.md"), "profile's own rule");
+        yield* fs.remove(path.join(profileDirectory, "config", "GEMINI.md"));
+        yield* fs.writeFileString(
+          path.join(profileDirectory, "config", "GEMINI.md"),
+          "profile's own config rule",
+        );
         yield* prepareAntigravityProfile({ profileDirectory, userHome });
         expect(yield* fs.exists(path.join(profileDirectory, "AGENTS.md"))).toBe(false);
+        expect(yield* fs.exists(path.join(profileDirectory, "config", "AGENTS.md"))).toBe(false);
         expect(
           yield* fs.readLink(path.join(profileDirectory, "config", "rules")).pipe(
             Effect.as(true),
@@ -639,6 +660,9 @@ it.layer(NodeServices.layer)("Antigravity profile preparation", (it) => {
         ).toBe(false);
         expect(yield* fs.readFileString(path.join(profileDirectory, "GEMINI.md"))).toBe(
           "profile's own rule",
+        );
+        expect(yield* fs.readFileString(path.join(profileDirectory, "config", "GEMINI.md"))).toBe(
+          "profile's own config rule",
         );
       }),
   );
@@ -659,6 +683,7 @@ it.layer(NodeServices.layer)("Antigravity profile preparation", (it) => {
         yield* fs.makeDirectory(profileDirectory);
         yield* fs.makeDirectory(external);
         yield* fs.makeDirectory(path.join(globalConfig, "rules"), { recursive: true });
+        yield* fs.writeFileString(path.join(globalConfig, "GEMINI.md"), "global config gemini");
         yield* fs.writeFileString(path.join(globalConfig, "mcp_config.json"), "{}");
         yield* fs.symlink(external, path.join(profileDirectory, "config"));
 
@@ -695,11 +720,21 @@ it.layer(NodeServices.layer)("Antigravity profile preparation", (it) => {
         });
         const profileAgents = path.join(profileDirectory, "AGENTS.md");
         const profileGemini = path.join(profileDirectory, "GEMINI.md");
+        const profileConfigAgents = path.join(profileDirectory, "config", "AGENTS.md");
+        const profileConfigGemini = path.join(profileDirectory, "config", "GEMINI.md");
         const profileSkillsJson = path.join(profileDirectory, "config", "skills.json");
         const userSkillsJson = path.join(userGemini, "config", "skills.json");
         yield* fs.makeDirectory(path.join(userGemini, "config", "rules"), { recursive: true });
         yield* fs.writeFileString(path.join(userGemini, "AGENTS.md"), "global agents rule");
         yield* fs.writeFileString(path.join(userGemini, "GEMINI.md"), "global gemini rule");
+        yield* fs.writeFileString(
+          path.join(userGemini, "config", "AGENTS.md"),
+          "global config agents rule",
+        );
+        yield* fs.writeFileString(
+          path.join(userGemini, "config", "GEMINI.md"),
+          "global config gemini rule",
+        );
         yield* fs.writeFileString(
           path.join(userGemini, "config", "rules", "custom.md"),
           "global custom rule",
@@ -719,6 +754,8 @@ it.layer(NodeServices.layer)("Antigravity profile preparation", (it) => {
         expect(yield* fs.readFileString(profileMcpConfig)).toBe("{}");
         expect(yield* fs.readFileString(profileAgents)).toBe("global agents rule");
         expect(yield* fs.readFileString(profileGemini)).toBe("global gemini rule");
+        expect(yield* fs.readFileString(profileConfigAgents)).toBe("global config agents rule");
+        expect(yield* fs.readFileString(profileConfigGemini)).toBe("global config gemini rule");
         expect(
           yield* fs.readFileString(path.join(profileDirectory, "config", "rules", "custom.md")),
         ).toBe("global custom rule");
@@ -730,16 +767,29 @@ it.layer(NodeServices.layer)("Antigravity profile preparation", (it) => {
         ).not.toHaveProperty("config/skills.json");
 
         yield* fs.writeFileString(path.join(userGemini, "AGENTS.md"), "edited agents rule");
+        yield* fs.writeFileString(
+          path.join(userGemini, "config", "AGENTS.md"),
+          "edited config agents rule",
+        );
         yield* fs.remove(path.join(userGemini, "GEMINI.md"));
+        yield* fs.remove(path.join(userGemini, "config", "GEMINI.md"));
         yield* prepare;
         expect(yield* fs.readFileString(profileAgents)).toBe("edited agents rule");
+        expect(yield* fs.readFileString(profileConfigAgents)).toBe("edited config agents rule");
         expect(yield* fs.exists(profileGemini)).toBe(false);
+        expect(yield* fs.exists(profileConfigGemini)).toBe(false);
 
         yield* fs.writeFileString(profileGemini, "profile's own rule");
         yield* fs.writeFileString(path.join(userGemini, "GEMINI.md"), "global gemini rule");
+        yield* fs.writeFileString(profileConfigGemini, "profile's own config rule");
+        yield* fs.writeFileString(
+          path.join(userGemini, "config", "GEMINI.md"),
+          "global config gemini rule",
+        );
         yield* fs.remove(userSkillsJson);
         yield* prepare;
         expect(yield* fs.readFileString(profileGemini)).toBe("profile's own rule");
+        expect(yield* fs.readFileString(profileConfigGemini)).toBe("profile's own config rule");
         expect(yield* fs.exists(profileSkillsJson)).toBe(false);
 
         const ruleCopiesPath = path.join(profileDirectory, ".t3-rule-copies.json");
