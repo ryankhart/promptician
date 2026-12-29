@@ -84,7 +84,7 @@ export function ThreadFilterRows(props: {
         "items" in item && item.inline ? (
           <View key={item.id} className="border-t border-border">
             <AppText
-              className="px-4 py-2 font-medium text-muted-foreground"
+              className="px-4 py-2 font-t3-medium text-foreground-muted"
               style={{ fontSize: fontSize - 2 }}
             >
               {item.title}
