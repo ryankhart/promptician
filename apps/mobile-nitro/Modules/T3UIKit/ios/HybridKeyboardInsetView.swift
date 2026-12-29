@@ -11,6 +11,7 @@ final class HybridKeyboardInsetView: HybridKeyboardInsetViewSpec {
   var gestureRecognizers: [any HybridGestureRecognizerSpec] = []
 
   func firstVisibleRow(landedIndex: Double) throws -> Double { view.firstVisibleRow(landedIndex) }
+  func setOnPromptScroll(listener: (any Callback<(Double, Bool, Double), Void>)?) throws {}
   func markPromptLanding() throws { view.promptLanded = true }
   func scrollToNewest() throws { view.scrollToNewest() }
 

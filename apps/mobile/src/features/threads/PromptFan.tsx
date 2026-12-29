@@ -1,25 +1,34 @@
-import { ANDROID_PROMPT_FAN_WIDTH, walkPromptFan } from "@t3tools/shared/promptNavigation";
-import { useRef, useState } from "react";
-import { Platform, View, Text } from "react-native";
+import {
+  createPromptRail,
+  RAIL_WIDTH,
+  RAIL_PITCH,
+  type RailDisplay,
+  type RailPrompt,
+} from "@t3tools/client-runtime/prompt-rail";
+import type { LegendListRef } from "@legendapp/list/react-native";
+import { walkPromptFan } from "@t3tools/shared/promptNavigation";
+import { useLayoutEffect, useRef, useState } from "react";
+import { Animated, Platform, View, Text } from "react-native";
 import { useGT } from "gt-react-native";
 import * as Haptics from "expo-haptics";
 
 type Pick = { key: string | null; text: string | undefined; commit: () => void };
 type Selection = { step: number; pick: Pick | null };
 
-export function PromptFan({
-  left,
-  dark,
-  bottom,
-  preview,
-  onEnd,
-}: {
+type Props = {
+  listRef: { current: LegendListRef | null };
+  scrollRef: { current: ((begin: boolean) => void) | null };
   left: boolean;
   dark: boolean;
   bottom: number;
   preview: (steps: number) => Pick | null;
   onEnd: () => void;
-}) {
+};
+export function PromptFan(props: Props) {
+  return Platform.OS === "android" ? <AndroidRail {...props} /> : <Fan {...props} />;
+}
+
+function Fan({ left, dark, bottom, preview, onEnd }: Props) {
   const gt = useGT();
   const start = useRef({ x: 0, y: 0, cancelled: false });
   const choices = useRef(new Map<number, Pick | null>());
@@ -48,9 +57,7 @@ export function PromptFan({
     }
     if (previous?.pick && pick && previous.pick.key === pick.key) return;
     if (previous?.pick || pick) {
-      if (Platform.OS === "android")
-        void Haptics.performAndroidHapticsAsync(Haptics.AndroidHaptics.Segment_Tick);
-      else void Haptics.selectionAsync();
+      void Haptics.selectionAsync();
     }
     current.current = { step, pick };
     setActive(current.current);
@@ -82,7 +89,7 @@ export function PromptFan({
           else if (actionName === "increment" || actionName === "decrement")
             preview(actionName === "increment" ? 1 : -1)?.commit();
         }}
-        style={{ width: Platform.OS === "android" ? ANDROID_PROMPT_FAN_WIDTH : 12, height: 120 }}
+        style={{ width: 12, height: 120 }}
         onStartShouldSetResponder={() => true}
         onResponderGrant={({ nativeEvent: e }) => {
           clear();
@@ -156,6 +163,174 @@ export function PromptFan({
                 : active.pick.text?.trim() || gt`Attachment`}
             </Text>
           ) : null}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+function AndroidRail({ left, dark, bottom, listRef, scrollRef, preview, onEnd }: Props) {
+  const gt = useGT();
+  const [display, setDisplay] = useState<RailDisplay | null>(null);
+  const [opacity] = useState(() => new Animated.Value(0));
+  const origin = useRef({ x: 0, y: 0, local: 0, drag: false, cancel: false });
+  const railRef = useRef<ReturnType<typeof createPromptRail> | null>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Subscribe to the native list and dispose gesture timers and animation on detach.
+  useLayoutEffect(() => {
+    let source: readonly unknown[] | undefined;
+    let prompts: RailPrompt[] = [];
+    const rail = createPromptRail({
+      read() {
+        const data = listRef.current?.getState().data;
+        if (source !== data) {
+          source = data;
+          prompts = [];
+          data?.forEach(
+            (
+              entry: { type: string; id: string; message?: { role: string; text?: string } },
+              row: number,
+            ) => {
+              if (entry.type === "message" && entry.message?.role === "user")
+                prompts.push({ row, key: entry.id, text: entry.message.text ?? "" });
+            },
+          );
+        }
+        return prompts;
+      },
+      jump(prompt) {
+        const list = listRef.current;
+        if (!list) return;
+        if (!prompt) {
+          void list.scrollToEnd({ animated: false });
+          return;
+        }
+        const index = list.getState().indexByKey(prompt.key);
+        if (index !== undefined)
+          void list.scrollToIndex({ index, animated: false, viewOffset: 12 }).catch(() => {});
+      },
+      tick: () => void Haptics.performAndroidHapticsAsync(Haptics.AndroidHaptics.Segment_Tick),
+      render(next) {
+        if (next) {
+          opacity.setValue(1);
+          setDisplay(next);
+        } else {
+          Animated.timing(opacity, { toValue: 0, duration: 160, useNativeDriver: true }).start(
+            ({ finished }) => {
+              if (finished) setDisplay(null);
+            },
+          );
+        }
+      },
+    });
+    railRef.current = rail;
+    scrollRef.current = (begin) => {
+      const state = listRef.current?.getState();
+      if (state) rail.scroll({ first: state.start, end: state.distanceFromEnd <= 2 }, begin);
+    };
+    return () => {
+      scrollRef.current = null;
+      railRef.current = null;
+      rail.dispose();
+      opacity.stopAnimation();
+    };
+  }, [scrollRef, listRef, opacity]);
+  const edge = left ? "left" : "right";
+  const accent = dark ? "#adcaff" : "#235cc8";
+  const endLabel = gt`Jump to bottom`;
+  const count = display?.count ?? 0;
+  return (
+    <View
+      pointerEvents="box-none"
+      style={{ position: "absolute", left: 0, right: 0, bottom: bottom + 12 }}
+    >
+      <Animated.View
+        accessible
+        accessibilityRole="adjustable"
+        accessibilityLabel={gt`Prompt navigation`}
+        accessibilityActions={[
+          { name: "increment", label: gt`Next prompt` },
+          { name: "decrement", label: gt`Previous prompt` },
+          { name: "activate", label: endLabel },
+        ]}
+        onAccessibilityAction={({ nativeEvent: { actionName } }) => {
+          if (actionName === "activate") onEnd();
+          else preview(actionName === "increment" ? 1 : -1)?.commit();
+        }}
+        pointerEvents={display ? "auto" : "none"}
+        style={{
+          opacity,
+          width: RAIL_WIDTH,
+          height: (count + 1) * RAIL_PITCH,
+          alignSelf: left ? "flex-start" : "flex-end",
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+        onStartShouldSetResponder={() => true}
+        onResponderGrant={({ nativeEvent: e }) => {
+          railRef.current?.press(e.locationY);
+          origin.current = {
+            x: e.pageX,
+            y: e.pageY,
+            local: e.locationY,
+            drag: false,
+            cancel: false,
+          };
+        }}
+        onResponderMove={({ nativeEvent: e }) => {
+          const o = origin.current;
+          const dy = e.pageY - o.y;
+          if (!o.cancel && !o.drag && Math.abs(e.pageX - o.x) > Math.max(5, Math.abs(dy))) {
+            o.cancel = true;
+            railRef.current?.release();
+          }
+          if (o.cancel || (!o.drag && Math.abs(dy) < 5)) return;
+          railRef.current?.move(o.local + dy, !o.drag);
+          o.drag = true;
+        }}
+        onResponderRelease={() => {
+          const o = origin.current;
+          railRef.current?.release(!o.cancel && !o.drag ? o.local : undefined);
+        }}
+        onResponderTerminate={() => railRef.current?.release()}
+      >
+        <View
+          pointerEvents="none"
+          style={{ width: 16, borderRadius: 10, backgroundColor: dark ? "#302e40f5" : "#e4e8f5f5" }}
+        >
+          {Array.from({ length: count + 1 }, (_, i) => (
+            <View
+              key={i}
+              style={{ height: RAIL_PITCH, alignItems: "center", justifyContent: "center" }}
+            >
+              <View
+                style={{
+                  width: i === count ? 10 : display?.slot === i ? 9 : 4,
+                  height: i === count ? 4 : display?.slot === i ? 9 : 4,
+                  borderRadius: 6,
+                  backgroundColor: display?.slot === i ? accent : dark ? "#aaa9bb" : "#707489",
+                }}
+              />
+            </View>
+          ))}
+        </View>
+      </Animated.View>
+      {display && display.preview !== null ? (
+        <View
+          pointerEvents="none"
+          style={{
+            position: "absolute",
+            [edge]: 42,
+            bottom: (count - display.slot) * RAIL_PITCH,
+            width: "68%",
+            maxWidth: 260,
+            padding: 10,
+            borderRadius: 12,
+            backgroundColor: dark ? "#2b293b" : "#e4e8f5",
+          }}
+        >
+          <Text numberOfLines={2} style={{ color: dark ? "#fff" : "#202126" }}>
+            {display.slot === count ? endLabel : display.preview || gt`Attachment`}
+          </Text>
         </View>
       ) : null}
     </View>

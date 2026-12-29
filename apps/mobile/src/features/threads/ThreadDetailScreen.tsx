@@ -745,7 +745,7 @@ function ThreadDetailBody(
   };
   const [anchorMessageId, setAnchorMessageId] = useState<MessageId | null>(null);
   const [isAtEnd, setIsAtEnd] = useState(true);
-  // Custom build: the Previous and Next prompt buttons walk the feed one prompt per tap.
+  const promptRailScroll = useRef<((begin: boolean) => void) | null>(null);
   const [promptNavigator] = useState(() =>
     createPromptNavigator<{
       readonly id: string;
@@ -2098,6 +2098,9 @@ function ThreadDetailBody(
     usesAutomaticContentInsets: props.usesAutomaticContentInsets,
     onHeaderMaterialVisibilityChange: props.onHeaderMaterialVisibilityChange,
     onIsAtEndChange: setIsAtEnd,
+    ...(Platform.OS === "android"
+      ? { onPromptRailScroll: (begin: boolean) => promptRailScroll.current?.(begin) }
+      : {}),
     skills: selectedProviderSkills,
     canCiteInThread,
     onCiteAssistantText: canCiteAssistantText ? handleCiteAssistantText : undefined,
@@ -2200,6 +2203,8 @@ function ThreadDetailBody(
         <PromptFan
           key={`prompt-fan:${selectedThreadKey}`}
           left={promptFanLeft}
+          listRef={listRef}
+          scrollRef={promptRailScroll}
           dark={isDarkMode}
           bottom={estimatedOverlayHeight + liveKeyboardHeight}
           preview={(steps) => {

@@ -1,6 +1,7 @@
 package com.margelo.nitro.app.t3uikit
 
 import android.content.Context
+import com.margelo.nitro.core.Callback
 import android.view.View
 import android.view.ViewGroup
 import androidx.recyclerview.widget.RecyclerView
@@ -25,6 +26,9 @@ private constructor(
 ) : HybridKeyboardInsetViewSpec(), NativeView, ViewOperations by nativeState {
   override fun firstVisibleRow(landedIndex: Double): Double =
     if (host.promptLanded && landedIndex >= 0) landedIndex else host.firstVisibleRow().toDouble()
+  override fun setOnPromptScroll(listener: Callback<(Double, Boolean, Double) -> Unit>?) {
+    host.onPromptScroll = listener
+  }
   override fun markPromptLanding() { host.promptLanded = true }
   override fun scrollToNewest() = host.scrollToNewest()
 
@@ -55,9 +59,22 @@ private constructor(
 private class KeyboardInsetHostView(context: Context) : NitroViewGroup(context) {
   private val density = context.resources.displayMetrics.density
   var promptLanded = false
+  var onPromptScroll: Callback<(Double, Boolean, Double) -> Unit>? = null
+  private var userScrolling = false
+  private var railBottom = 0.0
   private val dragListener = object : RecyclerView.OnScrollListener() {
     override fun onScrollStateChanged(recyclerView: RecyclerView, newState: Int) {
-      if (newState == RecyclerView.SCROLL_STATE_DRAGGING) promptLanded = false
+      if (newState == RecyclerView.SCROLL_STATE_IDLE) userScrolling = false
+      if (newState == RecyclerView.SCROLL_STATE_DRAGGING) {
+        promptLanded = false
+        userScrolling = true
+        onScrolled(recyclerView, 0, 0)
+      }
+    }
+    override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
+      if (userScrolling && !promptLanded) {
+        onPromptScroll?.callAndForget(firstVisibleRow().toDouble(), !recyclerView.canScrollVertically(1), railBottom)
+      }
     }
   }
   private var recycler: RecyclerView? = null
@@ -220,6 +237,12 @@ private class KeyboardInsetHostView(context: Context) : NitroViewGroup(context) 
 
     // Pad the scrolling list's bottom by composer overlay height + active IME height so messages stay visible.
     val extraListBottom = overlayHeight + imeBottomPx
+    val nextBottom = (coveredPx / density).toDouble()
+    if (railBottom != nextBottom) {
+      railBottom = nextBottom
+      // A geometry update alone must not reveal a hidden rail.
+      onPromptScroll?.callAndForget(-1.0, false, railBottom)
+    }
     boundList?.setExtraBottomPaddingPx(extraListBottom)
 
   }

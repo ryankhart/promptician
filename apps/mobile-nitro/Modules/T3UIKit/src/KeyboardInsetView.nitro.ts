@@ -18,6 +18,9 @@ export declare class KeyboardInsetView extends View {
    */
   anchorsToEnd: boolean;
   firstVisibleRow(landedIndex: number): number;
+  setOnPromptScroll(
+    listener: ((first: number, end: boolean, bottom: number) => void) | undefined,
+  ): void;
   markPromptLanding(): void;
   scrollToNewest(): void;
   /**

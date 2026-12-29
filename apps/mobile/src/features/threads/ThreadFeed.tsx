@@ -576,6 +576,7 @@ export interface ThreadFeedProps {
   readonly layoutVariant?: LayoutVariant;
   readonly usesAutomaticContentInsets?: boolean;
   readonly onHeaderMaterialVisibilityChange?: (visible: boolean) => void;
+  readonly onPromptRailScroll?: (begin: boolean) => void;
   readonly onIsAtEndChange?: (isAtEnd: boolean) => void;
   readonly skills?: ReadonlyArray<SelectableMarkdownSkill>;
   readonly onUseArtifactTemplate?: (template: CodexArtifactTemplate) => void;
@@ -5102,6 +5103,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
       nativeEvent.contentOffset.y + (usesNativeAutomaticInsets ? barInset : 0) > 6,
     );
     handleMetricsChange();
+    props.onPromptRailScroll?.(false);
     readAloudFeedScrolled();
     const dragOrigin = keyboardDismissDragOriginRef.current;
     if (
@@ -5930,6 +5932,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             onItemSizeChanged={handleItemSizeChanged}
             onScroll={handleScroll}
             onScrollBeginDrag={(event) => {
+              props.onPromptRailScroll?.(true);
               props.onQuestionMinimize?.();
               isDraggingRef.current = true;
               onHtmlRenderPageDrag();

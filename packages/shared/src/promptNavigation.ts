@@ -227,9 +227,6 @@ export function createPromptNavigator<Item>(options: {
   };
 }
 
-// A thumb riding a raised case lands inside the glass, beyond the visible edge ticks.
-export const ANDROID_PROMPT_FAN_WIDTH = 32;
-
 /** A fast gesture can cross multiple detents in a single native move event. */
 export function walkPromptFan(from: number, dy: number, visit: (step: number) => void) {
   if (!Number.isFinite(dy)) return;

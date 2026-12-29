@@ -1674,6 +1674,12 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
   const [openAnchorKey, setOpenAnchorKey] = useState<string | null | undefined>(() =>
     openAtLastUserMessage ? undefined : null,
   );
+  const promptCache = useRef<Array<{
+    key: string;
+    text: string;
+    id: MessageId;
+    row: number;
+  }> | null>(null);
   const [rows] = useState(
     () =>
       new ListDataSource<Rows>({
@@ -2078,6 +2084,7 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
       if (rows.itemCount > 0 && isListScrolling()) {
         void waitForScrollIdle().then(() => {
           if (!cancelled) {
+            promptCache.current = null;
             rows.replaceData(listed);
             schedulePrewarm();
           }
@@ -2087,6 +2094,7 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
           if (prewarmTimer !== undefined) clearTimeout(prewarmTimer);
         };
       }
+      promptCache.current = null;
       rows.replaceData(listed);
     }
     schedulePrewarm();
@@ -2241,43 +2249,52 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
             promptStep={props.promptStep}
             inset={props.inset}
             choices={() => {
-              const prompts: Array<{ key: string; text: string; id: MessageId; index: number }> =
-                [];
-              let landedIndex = -1;
-              for (let i = 0; i < rows.itemCount; i++) {
-                const item = rows.getItem(i);
-                if (item.type !== "user-message" || item.data.entry.type !== "message") continue;
-                if (item.key === jumpAnchor?.key) landedIndex = i;
-                prompts.push({
-                  key: item.key,
-                  text: item.data.entry.message.text,
-                  id: item.data.entry.message.id,
-                  index: i,
-                });
+              const prompts = promptCache.current ?? [];
+              if (!promptCache.current) {
+                for (let i = 0; i < rows.itemCount; i++) {
+                  const item = rows.getItem(i);
+                  if (item.type === "user-message" && item.data.entry.type === "message")
+                    prompts.push({
+                      key: item.key,
+                      text: item.data.entry.message.text,
+                      id: item.data.entry.message.id,
+                      row: i,
+                    });
+                }
+                promptCache.current = prompts;
               }
-              const first = props.inset.current?.firstVisibleRow(landedIndex) ?? -1;
-              const before = prompts.findLastIndex((p) => p.index < first) + 1;
               const lastUserMessageKey = prompts.at(-1)?.key;
-              const base = prompts[before]?.index === first ? before : before - 1;
-              return (step: number) => {
-                const prompt =
-                  prompts[base + step + (step < 0 && prompts[before]?.index !== first ? 1 : 0)];
-                if (!prompt || first < 0) return null;
-                return {
-                  text: prompt.text,
-                  commit: () => {
-                    props.inset.current?.markPromptLanding();
-                    setOpenAnchorKey(null);
-                    setJumpAnchor((previous) => ({
-                      type: "user-message",
-                      key: prompt.key,
-                      alignment:
-                        previous?.key === prompt.key && previous.alignment === 0 ? 0.001 : 0,
-                      sourceId: prompt.id,
-                      lastUserMessageKey,
-                    }));
-                  },
-                };
+              const jump = (prompt: (typeof prompts)[number]) => {
+                props.inset.current?.markPromptLanding();
+                setOpenAnchorKey(null);
+                setJumpAnchor((previous) => ({
+                  type: "user-message",
+                  key: prompt.key,
+                  alignment: previous?.key === prompt.key && previous.alignment === 0 ? 0.001 : 0,
+                  sourceId: prompt.id,
+                  lastUserMessageKey,
+                }));
+              };
+              return {
+                prompts,
+                jumpTo: (key: string) => {
+                  const prompt = prompts.find((p) => p.key === key);
+                  if (prompt) jump(prompt);
+                },
+                step: (step: number) => {
+                  const landedIndex = prompts.find((p) => p.key === jumpAnchor?.key)?.row ?? -1;
+                  const first = props.inset.current?.firstVisibleRow(landedIndex) ?? -1;
+                  const before = prompts.findLastIndex((p) => p.row < first) + 1;
+                  const base = prompts[before]?.row === first ? before : before - 1;
+
+                  const prompt =
+                    prompts[base + step + (step < 0 && prompts[before]?.row !== first ? 1 : 0)];
+                  if (!prompt || first < 0) return null;
+                  return {
+                    text: prompt.text,
+                    commit: () => jump(prompt),
+                  };
+                },
               };
             }}
           />
