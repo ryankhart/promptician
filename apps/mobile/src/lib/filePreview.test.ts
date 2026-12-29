@@ -66,6 +66,7 @@ vi.mock("../features/read-aloud/useReadAloudSettings", () => ({
 }));
 vi.mock("../features/read-aloud/playback", () => ({
   readAloudController: {
+    scroll: { cancel: vi.fn() },
     getSnapshot: () => ({ id: null }),
     subscribe: () => () => {},
     isReading: () => false,
@@ -266,6 +267,7 @@ vi.mock("react-native-reanimated", () => {
     FadeIn: transition,
     FadeInDown: transition,
     FadeInUp: transition,
+    useReducedMotion: () => false,
   };
 });
 vi.mock("react-native-safe-area-context", () => ({
