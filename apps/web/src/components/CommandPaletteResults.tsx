@@ -178,15 +178,18 @@ export function CommandPaletteVirtualizedResults(props: CommandPaletteVirtualize
           ) : row.itemIndex === null ? (
             <DisabledCommandPaletteResultRow item={row.item} />
           ) : (
-            <HighlightableResultRow
-              index={row.itemIndex}
-              item={row.item}
-              keybindings={props.keybindings}
-              highlight={props.highlight}
-              isPending={props.pendingItemValue === row.item.value}
-              onExecuteItem={onExecuteItem}
-              onHoverItem={onHoverItem}
-            />
+            <>
+              <HighlightableResultRow
+                index={row.itemIndex}
+                item={row.item}
+                keybindings={props.keybindings}
+                highlight={props.highlight}
+                isPending={props.pendingItemValue === row.item.value}
+                onExecuteItem={onExecuteItem}
+                onHoverItem={onHoverItem}
+              />
+              {row.item.dividerAfter && <div className="my-1 border-b" />}
+            </>
           )
         }
         estimatedItemSize={40}

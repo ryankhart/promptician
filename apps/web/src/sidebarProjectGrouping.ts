@@ -293,6 +293,7 @@ export function buildSidebarProjectSnapshots(
 export function buildSidebarProjectPickerEntries(input: {
   groups: ReadonlyArray<SidebarProjectSnapshot>;
   preferredProjectRef: ScopedProjectRef | null;
+  preserveOrder?: boolean;
   /** Moves an entry off a machine that has no provider when another of its machines has one. */
   hasReadyProvider?: (project: SidebarProjectGroupMember) => boolean | null;
 }) {
@@ -329,6 +330,7 @@ export function buildSidebarProjectPickerEntries(input: {
 
     return [{ group, targetProject, isPreferred }];
   });
+  if (input.preserveOrder) return entries;
   // The current project leads, even ahead of pinned projects.
   const preferred = entries.find((entry) => entry.isPreferred);
   if (!preferred) return entries;

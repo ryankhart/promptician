@@ -20,6 +20,7 @@ import {
   foldWords,
   messageSearchTokens,
   THREAD_OPEN_DEDUPE_MS,
+  threadRecentUse,
   type ThreadSearchSubject,
 } from "@t3tools/shared/paletteSearch";
 import { foldLatinDiacritics } from "@t3tools/shared/path";
@@ -124,6 +125,29 @@ export function makeThreadOpenLedger(): ThreadOpenLedger {
 export const appThreadOpens = makeThreadOpenLedger();
 export const threadSearchSubject = appThreadOpens.subject;
 export const threadSearchRecency = appThreadOpens.recency;
+
+export function projectsByRecentUse<
+  T extends {
+    readonly memberProjectRefs: readonly { environmentId: EnvironmentId; projectId: ProjectId }[];
+  },
+>(projects: readonly T[], threads: readonly EnvironmentThreadShell[]): T[] {
+  const latest = new Map<string, number>();
+  for (const thread of threads) {
+    if (thread.archivedAt !== null) continue;
+    const key = thread.environmentId + "\0" + thread.projectId;
+    latest.set(key, Math.max(latest.get(key) ?? 0, threadRecentUse(threadSearchRecency(thread))));
+  }
+  return projects
+    .map((project) => ({
+      project,
+      time: project.memberProjectRefs.reduce(
+        (time, ref) => Math.max(time, latest.get(ref.environmentId + "\0" + ref.projectId) ?? 0),
+        0,
+      ),
+    }))
+    .sort((a, b) => b.time - a.time)
+    .map(({ project }) => project);
+}
 export const claimThreadOpen = appThreadOpens.claim;
 
 /** The client's open ledger, for clients that read client-runtime without atoms. */

@@ -159,6 +159,7 @@ import {
   readVisibleThreadShells,
   useAnyEnvironmentHiding,
   useHiddenThreadKeys,
+  usePaletteThreadShells,
   useEnvironmentThreadRefs,
   useProjects,
   useServerConfigs,
@@ -166,8 +167,12 @@ import {
   waitForProject,
 } from "../state/entities";
 import { visibleLinkedThreads } from "@t3tools/client-runtime/state/threads";
-import { filterSearchableThreads } from "@t3tools/client-runtime/state/thread-search";
 import {
+  filterSearchableThreads,
+  projectsByRecentUse,
+} from "@t3tools/client-runtime/state/thread-search";
+import {
+  isComputerHomeWorkspace,
   resolveThreadActionProjectRef,
   startNewThreadFromContext,
   threadHasStarted,
@@ -362,6 +367,9 @@ function isRunningCustomFrontend(): boolean {
 export function CommandPalette({ children }: { children: ReactNode }) {
   useCommandPaletteMount();
   const state = useCommandPaletteStore();
+  // Keep the picker at its trigger through the dialog's exit transition.
+  const [lastIntent, setLastIntent] = useState(state.openIntent);
+  if (state.open && lastIntent !== state.openIntent) setLastIntent(state.openIntent);
   const setOpen = (open: boolean) => dispatchCommandPalette({ _tag: "SetOpen", open });
   const openChildSearch = (mode: "files" | "content", context: CommandPaletteReturnContext) =>
     dispatchCommandPalette({ _tag: "OpenChildSearch", mode, context });
@@ -402,7 +410,7 @@ export function CommandPalette({ children }: { children: ReactNode }) {
         <CommandPaletteDialog
           mode={state.mode}
           session={state.session}
-          openIntent={state.openIntent}
+          openIntent={state.open ? state.openIntent : lastIntent}
           setOpen={setOpen}
           openChildSearch={openChildSearch}
           initialContext={state.restoredSearch}
@@ -433,8 +441,25 @@ function CommandPaletteDialog(props: {
   const gt = useGT();
   const composerHandleRef = useComposerHandleContext();
 
+  const anchor =
+    props.mode === "command" && props.openIntent?.kind === "new-thread-in"
+      ? props.openIntent.anchor
+      : undefined;
   return (
     <CommandDialogPopup
+      data-sidebar-project-picker={anchor ? "" : undefined}
+      transparentBackdrop={!!anchor}
+      style={
+        anchor
+          ? {
+              position: "fixed",
+              width: "min(23rem, 100vw - 1rem)",
+              left: `clamp(0.5rem, ${anchor.right}px - 23rem, 100vw - 23.5rem)`,
+              top: anchor.bottom + 4,
+              maxHeight: `min(24rem, 100dvh - ${anchor.bottom + 12}px)`,
+            }
+          : undefined
+      }
       aria-label={
         props.mode === "files"
           ? gt`File picker`
@@ -789,6 +814,14 @@ function OpenCommandPaletteDialog(props: {
   const [isRemoteProjectCloning, setIsRemoteProjectCloning] = useState(false);
   const { environmentLabelById, projectEnvironmentLocationById } = useEnvironmentLookups();
   const projectGroups = useSortedProjectGroups(environmentLabelById);
+  const sidebarPicker =
+    props.openIntent?.kind === "new-thread-in" &&
+    !!props.openIntent.anchor &&
+    viewStack.length === 1 &&
+    currentView?.groups[0]?.value === NEW_THREAD_IN_GROUP;
+  const shells = usePaletteThreadShells();
+  const pickerGroups = pickableProjectGroups(projectGroups);
+  const orderedGroups = sidebarPicker ? projectsByRecentUse(pickerGroups, shells) : pickerGroups;
   const contextualProjectRef = resolveThreadActionProjectRef({
     activeDraftThread,
     activeThread: activeThread ?? undefined,
@@ -802,8 +835,9 @@ function OpenCommandPaletteDialog(props: {
     ),
   );
   const projectPickerEntries = buildSidebarProjectPickerEntries({
-    groups: pickableProjectGroups(projectGroups),
+    groups: orderedGroups,
     preferredProjectRef: contextualProjectRef,
+    preserveOrder: sidebarPicker,
     hasReadyProvider: ({ environmentId, id }) => {
       const providers = providersByEnvironment.get(environmentId);
       return projectHasReadyProvider(
@@ -950,7 +984,10 @@ function OpenCommandPaletteDialog(props: {
         )
       : "";
   const canBrowsePaths =
-    browseEnvironmentId !== null && !isRemoteProjectRepositoryStep && newProjectFlow === null;
+    !sidebarPicker &&
+    browseEnvironmentId !== null &&
+    !isRemoteProjectRepositoryStep &&
+    newProjectFlow === null;
   const browsePath = getFilesystemBrowsePath(query, browseEnvironmentPlatform, canBrowsePaths);
   const isBrowsing = browsePath.isBrowsing;
   const browseDirectoryPath = browsePath.directoryPath;
@@ -1177,7 +1214,17 @@ function OpenCommandPaletteDialog(props: {
           ? undefined
           : projectPickerEntries.find((entry) => entry.isPreferred);
       const projectItems = buildNewThreadInProjectItems({
-        projects: pickerProjects.filter((project) => !isScratch(project)),
+        projects: pickerProjects.filter(
+          (project) =>
+            !isScratch(project) &&
+            !(
+              sidebarPicker &&
+              isComputerHomeWorkspace(
+                project.workspaceRoot,
+                serverConfigs.get(project.environmentId)?.environment.homeDirectory,
+              )
+            ),
+        ),
         currentProjectKey: currentEntry
           ? `${currentEntry.targetProject.environmentId}:${currentEntry.targetProject.id}`
           : null,
@@ -1205,6 +1252,7 @@ function OpenCommandPaletteDialog(props: {
         {
           kind: "action" as const,
           value: NEW_THREAD_NO_PROJECT_VALUE,
+          dividerAfter: sidebarPicker,
           searchTerms: ["no project", "without project", "none"],
           title: gt`No project`,
           icon: <MessageSquareDashedIcon className={ITEM_ICON_CLASS} />,
@@ -1226,7 +1274,14 @@ function OpenCommandPaletteDialog(props: {
   const projectThreadItems = openingOrderThreadItems.map(
     (item) => projectJumpItems.get(item.value) ?? item,
   );
-  const newThreadInGroups = [
+  // A scratch target can arrive after the project order has been frozen.
+  if (sidebarPicker) {
+    const index = projectThreadItems.findIndex(
+      (item) => item.value === NEW_THREAD_NO_PROJECT_VALUE,
+    );
+    if (index > 0) projectThreadItems.unshift(...projectThreadItems.splice(index, 1));
+  }
+  const paletteDestinations = [
     {
       value: "computers",
       label: "Computers",
@@ -1234,6 +1289,9 @@ function OpenCommandPaletteDialog(props: {
     },
     { value: NEW_THREAD_IN_GROUP, label: gt`Projects`, items: projectThreadItems },
   ];
+  const newThreadInGroups = sidebarPicker
+    ? [{ value: NEW_THREAD_IN_GROUP, label: "", items: projectThreadItems }]
+    : paletteDestinations;
 
   const {
     threadItems: allThreadItems,
@@ -2343,7 +2401,7 @@ function OpenCommandPaletteDialog(props: {
       activeGroups,
       query: deferredQuery,
       isInSubmenu: currentView !== null,
-      ...(deferredQuery.trim().length > 0
+      ...(!sidebarPicker && deferredQuery.trim().length > 0
         ? {
             allOptions: {
               rootGroups,
@@ -3195,7 +3253,8 @@ function OpenCommandPaletteDialog(props: {
         ? gt`Project name`
         : (remoteProjectInputPlaceholder(addProjectCloneFlow, messages) ??
           getCommandPaletteInputPlaceholder(paletteMode, messages));
-  const isSubmenu = paletteMode === "submenu" || paletteMode === "submenu-browse";
+  const isSubmenu =
+    !sidebarPicker && (paletteMode === "submenu" || paletteMode === "submenu-browse");
   const handleSubmenuEscape = useStableCallback((): boolean => {
     if (!isSubmenu) return false;
     popView();
@@ -3781,6 +3840,7 @@ function OpenCommandPaletteDialog(props: {
   return (
     <CommandPaletteContent
       key={`${viewStack.length}-${browseGeneration}-${isBrowsing}-${newProjectFlow ? "new-project" : (addProjectCloneFlow?.step ?? "none")}`}
+      bottomSearchRows={sidebarPicker ? projectThreadItems.length : undefined}
       aria-label={gt`Command palette`}
       autoHighlight={autoHighlightsFirstRow ? "always" : false}
       footerActionLabel={footerActionLabel}
@@ -3800,7 +3860,7 @@ function OpenCommandPaletteDialog(props: {
                     hasHighlightedBrowseItem,
                   })
                 : undefined,
-        placeholder: inputPlaceholder,
+        placeholder: sidebarPicker ? gt`Search projects...` : inputPlaceholder,
         "aria-describedby": inputAccessory ? submitButtonId : undefined,
         ...(isBrowsing ? { dir: "ltr" } : {}),
         ...(isSubmenu
@@ -3880,6 +3940,7 @@ function OpenCommandPaletteDialog(props: {
       <CommandPaletteThreadQueryContext value={threadSearchQuery}>
         <CommandPaletteVirtualizedResults
           rows={resultRows.rows}
+          {...(sidebarPicker ? { emptyStateMessage: gt`No matching projects.` } : {})}
           listRef={resultListRef}
           highlight={highlight}
           pendingItemValue={pendingBrowseItemValue}

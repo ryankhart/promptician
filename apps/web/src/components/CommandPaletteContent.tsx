@@ -46,6 +46,7 @@ type CommandPaletteContentProps = Omit<ComponentProps<typeof Command>, "children
   readonly inputProps: ComponentProps<typeof CommandInput>;
   readonly pendingSelectionRef?: RefObject<PendingInputSelection | null>;
   readonly panelSize?: "list" | "tall-list" | "fill";
+  readonly bottomSearchRows?: number | undefined;
   readonly showBackHint?: boolean;
   readonly testId?: string;
 };
@@ -59,16 +60,18 @@ export function CommandPaletteContent({
   inputProps,
   pendingSelectionRef,
   panelSize = "list",
+  bottomSearchRows,
   showBackHint,
   testId,
   ...commandProps
 }: CommandPaletteContentProps) {
+  const searchBelow = bottomSearchRows !== undefined;
   const inputDisabled = Boolean(inputProps.disabled);
   const mountedInputRef = useRef<HTMLInputElement | null>(null);
   return (
     <div className="contents" data-testid={testId}>
       <Command {...commandProps}>
-        <div className="relative">
+        <div className={searchBelow ? "relative order-last shrink-0 border-t" : "relative"}>
           <CommandInput
             autoFocus={false}
             {...inputProps}
@@ -83,17 +86,22 @@ export function CommandPaletteContent({
           {inputAccessory}
         </div>
         <CommandPanel
+          style={
+            searchBelow ? { height: `${1 + 3 * Math.max(2, bottomSearchRows)}rem` } : undefined
+          }
           className={
-            panelSize === "fill"
-              ? "flex min-h-0 flex-1 flex-col"
-              : panelSize === "tall-list"
-                ? "max-h-[min(34rem,76vh)]"
-                : "flex max-h-[min(28rem,70vh)] min-h-0 flex-col"
+            searchBelow
+              ? "flex min-h-0 flex-col"
+              : panelSize === "fill"
+                ? "flex min-h-0 flex-1 flex-col"
+                : panelSize === "tall-list"
+                  ? "max-h-[min(34rem,76vh)]"
+                  : "flex max-h-[min(28rem,70vh)] min-h-0 flex-col"
           }
         >
           {children}
         </CommandPanel>
-        <CommandFooter className="max-sm:flex-col max-sm:items-start">
+        <CommandFooter className={searchBelow ? "hidden" : "max-sm:flex-col max-sm:items-start"}>
           <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5">
             <KbdGroup>
               <Kbd>

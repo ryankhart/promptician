@@ -91,9 +91,11 @@ function CommandDialogPopup({
   className,
   children,
   finalFocus,
+  transparentBackdrop,
   onBackdropPointerDown,
   ...props
 }: CommandDialogPrimitive.Popup.Props & {
+  transparentBackdrop?: boolean;
   onBackdropPointerDown?: React.PointerEventHandler<HTMLDivElement>;
 }) {
   const popupRef = useRef<HTMLDivElement>(null);
@@ -122,7 +124,10 @@ function CommandDialogPopup({
   return (
     <CommandDialogPortal>
       <CloseOpenPopups triggerRef={triggerRef} />
-      <CommandDialogBackdrop onPointerDown={onBackdropPointerDown} />
+      <CommandDialogBackdrop
+        className={transparentBackdrop ? "opacity-0" : undefined}
+        onPointerDown={onBackdropPointerDown}
+      />
       <CommandDialogViewport>
         <CommandDialogPrimitive.Popup
           // The first tabbable can be an input addon, such as a submenu's Back button.

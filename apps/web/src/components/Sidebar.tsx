@@ -3100,6 +3100,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       void handleNewThread(readNewThreadProjectRef(scopedProjectRef));
       return;
     }
+    const trigger = !isMobile ? event?.currentTarget : null;
+    const openPicker = () =>
+      openCommandPalette({
+        open: "new-thread-in",
+        ...(trigger?.isConnected ? { anchor: trigger.getBoundingClientRect() } : {}),
+      });
     if (shiftKey || canReuseCurrentProject) {
       if (isMobile) setOpenMobile(false);
       // With no current or open project, such as when every project is archived, pick one.
@@ -3109,12 +3115,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         defaultProjectRef: newThreadContext.defaultProjectRef,
         handleNewThread: (ref) => handleNewThread(readNewThreadProjectRef(ref)),
       }).then((started) => {
-        if (!started) openCommandPalette({ open: "new-thread-in" });
+        if (!started) openPicker();
       });
       return;
     }
     if (isMobile) setOpenMobile(false);
-    openCommandPalette({ open: "new-thread-in" });
+    openPicker();
   };
 
   const newThreadShortcutLabel =

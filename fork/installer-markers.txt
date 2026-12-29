@@ -68,3 +68,4 @@ Context-aware cleanup
 Cite & dictate
 data-prompt-fan-end
 dictation-ready
+data-sidebar-project-picker

@@ -113,6 +113,7 @@ describe("sidebar header new thread", () => {
     { mode: "normal", count: 2, shift: false, picker: true },
     { mode: "boring", count: 1, shift: false, picker: false },
   ] as const)("$mode sidebar, $count projects, shift=$shift: picker=$picker", async (scenario) => {
+    await using _viewport = await useDesktopViewport();
     using stack = new DisposableStack();
     const previousSettings = getClientSettings();
     stack.defer(() => __setClientSettingsForTests(previousSettings));
@@ -148,7 +149,10 @@ describe("sidebar header new thread", () => {
     });
 
     if (scenario.picker) {
-      expect(openCommandPalette).toHaveBeenCalledExactlyOnceWith({ open: "new-thread-in" });
+      expect(openCommandPalette).toHaveBeenCalledExactlyOnceWith({
+        open: "new-thread-in",
+        anchor: expect.objectContaining({ right: expect.any(Number), bottom: expect.any(Number) }),
+      });
       expect(startThread).not.toHaveBeenCalled();
     } else {
       expect(openCommandPalette).not.toHaveBeenCalled();
