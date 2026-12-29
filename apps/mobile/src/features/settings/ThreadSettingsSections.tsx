@@ -5,7 +5,12 @@ import { ListChoiceRow } from "../../components/ui/ListChoiceRow";
 import { Notice } from "../../components/ui/Notice";
 import { AuthSettingsWriteScope } from "@t3tools/contracts/auth";
 import { isManagedSettingPath } from "@t3tools/contracts/managedPolicy";
-import { type ServerSettingsPatch, DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
+import { NumberField } from "../../components/ui/NumberField";
+import {
+  type ServerSettingsPatch,
+  MAX_CATCH_UP_IDLE_DAYS,
+  DEFAULT_SERVER_SETTINGS,
+} from "@t3tools/contracts/settings";
 import { useEnvironmentsWithScope } from "../../state/session";
 import { AutoSettleDaysField } from "./components/AutoSettleDaysField";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
@@ -118,11 +123,11 @@ export function SettingsLabsRouteScreen() {
           />
         ) : null}
         <MachineBetaSection
-          title={gt`Catch me up`}
+          title={gt`Summarize thread`}
           icon="text.bubble"
           capability="catchUpBrief"
           setting="catchUpEnabled"
-          description={gt`Show a Catch me up button at the end of a chat. Get a private recap of the current goal, key decisions and what still needs your attention without starting a turn.`}
+          description={gt`Show a button to generate a private summary of the thread after it has been idle. Set the delay to 0 days to show it as soon as a turn ends.`}
         />
         <MachineBetaSection
           title={gt`Delete old tool calls`}
@@ -446,26 +451,50 @@ function MachineBetaSection({
           const policy = environment.serverConfig?.managedPolicy;
           const managed = isManagedSettingPath(policy, setting);
           return (
-            <SettingsSwitchRow
-              key={environment.environmentId}
-              icon={icon}
-              label={environment.label}
-              {...(managed
-                ? {
-                    subtitle: gt`Managed by ${{ organization: policy?.organization }}.`,
-                  }
-                : {})}
-              value={environment.serverConfig?.settings[setting] === true}
-              disabled={managed || !writable.has(environment.environmentId)}
-              onValueChange={(value) =>
-                void updateSettings({
-                  environmentId: environment.environmentId,
-                  input: {
-                    patch: { [setting]: value },
-                  },
-                })
-              }
-            />
+            <View key={environment.environmentId}>
+              <SettingsSwitchRow
+                icon={icon}
+                label={environment.label}
+                {...(managed
+                  ? {
+                      subtitle: gt`Managed by ${{ organization: policy?.organization }}.`,
+                    }
+                  : {})}
+                value={environment.serverConfig?.settings[setting] === true}
+                disabled={managed || !writable.has(environment.environmentId)}
+                onValueChange={(value) =>
+                  void updateSettings({
+                    environmentId: environment.environmentId,
+                    input: {
+                      patch: { [setting]: value },
+                    },
+                  })
+                }
+              />
+              {setting === "catchUpEnabled" && environment.serverConfig ? (
+                <View className="flex-row items-center gap-4 px-4 py-3">
+                  <Text className="flex-1 text-foreground text-lg android:text-base">
+                    <T>Idle days before showing Summarize thread</T>
+                  </Text>
+                  <NumberField
+                    label={gt`Idle days before showing Summarize thread`}
+                    min={0}
+                    max={MAX_CATCH_UP_IDLE_DAYS}
+                    value={environment.serverConfig.settings.catchUpIdleDays}
+                    disabled={
+                      isManagedSettingPath(policy, "catchUpIdleDays") ||
+                      !writable.has(environment.environmentId)
+                    }
+                    onValueChange={(value) =>
+                      void updateSettings({
+                        environmentId: environment.environmentId,
+                        input: { patch: { catchUpIdleDays: value } },
+                      })
+                    }
+                  />
+                </View>
+              ) : null}
+            </View>
           );
         })}
       </SettingsSection>

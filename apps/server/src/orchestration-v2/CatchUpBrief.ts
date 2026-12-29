@@ -1,4 +1,4 @@
-// Custom build: "Catch me up", a short brief of the current state of a thread.
+// Custom build: "Summarize thread", a short brief of the current state of a thread.
 import * as NodeOS from "node:os";
 
 import type {
@@ -102,7 +102,7 @@ export const briefForThread = Effect.fn("CatchUpBrief.briefForThread")(
   ) {
     const settings = yield* services.serverSettings.getSettings;
     if (!settings.catchUpEnabled) {
-      return { unavailable: "Catch me up is turned off in Settings → Labs." };
+      return { unavailable: "Summarize thread is turned off in Settings → Labs." };
     }
     const fullThread = Date.parse(input.since) === 0;
     const records = yield* services.threads.getThreadRecords(

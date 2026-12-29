@@ -6,6 +6,7 @@ import { useAuth } from "@clerk/react";
 import { Link } from "@tanstack/react-router";
 import { TriangleAlertIcon, XIcon } from "lucide-react";
 import {
+  MAX_CATCH_UP_IDLE_DAYS,
   DEFAULT_WORKFLOW_SKIPPED_RUNS_KEPT,
   MAX_WORKFLOW_SKIPPED_RUNS_KEPT,
 } from "@t3tools/contracts/settings";
@@ -438,8 +439,9 @@ function PromptCompletionRow() {
   );
 }
 
-/** Custom build: "Catch me up". Shows only when every machine in scope serves the brief. */
+/** Custom build: "Summarize thread". Shows only when every machine in scope serves the brief. */
 function CatchUpRow() {
+  const mixed = useScopedSettingsMixed(["catchUpIdleDays"]);
   const searchableSetting = useSearchableSetting();
   const { scope, connectedEnvironments } = useSettingsScope();
   const settings = useScopedSettings();
@@ -455,20 +457,55 @@ function CatchUpRow() {
   )
     return null;
   return (
-    <SettingsRow
-      serverScoped
-      {...searchableSetting("catch-me-up-beta")}
-      settingKeys={["catchUpEnabled"]}
-      description={gt`Show a Catch me up button at the end of a chat. Get a private recap of the current goal, key decisions and what still needs your attention without starting a turn.`}
-      control={
-        <ScopedSwitch
-          settingKeys={["catchUpEnabled"]}
-          checked={settings.catchUpEnabled}
-          onCheckedChange={(checked) => updateSettings({ catchUpEnabled: Boolean(checked) })}
-          aria-label={gt`Catch me up`}
-        />
-      }
-    />
+    <>
+      <SettingsRow
+        serverScoped
+        {...searchableSetting("catch-me-up-beta")}
+        settingKeys={["catchUpEnabled"]}
+        description={gt`Show a button to generate a private summary of the thread after it has been idle. Set the delay to 0 days to show it as soon as a turn ends.`}
+        control={
+          <ScopedSwitch
+            settingKeys={["catchUpEnabled"]}
+            checked={settings.catchUpEnabled}
+            onCheckedChange={(checked) => updateSettings({ catchUpEnabled: Boolean(checked) })}
+            aria-label={gt`Summarize thread`}
+          />
+        }
+      />
+      <SettingsRow
+        serverScoped
+        {...searchableSetting("summary-idle-days")}
+        settingKeys={["catchUpIdleDays"]}
+        control={
+          <div className="w-24">
+            <NumberField
+              value={mixed ? null : settings.catchUpIdleDays}
+              min={0}
+              max={MAX_CATCH_UP_IDLE_DAYS}
+              format={NO_GROUPING}
+              size="sm"
+              onValueCommitted={(value) => {
+                if (
+                  value === null ||
+                  !Number.isInteger(value) ||
+                  (!mixed && value === settings.catchUpIdleDays)
+                )
+                  return;
+                updateSettings({ catchUpIdleDays: value });
+              }}
+            >
+              <NumberFieldGroup>
+                <NumberFieldInput
+                  aria-label={gt`Idle days before showing Summarize thread`}
+                  placeholder={mixed ? gt`Mixed` : undefined}
+                  onKeyDown={commitNumberFieldOnEnter}
+                />
+              </NumberFieldGroup>
+            </NumberField>
+          </div>
+        }
+      />
+    </>
   );
 }
 

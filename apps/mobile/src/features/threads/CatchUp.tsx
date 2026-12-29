@@ -25,14 +25,14 @@ export function CatchUpMarkerRow(props: {
     <View className="items-center py-2" testID="catch-up-marker">
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={gt`Catch me up`}
+        accessibilityLabel={gt`Summarize thread`}
         onPress={() => setUntil(new Date().toISOString())}
         hitSlop={8}
         className="flex-row items-center gap-1 rounded-full border border-primary/60 px-4 py-2 active:opacity-70"
       >
         <SymbolView name="text.bubble" size={12} tintColor={props.iconColor} type="monochrome" />
         <Text className="font-t3-medium text-xs text-primary-text">
-          <T>Catch me up</T>
+          <T>Summarize thread</T>
         </Text>
       </Pressable>
     </View>
@@ -55,7 +55,7 @@ function CatchUpBriefCard(props: {
   );
   const unavailable =
     error !== null
-      ? gt`Could not reach the host for a brief. Try again once it is connected.`
+      ? gt`Could not reach the host for a summary. Try again once it is connected.`
       : data != null && "unavailable" in data
         ? data.unavailable
         : null;
@@ -64,17 +64,17 @@ function CatchUpBriefCard(props: {
   const working = isPending || (brief === null && unavailable === null);
   return (
     <View
-      accessibilityLabel={gt`Catch me up`}
+      accessibilityLabel={gt`Summarize thread`}
       className="mt-2 rounded-xl border border-primary/30 bg-primary/10 px-3 py-2"
     >
       <View className="mb-1 flex-row items-center gap-2">
         <SymbolView name="text.bubble" size={12} tintColor={props.iconColor} type="monochrome" />
         <Text className="flex-1 text-xs text-foreground-muted">
-          <T>Catch me up · only you see this; the agent does not</T>
+          <T>Thread summary · Only you can see this</T>
         </Text>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={gt`Dismiss the brief`}
+          accessibilityLabel={gt`Dismiss summary`}
           onPress={() => props.dismiss()}
           hitSlop={10}
           className="active:opacity-70"
@@ -86,7 +86,7 @@ function CatchUpBriefCard(props: {
         <View className="flex-row items-center gap-2">
           <AppActivityIndicator size="small" />
           <Text className="text-sm text-foreground-muted">
-            <T>Catching you up…</T>
+            <T>Summarizing thread…</T>
           </Text>
         </View>
       ) : brief !== null ? (

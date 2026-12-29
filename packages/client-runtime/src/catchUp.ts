@@ -1,5 +1,10 @@
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 
+export function catchUpDeadline(completedAt: string | null | undefined, idleDays: number) {
+  const end = completedAt ? Date.parse(completedAt) : NaN;
+  return Number.isFinite(end) ? end + idleDays * 86_400_000 + 1 : null;
+}
+
 export interface FeedCatchUp {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;

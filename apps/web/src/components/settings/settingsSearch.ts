@@ -817,10 +817,17 @@ const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "catch-me-up-beta",
-    title: msg("Catch me up"),
+    title: msg("Summarize thread"),
     to: "/settings/labs",
     scope: "environment",
-    searchTerms: [msg("beta since your last visit marker unread brief summary what happened")],
+    searchTerms: [msg("beta catch me up recap brief summary idle days")],
+  },
+  {
+    id: "summary-idle-days",
+    title: msg("Idle days before showing Summarize thread"),
+    to: "/settings/labs",
+    scope: "environment",
+    searchTerms: [msg("summary delay inactivity recap")],
   },
   {
     id: "worktree-fast-checkout",

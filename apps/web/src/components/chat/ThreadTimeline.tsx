@@ -71,6 +71,7 @@ export function ThreadTimeline({
   }, [activeThreadKey, detailLoading, entries]);
   const catchUp = useTimelineCatchUp({
     threadRef: draftEntries === null ? threadDetailRef : null,
+    completedAt: timelineProps.latestRun?.completedAt,
     canOperate: timelineProps.canOperateThread ?? false,
   });
   return (

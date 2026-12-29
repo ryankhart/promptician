@@ -90,6 +90,7 @@ import {
   type ApprovalResponder,
   type ThreadUserInputQuestion,
 } from "@t3tools/client-runtime/state/thread-requests";
+import { catchUpDeadline } from "@t3tools/client-runtime/catch-up";
 import { useDeadlinePassed } from "../../lib/clock";
 import {
   BACKGROUND_WORK_STOP_RETRY_AFTER_MS,
@@ -864,13 +865,20 @@ function ThreadDetailBody(
     lastVisitedAt: props.selectedThread.lastVisitedAt,
     latestRunCompletedAt: props.selectedThread.latestRun?.completedAt ?? null,
   });
-  const catchUp =
+  const showSummary = useDeadlinePassed(
     !props.draftMode &&
-    props.canOperateThread &&
-    props.serverConfig?.environment.capabilities.catchUpBrief === true &&
-    props.serverConfig.settings.catchUpEnabled
-      ? { environmentId: props.environmentId, threadId: props.selectedThread.id }
-      : null;
+      props.canOperateThread &&
+      props.serverConfig?.environment.capabilities.catchUpBrief === true &&
+      props.serverConfig.settings.catchUpEnabled
+      ? catchUpDeadline(
+          props.selectedThread.latestRun?.completedAt,
+          props.serverConfig.settings.catchUpIdleDays,
+        )
+      : null,
+  );
+  const catchUp = showSummary
+    ? { environmentId: props.environmentId, threadId: props.selectedThread.id }
+    : null;
   const runStatusAction = async (action: "stop" | "wake" | "unsettle" | "dismiss") => {
     const permitted =
       action === "wake" || action === "unsettle" ? canTriageThread : props.canOperateThread;

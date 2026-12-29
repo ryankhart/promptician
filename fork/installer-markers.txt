@@ -43,6 +43,7 @@ pinned-thread-scroll
 sidebar-needs-you
 stalledTurnFlagMinutes
 catch-me-up-beta
+catchUpIdleDays
 Astra automatic routing is enabled
 workspace-tabs-limit
 t3/ballot-ready

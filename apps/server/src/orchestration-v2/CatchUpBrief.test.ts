@@ -181,7 +181,7 @@ describe("briefForThread", () => {
           { threadId, since: "2026-12-11T10:30:00.000Z", until: "2026-12-11T11:10:00.000Z" },
           off.services,
         ),
-        { unavailable: "Catch me up is turned off in Settings → Labs." },
+        { unavailable: "Summarize thread is turned off in Settings → Labs." },
       );
       assert.strictEqual(quiet.calls.length + off.calls.length, 0);
     }),

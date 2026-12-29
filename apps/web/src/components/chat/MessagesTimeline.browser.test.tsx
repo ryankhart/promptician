@@ -3214,10 +3214,10 @@ it("offers a whole-thread recap below an already read conversation", async () =>
     },
   });
   expect(screen.text()).not.toContain("Since your last visit");
-  expect(screen.text().indexOf("Catch me up")).toBeGreaterThan(
+  expect(screen.text().indexOf("Summarize thread")).toBeGreaterThan(
     screen.text().indexOf("Keep the phone layout"),
   );
-  await click(screen.buttons("Catch me up")[0]!);
+  await click(screen.buttons("Summarize thread")[0]!);
   expect(setBriefOpen).toHaveBeenCalledWith(true);
 });
 

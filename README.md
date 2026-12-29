@@ -108,14 +108,14 @@ Pause while typing a message and grey text after the cursor suggests how to fini
 - It asks the same small model that names your threads, with the thread's last message and reply as context, once per pause. Expect it a few seconds after you stop.
 - Switch it off in **Settings > Labs > Complete prompts as you type**. The phone shows it on Android only.
 
-### Catch me up
+### Summarize thread
 
-Tap **Catch me up** at the bottom of a chat, even when you've read everything. The thread title model recaps the current goal, decisions that still matter, where you left off and anything waiting on you.
+After more than three days of inactivity, tap **Summarize thread** at the bottom of a chat. The thread title model recaps the current goal, decisions that still matter, where you left off and anything waiting on you.
 
 - It uses the latest available compaction summary and subsequent messages, or saved messages when the provider supplies no summary. Very long chats may only fit in part.
 - Only you see the brief. It doesn't start a turn or change the conversation. Close it with **×**.
 - If the small model can't answer (a provider that's signed out, say), the brief says so in plain words instead, with a **Try again** link.
-- Switch it off in **Settings > Labs > Catch me up**. It's on the phone too.
+- Change the delay (0–90 days) or switch it off in **Settings > Labs > Summarize thread**. It's on the phone too.
 
 ### Ballots: pick from a page, straight into your message
 
@@ -219,7 +219,7 @@ Auto worktree now shows **Choosing where to work…** while it decides. The outc
 
 ### On your phone (Android)
 
-The same features come to the Android app: next-prompt buttons (tap to add, tap again to remove), `options` blocks as buttons, ballots filling the message box (swipe back to the top of a long page and keep going to scroll the chat), Previous / Next prompt buttons, the New thread button setting, step counts, shimmering titles, frontmatter tables, changed words in diffs (one-line edits for Markdown files), collapsible technical details, the Catch me up button, and Edge voices for read aloud. Tap a ballot screenshot to zoom in the full-screen viewer. Returning to the ballot keeps the screenshot fitted to its frame. Plus these phone-only additions:
+The same features come to the Android app: next-prompt buttons (tap to add, tap again to remove), `options` blocks as buttons, ballots filling the message box (swipe back to the top of a long page and keep going to scroll the chat), Previous / Next prompt buttons, the New thread button setting, step counts, shimmering titles, frontmatter tables, changed words in diffs (one-line edits for Markdown files), collapsible technical details, the Summarize thread button, and Edge voices for read aloud. Tap a ballot screenshot to zoom in the full-screen viewer. Returning to the ballot keeps the screenshot fitted to its frame. Plus these phone-only additions:
 
 | Feature                           | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

@@ -220,6 +220,7 @@ describe("searchSettings", () => {
     expect(blockedInAllScope).toEqual([
       "prompt-completion-beta",
       "catch-me-up-beta",
+      "summary-idle-days",
       "worktree-fast-checkout",
     ]);
   });

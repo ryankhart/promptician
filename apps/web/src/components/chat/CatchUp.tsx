@@ -1,5 +1,10 @@
 // This private recap only requests model output when opened.
-import { catchUpBriefLines, wholeThreadBrief } from "@t3tools/client-runtime/catch-up";
+import { useDeadlinePassed } from "../../hooks/useDeadline";
+import {
+  catchUpDeadline,
+  catchUpBriefLines,
+  wholeThreadBrief,
+} from "@t3tools/client-runtime/catch-up";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
@@ -20,15 +25,21 @@ export interface TimelineCatchUp {
 
 export function useTimelineCatchUp(input: {
   readonly threadRef: ScopedThreadRef | null;
+  readonly completedAt: string | null | undefined;
   readonly canOperate: boolean;
 }): TimelineCatchUp | null {
   const { threadRef } = input;
   const configs = useServerConfigs();
   const [snapshot, setSnapshot] = useState<{ key: string; until: string } | null>(null);
-  if (!threadRef || !input.canOperate) return null;
-  const config = configs.get(threadRef.environmentId);
-  if (!config?.environment.capabilities.catchUpBrief || !config.settings.catchUpEnabled)
-    return null;
+  const config = threadRef ? configs.get(threadRef.environmentId) : undefined;
+  const enabled =
+    input.canOperate &&
+    config?.environment.capabilities.catchUpBrief &&
+    config.settings.catchUpEnabled;
+  const idle = useDeadlinePassed(
+    enabled ? catchUpDeadline(input.completedAt, config.settings.catchUpIdleDays) : null,
+  );
+  if (!threadRef || !idle) return null;
   const key = scopedThreadKey(threadRef);
   return {
     environmentId: threadRef.environmentId,
@@ -48,7 +59,7 @@ export function CatchUpMarkerRow({ catchUp }: { readonly catchUp: TimelineCatchU
           className="inline-flex items-center gap-1 rounded-full border border-primary/50 bg-popover px-3 py-1 text-xs text-primary shadow-sm hover:bg-accent"
         >
           <ScrollTextIcon aria-hidden="true" className="size-3" />
-          <T>Catch me up</T>
+          <T>Summarize thread</T>
         </button>
       ) : (
         <CatchUpBriefCard catchUp={catchUp} until={catchUp.until} />
@@ -68,7 +79,7 @@ function CatchUpBriefCard(props: { readonly catchUp: TimelineCatchUp; readonly u
   );
   const unavailable =
     error !== null
-      ? gt`Could not reach the host for a brief. Try again once it is connected.`
+      ? gt`Could not reach the host for a summary. Try again once it is connected.`
       : data != null && "unavailable" in data
         ? data.unavailable
         : null;
@@ -77,18 +88,18 @@ function CatchUpBriefCard(props: { readonly catchUp: TimelineCatchUp; readonly u
   const working = isPending || (brief === null && unavailable === null);
   return (
     <section
-      aria-label={gt`Catch me up`}
+      aria-label={gt`Summarize thread`}
       aria-busy={working}
       className="w-full rounded-lg border border-primary/30 bg-primary/5 px-3 py-2 text-sm"
     >
       <div className="mb-1 flex items-center gap-2 text-xs text-muted-foreground">
         <ScrollTextIcon aria-hidden="true" className="size-3 text-primary" />
         <span className="flex-1">
-          <T>Catch me up · only you see this; the agent does not</T>
+          <T>Thread summary · Only you can see this</T>
         </span>
         <button
           type="button"
-          aria-label={gt`Dismiss the brief`}
+          aria-label={gt`Dismiss summary`}
           onClick={() => catchUp.setBriefOpen(false)}
           className="rounded p-0.5 hover:bg-accent hover:text-foreground"
         >
@@ -98,7 +109,7 @@ function CatchUpBriefCard(props: { readonly catchUp: TimelineCatchUp; readonly u
       {working ? (
         <p className="flex items-center gap-2 text-muted-foreground">
           <LoaderCircleIcon aria-hidden="true" className="size-3.5 animate-spin" />
-          <T>Catching you up…</T>
+          <T>Summarizing thread…</T>
         </p>
       ) : brief !== null ? (
         <BriefText text={brief} />

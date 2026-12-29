@@ -1834,6 +1834,11 @@ export function codexMcpToolApprovalKey(approval: CodexMcpToolApproval): string 
   return JSON.stringify([approval.projectId, approval.instanceId, approval.server, approval.tool]);
 }
 
+export const MAX_CATCH_UP_IDLE_DAYS = 90;
+const CatchUpIdleDays = Schema.Int.check(
+  Schema.isBetween({ minimum: 0, maximum: MAX_CATCH_UP_IDLE_DAYS }),
+);
+
 export const ServerSettings = Schema.Struct({
   /** MT Code legacy rename field: servers store `environmentName` and mirror it here. */
   environmentLabel: EnvironmentName.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
@@ -2006,7 +2011,7 @@ export const ServerSettings = Schema.Struct({
   promptSuggestionsEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   /** Custom build: grey text after the caret continues the draft; Tab or a tap accepts it. */
   promptCompletionEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
-  /** Custom build: a private "Catch me up" brief at the end of a chat. */
+  catchUpIdleDays: CatchUpIdleDays.pipe(Schema.withDecodingDefault(Effect.succeed(3))),
   catchUpEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   /** Beta: harnesses compact a thread's context beside the turn. Codex threads follow a change at their next turn. */
   backgroundCompactionEnabled: Schema.Boolean.pipe(
@@ -2844,6 +2849,7 @@ export const ServerSettingsPatch = Schema.Struct({
   workflowSkippedRunsKept: Schema.optionalKey(WorkflowSkippedRunsKept),
   promptSuggestionsEnabled: Schema.optionalKey(Schema.Boolean),
   promptCompletionEnabled: Schema.optionalKey(Schema.Boolean),
+  catchUpIdleDays: Schema.optionalKey(CatchUpIdleDays),
   catchUpEnabled: Schema.optionalKey(Schema.Boolean),
   backgroundCompactionEnabled: Schema.optionalKey(Schema.Boolean),
   eagerMcpServers: Schema.optionalKey(Schema.Array(Schema.String)),
