@@ -1,6 +1,7 @@
-import { walkPromptFan } from "@t3tools/shared/promptNavigation";
+import { ANDROID_PROMPT_FAN_WIDTH, walkPromptFan } from "@t3tools/shared/promptNavigation";
 import { useAtomValue } from "@effect/atom-react";
 import type { KeyboardInsetView } from "app-t3uikit";
+import { Platform } from "nitro-ui-core";
 import { msg } from "gt-i18n";
 import { GestureRecognizerState, PanGestureRecognizer, Text, View } from "nitro-ui-renderer";
 import { useLayoutEffect, useRef, useState } from "react";
@@ -89,7 +90,7 @@ export function PromptFan(props: {
           ...side,
           top: "50%",
           marginTop: -60,
-          width: 12,
+          width: Platform.OS === "android" ? ANDROID_PROMPT_FAN_WIDTH : 12,
           height: 120,
         }}
       >

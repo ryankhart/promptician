@@ -1,4 +1,4 @@
-import { walkPromptFan } from "@t3tools/shared/promptNavigation";
+import { ANDROID_PROMPT_FAN_WIDTH, walkPromptFan } from "@t3tools/shared/promptNavigation";
 import { useRef, useState } from "react";
 import { Platform, View, Text } from "react-native";
 import { useGT } from "gt-react-native";
@@ -82,7 +82,7 @@ export function PromptFan({
           else if (actionName === "increment" || actionName === "decrement")
             preview(actionName === "increment" ? 1 : -1)?.commit();
         }}
-        style={{ width: 12, height: 120 }}
+        style={{ width: Platform.OS === "android" ? ANDROID_PROMPT_FAN_WIDTH : 12, height: 120 }}
         onStartShouldSetResponder={() => true}
         onResponderGrant={({ nativeEvent: e }) => {
           clear();
