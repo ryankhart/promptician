@@ -357,7 +357,7 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
                           )
                         }
                       >
-                        <View className="min-w-0 gap-0.5">
+                        <View className="min-w-0 flex-1 gap-0.5">
                           <Text
                             textRole="body"
                             style={proseDirectionStyle(option.label, setDirection)}
