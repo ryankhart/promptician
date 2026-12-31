@@ -137,6 +137,10 @@ jobs:
             git commit -q --no-edit --no-verify
           fi
           node fork/guard-merge.mjs "$BASE_TAG" "$before_merge"
+          badge=apps/web/src/components/ThreadNotificationCoordinator.badge.browser.test.ts
+          if ! git diff --quiet -- "$badge"; then
+            git commit --no-verify -m "test(web): isolate native notification delivery after merge" -- "$badge"
+          fi
           if ! git diff --quiet -- apps/web/src/components/Sidebar.tsx; then
             git commit --no-verify -m "fix: restore scrolling in desktop thread lists" -- apps/web/src/components/Sidebar.tsx
           fi

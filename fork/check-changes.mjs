@@ -61,6 +61,9 @@ if (tests.length) {
     "test",
     "run",
     ...tests,
+    // On the Windows runner a single Playwright click can consume the 15s test budget.
+    "--testTimeout=45000",
+    "--maxWorkers=2",
     "--reporter=default",
     "--reporter=json",
     `--outputFile.json=${report}`,
