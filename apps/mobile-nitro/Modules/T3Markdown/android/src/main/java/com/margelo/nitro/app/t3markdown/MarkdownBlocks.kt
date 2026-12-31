@@ -1255,7 +1255,6 @@ internal class MarkdownContainerView(context: Context) : ViewGroup(context) {
     for (index in segments.indices) {
       val segment = segments[index]
       val child = getChildAt(index) ?: continue
-      if (index in markedBlocks) canvas.drawRoundRect(child.left.toFloat(), child.top.toFloat(), child.right.toFloat(), child.bottom.toFloat(), 3f, 3f, blockTint)
       for (level in 0 until max(segment.barsAbove, segment.quoteDepth)) {
         val top = if (level < segment.barsAbove) child.top - segment.marginTop else child.top
         val bottom = if (level < segment.quoteDepth) child.bottom else child.top
@@ -1265,6 +1264,11 @@ internal class MarkdownContainerView(context: Context) : ViewGroup(context) {
       }
     }
     super.dispatchDraw(canvas)
+    // Code and table backgrounds are opaque. Only these blocks need an overlay.
+    for (index in markedBlocks) {
+      val child = getChildAt(index) ?: continue
+      canvas.drawRoundRect(child.left.toFloat(), child.top.toFloat(), child.right.toFloat(), child.bottom.toFloat(), 3f, 3f, blockTint)
+    }
   }
 
   companion object {

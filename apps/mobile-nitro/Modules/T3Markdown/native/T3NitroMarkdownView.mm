@@ -519,6 +519,7 @@ static const NSUInteger kT3BlockViewPoolLimit = 3;
   ENRMSegmentViewRegistry *_registry;
   NSArray<NSArray<NSNumber *> *> *_citationRanges;
   CAShapeLayer *_citationLayer;
+  CAShapeLayer *_citationBlockLayer;
   NSMutableArray<UIView *> *_segmentViews;
   NSMutableArray<NSNumber *> *_segmentSignatures;
   ENRMCodeBlockSegment *_pendingCodeBlockSegment;
@@ -1413,13 +1414,20 @@ static void T3AppendCitationText(NSArray<UIView *> *views, NSMutableString *text
   if (!_citationRanges.count) {
     [_citationLayer removeFromSuperlayer];
     _citationLayer = nil;
+    [_citationBlockLayer removeFromSuperlayer];
+    _citationBlockLayer = nil;
     return;
   }
   if (!_citationLayer) {
     _citationLayer = [CAShapeLayer layer];
     [self.layer insertSublayer:_citationLayer atIndex:0];
+    // Opaque code and table backgrounds need an overlay. Keep prose behind glyphs.
+    _citationBlockLayer = [CAShapeLayer layer];
+    _citationBlockLayer.zPosition = 1;
+    [self.layer addSublayer:_citationBlockLayer];
   }
   _citationLayer.fillColor = [T3ColorFromHex(color) colorWithAlphaComponent:0.22].CGColor;
+  _citationBlockLayer.fillColor = _citationLayer.fillColor;
   [self setNeedsLayout];
 }
 
@@ -1442,11 +1450,11 @@ static NSUInteger T3StorageOffset(NSAttributedString *text, NSUInteger target, B
   return low;
 }
 
-- (void)appendCitationRects:(NSArray<UIView *> *)views offset:(NSUInteger *)offset path:(UIBezierPath *)path
+- (void)appendCitationRects:(NSArray<UIView *> *)views offset:(NSUInteger *)offset path:(UIBezierPath *)path blocks:(UIBezierPath *)blocks
 {
   for (UIView *view in views) {
     if ([view isKindOfClass:[ENRMBlockquoteContainerView class]]) {
-      [self appendCitationRects:((ENRMBlockquoteContainerView *)view).segmentViews offset:offset path:path];
+      [self appendCitationRects:((ENRMBlockquoteContainerView *)view).segmentViews offset:offset path:path blocks:blocks];
       continue;
     }
     NSMutableString *part = [NSMutableString string];
@@ -1458,7 +1466,8 @@ static NSUInteger T3StorageOffset(NSAttributedString *text, NSUInteger target, B
     if (![view isKindOfClass:[EnrichedMarkdownInternalText class]]) {
       for (NSArray<NSNumber *> *pair in _citationRanges) {
         if (pair.firstObject.unsignedIntegerValue < NSMaxRange(block) && pair.lastObject.unsignedIntegerValue > block.location) {
-          [path appendPath:[UIBezierPath bezierPathWithRoundedRect:view.frame cornerRadius:3]];
+          CGRect rect = [view convertRect:view.bounds toView:self];
+          [blocks appendPath:[UIBezierPath bezierPathWithRoundedRect:rect cornerRadius:3]];
           break;
         }
       }
@@ -2120,7 +2129,9 @@ static NSUInteger T3StorageOffset(NSAttributedString *text, NSUInteger target, B
   if (_citationLayer) {
     UIBezierPath *path = [UIBezierPath bezierPath];
     NSUInteger offset = 0;
-    [self appendCitationRects:_segmentViews offset:&offset path:path];
+    UIBezierPath *blocks = [UIBezierPath bezierPath];
+    [self appendCitationRects:_segmentViews offset:&offset path:path blocks:blocks];
+    _citationBlockLayer.path = blocks.CGPath;
     _citationLayer.path = path.CGPath;
   }
 }
