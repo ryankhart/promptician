@@ -3,13 +3,68 @@ import type { AssistantCitation } from "@t3tools/contracts/assistantCitations";
 import type { MessageId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { type M, useMessages, msg } from "gt-react";
-import { useEffect, useRef, type ReactNode, type RefObject } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useRef,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import {
   resolveAssistantCitationRange,
   type AssistantCitationSourceAnchor,
 } from "~/lib/assistantTextSelection";
 import { toastManager } from "../ui/toast";
 import { observeResize } from "~/lib/observeResize";
+
+import { collectAssistantCitations, draftCitationLinks } from "@t3tools/shared/assistantCitations";
+import { useComposerDraftStore, type ComposerThreadTarget } from "../../composerDraftStore";
+
+const DraftCitations = createContext<readonly AssistantCitation[]>([]);
+export function DraftCitationProvider({
+  target,
+  children,
+}: {
+  target: ComposerThreadTarget;
+  children: ReactNode;
+}) {
+  const links = useComposerDraftStore((store) =>
+    draftCitationLinks(store.getComposerDraft(target)?.prompt ?? ""),
+  );
+  const citations = collectAssistantCitations(links).map((entry) => entry.citation);
+  return <DraftCitations value={citations}>{children}</DraftCitations>;
+}
+
+const DRAFT_MARK = "t3-assistant-citation-draft";
+function observeDraftMarks(root: HTMLElement, citations: readonly AssistantCitation[]) {
+  const view = root.ownerDocument.defaultView;
+  const registry = view?.CSS?.highlights;
+  if (!view?.Highlight || !registry) return;
+  let highlight = registry.get(DRAFT_MARK) ?? new view.Highlight();
+  let ranges: Range[] = [];
+  const clear = () => {
+    for (const range of ranges) highlight.delete(range);
+    if (!highlight.size && registry.get(DRAFT_MARK) === highlight) registry.delete(DRAFT_MARK);
+  };
+  const refresh = () => {
+    clear();
+    highlight = registry.get(DRAFT_MARK) ?? highlight;
+    highlight.priority = -1;
+    ranges = citations.flatMap((citation) => resolveAssistantCitationRange(root, citation) ?? []);
+    for (const range of ranges) highlight.add(range);
+    root.toggleAttribute("data-draft-cited", ranges.length > 0);
+    if (ranges.length) registry.set(DRAFT_MARK, highlight);
+  };
+  refresh();
+  const observer = new MutationObserver(refresh);
+  observer.observe(root, { childList: true, characterData: true, subtree: true });
+  return () => {
+    observer.disconnect();
+    root.removeAttribute("data-draft-cited");
+    clear();
+  };
+}
 
 const CITATION_PULSE_DURATION_MS = 650;
 const CITATION_HIGHLIGHT_HOLD_MS = 1575;
@@ -379,6 +434,18 @@ export function AssistantCitationSource({
 }) {
   const m = useMessages();
   const rootRef = useRef<HTMLDivElement>(null);
+  const citations = useContext(DraftCitations);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Own ranges only while this virtualized source is mounted.
+  useEffect(() => {
+    if (!rootRef.current || !threadRef || !citations.length) return;
+    const matches = citations.filter(
+      (c) =>
+        c.messageId === messageId &&
+        c.threadId === threadRef.threadId &&
+        c.environmentId === threadRef.environmentId,
+    );
+    if (matches.length) return observeDraftMarks(rootRef.current, matches);
+  }, [citations, messageId, threadRef]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- observes this message's DOM for a citation reveal request and scrolls the LegendList to it
   useEffect(() => {
     const root = rootRef.current;

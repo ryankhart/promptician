@@ -63,6 +63,8 @@ On desktop, the left margin shows the prompt marks and both arrows. Select a mar
 
 ### Quote a reply
 
+While you draft a reply, a soft highlight in your theme’s color marks each passage you’ve quoted. Remove a quote to clear its mark. Sending or clearing the draft removes the highlights.
+
 - **Cite & dictate.** Select text in a reply on desktop or mobile and choose **Cite & dictate**. On Android, **Cite** and **Cite & dictate** sit beside the highlighted line in light and dark themes. Tap **More** for Android’s selection menu. Pause as long as you need, then press **Done** to add your spoken comment to the draft without sending it. Both **Cite** and **Cite & dictate** separate the quote from surrounding paragraphs and leave no extra blank lines at the end.
 - **Dictate a quote comment on Android.** Open a quote in your draft, tap the microphone in **Comment**, then tap the checkmark to review the text. Tap × to cancel. Nothing sends automatically.
 

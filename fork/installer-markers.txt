@@ -72,3 +72,4 @@ data-sidebar-project-picker
 Continuous scrolling
 subscribeThreadView
 data-skill-file
+t3-assistant-citation-draft

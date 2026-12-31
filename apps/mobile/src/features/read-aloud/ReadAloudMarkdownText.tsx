@@ -88,6 +88,7 @@ export function ReadAloudMarkdownText(
       ]
     : NO_HIGHLIGHTS;
   const onHighlightLayout = ({ highlights: rects }: HighlightLayoutEvent) => {
+    if (!highlights.length) return;
     const target = rects.at(-1);
     if (!target) return;
     container.current?.measureInWindow((_x, y, width) =>

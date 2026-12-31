@@ -420,7 +420,10 @@ import {
   PullRequestThreadDialogHost,
   RevertConfirmHost,
 } from "./chat/ChatOverlayHosts";
-import type { AssistantCitationRequest } from "./chat/AssistantCitationSource";
+import {
+  DraftCitationProvider,
+  type AssistantCitationRequest,
+} from "./chat/AssistantCitationSource";
 import { useCitedHistory } from "./chat/citationProcedure";
 import type {
   MessagesTimelineHistoryControls,
@@ -5535,7 +5538,7 @@ export default function ChatView(props: ChatViewProps) {
       checkpoints={serverProjection?.checkpoints}
       checkpointScopes={serverProjection?.checkpointScopes}
     >
-      {content}
+      <DraftCitationProvider target={composerDraftTarget}>{content}</DraftCitationProvider>
     </FileMetadataThreadProvider>
   );
 }

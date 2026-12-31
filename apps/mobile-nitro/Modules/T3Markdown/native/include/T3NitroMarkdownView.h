@@ -60,6 +60,7 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, copy, nullable) void (^onContentSizeInvalidated)(void);
 
 @property (nonatomic, readonly) NSString *citationText;
+- (void)applyCitationRanges:(NSString *)ranges color:(NSString *)color;
 @property (nonatomic, copy, nullable) NSString *citeLabel;
 @property (nonatomic, copy, nullable) NSString *dictateLabel;
 @property (nonatomic, copy, nullable) void (^onCite)(NSString *text, double start, double end, BOOL dictate);

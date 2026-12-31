@@ -14,6 +14,8 @@ import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { toServerClock } from "@t3tools/client-runtime/clock";
 import { readAloudController } from "../read-aloud/playback";
 import { ReadAloudButton } from "../read-aloud/ReadAloudButton";
+import { collectAssistantCitations, draftCitationLinks } from "@t3tools/shared/assistantCitations";
+import { useComposerDraft } from "../../state/use-composer-drafts";
 import { ReadAloudMarkdownText } from "../read-aloud/ReadAloudMarkdownText";
 import {
   markReadAloudUserScroll,
@@ -26,7 +28,10 @@ import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import { Sheet } from "../../components/ui/Sheet";
 import { ListActionRow } from "../../components/ui/ListActionRow";
 import { ListSection } from "../../components/ui/ListSection";
-import { collectMobileAssistantTextSelectors } from "../../lib/assistantCitationSelection";
+import {
+  collectMobileAssistantTextSelectors,
+  draftCitationsBySegment,
+} from "../../lib/assistantCitationSelection";
 import { Button } from "../../components/ui/Button";
 import * as Dialog from "../../components/ui/Dialog";
 import {
@@ -177,6 +182,7 @@ import { isDuoDevice } from "../../lib/device-type";
 import {
   memo,
   useCallback,
+  createContext,
   useContext,
   useEffect,
   useEffectEvent,
@@ -1560,6 +1566,28 @@ const AssistantMarkdownContent = memo(function AssistantMarkdownContent(props: {
     selectors: ReturnType<typeof collectMobileAssistantTextSelectors>;
   } | null>(null);
   if (quoteSelection !== null && quoteSelection.markdown !== liveMarkdown) setQuoteSelection(null);
+  const citations = useContext(DraftCitations);
+  const draftCitations = useMemo(
+    () =>
+      draftCitationsBySegment(
+        liveMarkdown,
+        citations.filter(
+          (c) =>
+            c.environmentId === props.environmentId &&
+            c.threadId === props.citationSource?.threadId &&
+            c.messageId === props.citationSource?.messageId,
+        ),
+        m,
+      ),
+    [
+      citations,
+      liveMarkdown,
+      m,
+      props.environmentId,
+      props.citationSource?.threadId,
+      props.citationSource?.messageId,
+    ],
+  );
   const quoteChoices = quoteSelection?.selectors ?? [];
   const cite = ({ selector }: (typeof quoteChoices)[number], dictate: boolean) => {
     if (!props.citationSource || !props.onCiteAssistantText) return;
@@ -1593,6 +1621,7 @@ const AssistantMarkdownContent = memo(function AssistantMarkdownContent(props: {
   return (
     <>
       <AssistantMarkdownBlocks
+        draftCitations={draftCitations}
         markdown={liveMarkdown}
         onCopyThought={props.onCopyThought}
         onCiteText={
@@ -1662,6 +1691,7 @@ const AssistantMarkdownContent = memo(function AssistantMarkdownContent(props: {
 
 // Folds split first, so an artifact card inside a fold stays inside it.
 function AssistantMarkdownBlocks(props: {
+  readonly draftCitations: ReturnType<typeof draftCitationsBySegment>;
   readonly markdown: string;
   readonly citationPath?: string;
   readonly onCiteText?: (text: string, path: string, dictate?: boolean) => void;
@@ -1724,6 +1754,9 @@ function AssistantMarkdownBlocks(props: {
       }
       if (segment.markdown.trim().length === 0) return null;
       const markdownProps = {
+        draftCitations: props.draftCitations?.get(
+          `${props.citationPath ?? ""}${blockIndex}:${segmentIndex}`,
+        ),
         markdown: renderCodexInlineDirectivesAsMarkdown(
           withReferenceDefinitions(segment.markdown, definitions),
         ),
@@ -6146,4 +6179,18 @@ function MessageImageGalleryScope(props: {
         ]
       : [];
   return <FilePreviewGallery value={images}>{props.children}</FilePreviewGallery>;
+}
+
+const DraftCitations = createContext<readonly AssistantCitation[]>([]);
+export function DraftCitationProvider(props: {
+  draftKey: string | null;
+  children: React.ReactNode;
+}) {
+  const draft = useComposerDraft(props.draftKey);
+  const links = draftCitationLinks(draft.text);
+  const citations = useMemo(
+    () => collectAssistantCitations(links).map((entry) => entry.citation),
+    [links],
+  );
+  return <DraftCitations value={citations}>{props.children}</DraftCitations>;
 }

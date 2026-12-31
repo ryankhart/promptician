@@ -1,4 +1,7 @@
 import { resolveSkillReads } from "@t3tools/shared/inlineSkills";
+import { composerDraftsAtom } from "../../state/composerDrafts.ts";
+import { composerDraftKey } from "../../state/threadRun.ts";
+import { DraftCitations } from "../markdown/Markdown.tsx";
 import { preferencesAtom } from "../../state/preferences.ts";
 import { useAtomValue } from "@effect/atom-react";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
@@ -60,6 +63,7 @@ import {
   assistantCitationLabel,
   assistantCitationsToPlainText,
   collectAssistantCitations,
+  draftCitationLinks,
 } from "@t3tools/shared/assistantCitations";
 import { replaceComposerContextReferences } from "@t3tools/shared/composerContextReferences";
 import { blankCodexQuestionFences } from "@t3tools/shared/codexQuestionBlocks";
@@ -161,6 +165,31 @@ function useActions(): TimelineActions {
   const actions = useContext(TimelineContext);
   if (actions === null) throw new Error("Timeline rows render inside TimelineContext");
   return actions;
+}
+
+const NO_CITATIONS: readonly AssistantCitation[] = [];
+function CitationSource(props: { messageId: MessageId; children: React.ReactNode }) {
+  const { threadRef } = useActions();
+  const links = useAtomValue(composerDraftsAtom, (drafts) =>
+    draftCitationLinks(drafts[composerDraftKey(threadRef)]?.text ?? ""),
+  );
+  const citations = useMemo(
+    () =>
+      collectAssistantCitations(links)
+        .map((entry) => entry.citation)
+        .filter(
+          (c) =>
+            c.environmentId === threadRef.environmentId &&
+            c.threadId === threadRef.threadId &&
+            c.messageId === props.messageId,
+        ),
+    [links, threadRef, props.messageId],
+  );
+  return (
+    <DraftCitations value={citations.length ? citations : NO_CITATIONS}>
+      {props.children}
+    </DraftCitations>
+  );
 }
 
 /**
@@ -989,15 +1018,17 @@ const AssistantMessage = memo(function AssistantMessage(props: {
   return (
     <View layout={props.showMeta ? ASSISTANT_OUTER_META : ASSISTANT_OUTER_COMPACT}>
       {hasText ? (
-        <MessageMarkdown
-          threadRef={threadRef}
-          workspaceRoot={workspaceRoot}
-          text={shownText}
-          streaming={message.streaming}
-          mediaSizes={message.mediaSizes}
-          onCite={onCite}
-          reply={message.projectedItem}
-        />
+        <CitationSource messageId={message.id}>
+          <MessageMarkdown
+            threadRef={threadRef}
+            workspaceRoot={workspaceRoot}
+            text={shownText}
+            streaming={message.streaming}
+            mediaSizes={message.mediaSizes}
+            onCite={onCite}
+            reply={message.projectedItem}
+          />
+        </CitationSource>
       ) : null}
       {attachments.map((attachment) =>
         isImageAttachment(attachment) ? (
@@ -1920,12 +1951,14 @@ function ProposedPlan(props: { readonly planId: string; readonly markdown: strin
             </Pressable>
           ) : null}
         </View>
-        <MessageMarkdown
-          threadRef={threadRef}
-          workspaceRoot={workspaceRoot}
-          onCite={onCite}
-          text={stripDisplayedPlanMarkdown(props.markdown)}
-        />
+        <CitationSource messageId={MessageId.make(props.planId)}>
+          <MessageMarkdown
+            threadRef={threadRef}
+            workspaceRoot={workspaceRoot}
+            onCite={onCite}
+            text={stripDisplayedPlanMarkdown(props.markdown)}
+          />
+        </CitationSource>
         <View layout={{ flexDirection: "row" }}>
           <Button
             label={saving ? m(msg("Saving...")) : m(msg("Save to workspace"))}
@@ -2184,12 +2217,14 @@ function SentMessageEntry(props: { readonly itemId: string; readonly text: strin
   const hasText = props.text.trim().length > 0;
   return (
     <View layout={SENT_MESSAGE_OUTER}>
-      <MessageMarkdown
-        threadRef={threadRef}
-        workspaceRoot={workspaceRoot}
-        onCite={onCite}
-        text={props.text}
-      />
+      <CitationSource messageId={MessageId.make(props.itemId)}>
+        <MessageMarkdown
+          threadRef={threadRef}
+          workspaceRoot={workspaceRoot}
+          onCite={onCite}
+          text={props.text}
+        />
+      </CitationSource>
       {hasText ? (
         <View layout={ASSISTANT_META_LAYOUT}>
           <CopyButton text={props.text} size={30} />

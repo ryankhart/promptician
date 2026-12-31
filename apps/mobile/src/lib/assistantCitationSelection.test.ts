@@ -1,5 +1,8 @@
 import { expect, it } from "vite-plus/test";
-import { collectMobileAssistantTextSelectors } from "./assistantCitationSelection";
+import {
+  collectMobileAssistantTextSelectors,
+  draftCitationsBySegment,
+} from "./assistantCitationSelection";
 import {
   findAssistantCitationText,
   serializeAssistantCitation,
@@ -81,4 +84,13 @@ it("offers distinct source choices within a block and maps recursive folds witho
       });
     }
   }
+});
+
+it("marks only the quoted occurrence across a details fold", () => {
+  const markdown =
+    "first quote here\n\n<details><summary>More</summary>\n\nsecond quote here\n\n</details>";
+  const [choice] = collectMobileAssistantTextSelectors(markdown, "1/0:0", "quote");
+  const segments = draftCitationsBySegment(markdown, [choice!.selector]);
+  expect(Array.from(segments!.keys())).toEqual(["1/0:0"]);
+  expect(segments!.get("1/0:0")![0]?.text).toBe("quote");
 });

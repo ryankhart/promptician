@@ -270,7 +270,7 @@ import {
 import { ComposerPopoverHost } from "./ComposerPopoverHost";
 import { ReadAloudOwner } from "../talk-mode/talkSpeech";
 import { useTalkAnswer } from "../talk-mode/talkModeRuntime";
-import { ThreadFeed, type ThreadFeedHistoryControls } from "./ThreadFeed";
+import { DraftCitationProvider, ThreadFeed, type ThreadFeedHistoryControls } from "./ThreadFeed";
 import { WorkspaceMutationIdProvider } from "./WorkspaceMutationIdProvider";
 import { useThreadHasSubagents, useThreadTurnSubagents } from "./ThreadAgentsSheet";
 import { ComposerQueuedEditBanner } from "./ComposerQueuedEdit";
@@ -2183,14 +2183,16 @@ function ThreadDetailBody(
               <ReadAloudOwner ownerKey={selectedThreadKey}>
                 <ColumnWidth width={columnWidth}>
                   <McpServerIconsProvider environmentId={props.environmentId}>
-                    {props.selectedThreadFeed !== undefined ? (
-                      <ThreadFeed {...feedProps} feed={props.selectedThreadFeed} />
-                    ) : (
-                      <ThreadTimelineFeed
-                        {...feedProps}
-                        pendingCreationMessage={props.pendingCreationMessage ?? null}
-                      />
-                    )}
+                    <DraftCitationProvider draftKey={props.composerDraftKey}>
+                      {props.selectedThreadFeed !== undefined ? (
+                        <ThreadFeed {...feedProps} feed={props.selectedThreadFeed} />
+                      ) : (
+                        <ThreadTimelineFeed
+                          {...feedProps}
+                          pendingCreationMessage={props.pendingCreationMessage ?? null}
+                        />
+                      )}
+                    </DraftCitationProvider>
                   </McpServerIconsProvider>
                 </ColumnWidth>
               </ReadAloudOwner>

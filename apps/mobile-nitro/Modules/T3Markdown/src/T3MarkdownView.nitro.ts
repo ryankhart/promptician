@@ -42,6 +42,7 @@ export declare class T3MarkdownView extends View {
   /** An item of a link's own long-press menu (`linkMenusJson`) was chosen. */
   setOnLinkMenuAction(listener?: (url: string, id: string) => void): void;
   citationText(): string;
+  setCitationHighlights(ranges: string, color: string): void;
   setOnCite(
     label: string,
     dictateLabel: string,

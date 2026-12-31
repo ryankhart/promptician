@@ -166,6 +166,15 @@ private constructor(
 
   override fun citationText(): String = container.citationText()
 
+  override fun setCitationHighlights(ranges: String, color: String) {
+    val tint = parseCssColor(color) ?: return container.markCitations(emptyList(), Color.TRANSPARENT)
+    val entries = JSONArray(ranges)
+    container.markCitations(List(entries.length()) { i ->
+      val pair = entries.getJSONArray(i)
+      pair.getInt(0) until pair.getInt(1)
+    }, tint)
+  }
+
   override fun setOnCite(label: String, dictateLabel: String, listener: Callback<(text: String, start: Double, end: Double, dictate: Boolean) -> Unit>?) {
     container.callbacks.citeLabel = label
     container.callbacks.dictateLabel = dictateLabel
@@ -2579,6 +2588,7 @@ internal class MarkdownTextView(context: Context) : ViewGroup(context) {
 
   fun bind(segment: TextSegment, style: MarkdownStyle, callbacks: MarkdownCallbacks) {
     this.callbacks = callbacks
+    citationMarks = emptyList()
     this.segment = segment
     this.boundStyle = style
     this.renderedLayout = null
@@ -2590,6 +2600,7 @@ internal class MarkdownTextView(context: Context) : ViewGroup(context) {
   fun unbind() {
     removeCallbacks(linkLongPress)
     callbacks = null
+    citationMarks = emptyList()
     segment = null
     boundStyle = null
     renderedLayout = null
@@ -2640,8 +2651,24 @@ internal class MarkdownTextView(context: Context) : ViewGroup(context) {
     if (childCount > used) removeViewsInLayout(used, childCount - used)
   }
 
+  var citationMarks: List<IntRange> = emptyList()
+  var citationTint = 0
+  private val citationPaint by lazy { Paint(Paint.ANTI_ALIAS_FLAG).apply { pathEffect = android.graphics.CornerPathEffect(3f * resources.displayMetrics.density) } }
+  private val citationPath by lazy { Path() }
+
   override fun onDraw(canvas: Canvas) {
-    if (!covered) renderedLayout?.draw(canvas)
+    if (covered) return
+    val layout = renderedLayout ?: return
+    if (citationMarks.isNotEmpty()) {
+      val paint = citationPaint.apply { color = citationTint; alpha = 56 }
+      val path = citationPath
+      for (range in citationMarks) {
+        if (range.last >= layout.text.length) continue
+        layout.getSelectionPath(range.first, range.last + 1, path)
+        canvas.drawPath(path, paint)
+      }
+    }
+    layout.draw(canvas)
   }
 
   override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {

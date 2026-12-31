@@ -4,6 +4,8 @@ import { EnvironmentId, MessageId, ThreadId } from "@t3tools/contracts/baseSchem
 import {
   assistantCitationsToPlainText,
   collectAssistantCitations,
+  draftCitationLinks,
+  draftCitationRanges,
   expandAssistantCitationsForProvider,
   formatAssistantCitationHref,
   parseAssistantCitationHref,
@@ -149,4 +151,19 @@ describe("assistant citation references", () => {
       `${citation.text}${second.text}\n${citation.text}`,
     );
   });
+});
+
+it("keeps only still-cited spans in the original rendered text", () => {
+  const text = "go now, go  now please";
+  const first = { ...citation, text: "go now", prefix: "go now, ", suffix: " please" };
+  const second = { ...citation, text: "now please", prefix: "go now, go ", suffix: "" };
+  const links = [first, second].map(serializeAssistantCitation);
+  const marks = (prompt: string) =>
+    draftCitationRanges(
+      text,
+      collectAssistantCitations(draftCitationLinks(prompt)).map((item) => item.citation),
+    );
+  expect(marks(links.join(" my comment "))).toEqual([{ start: 8, end: text.length }]);
+  expect(marks(links[0]!)).toEqual([{ start: 8, end: 15 }]);
+  expect(marks("go now")).toEqual([]);
 });

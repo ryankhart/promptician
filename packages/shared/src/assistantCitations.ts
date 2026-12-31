@@ -250,3 +250,42 @@ export function findAssistantCitationText(
 
   return match ?? (quoteCount === 1 ? onlyQuote : null);
 }
+
+function rawTextOffset(text: string, normalizedOffset: number): number {
+  let offset = 0;
+  for (const match of text.matchAll(/\s+|\S+/g)) {
+    const whitespace = /\s/.test(match[0][0]!);
+    const length = whitespace ? 1 : match[0].length;
+    if (normalizedOffset <= offset + length) {
+      return (
+        match.index +
+        (whitespace && normalizedOffset > offset ? match[0].length : normalizedOffset - offset)
+      );
+    }
+    offset += length;
+  }
+  return text.length;
+}
+
+export function findAssistantCitationOffsets(text: string, selector: AssistantTextSelector) {
+  const match = findAssistantCitationText(text, selector);
+  return match && { start: rawTextOffset(text, match.start), end: rawTextOffset(text, match.end) };
+}
+
+// Keep draft subscriptions stable when only the surrounding prose changes.
+export function draftCitationLinks(prompt: string) {
+  return prompt.includes(CITATION_PROTOCOL) ? (prompt.match(CITATION_LINK)?.join("\n") ?? "") : "";
+}
+
+export function draftCitationRanges(text: string, citations: readonly AssistantTextSelector[]) {
+  const ranges = citations
+    .flatMap((c) => findAssistantCitationOffsets(text, c) ?? [])
+    .sort((a, b) => a.start - b.start);
+  const merged: { start: number; end: number }[] = [];
+  for (const range of ranges) {
+    const last = merged.at(-1);
+    if (last && range.start <= last.end) last.end = Math.max(last.end, range.end);
+    else merged.push(range);
+  }
+  return merged;
+}

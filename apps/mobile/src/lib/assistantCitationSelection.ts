@@ -1,6 +1,10 @@
 import { type M, mSource } from "gt-react-native";
 import { markdownMathRanges } from "@t3tools/shared/markdownMath";
-import { createAssistantTextSelector } from "@t3tools/shared/assistantCitations";
+import {
+  findAssistantCitationOffsets,
+  createAssistantTextSelector,
+  type AssistantTextSelector,
+} from "@t3tools/shared/assistantCitations";
 import {
   splitCodexArtifactTemplateMarkdown,
   renderCodexInlineDirectivesAsMarkdown,
@@ -126,4 +130,36 @@ export function collectMobileAssistantTextSelectors(
     const selector = createAssistantTextSelector(fullText, start, start + quote.length);
     return selector ? [{ selector: { ...selector, text }, index, count: matches.length }] : [];
   });
+}
+
+export function draftCitationsBySegment(
+  markdown: string,
+  citations: readonly AssistantTextSelector[],
+  m: M = mSource,
+) {
+  if (!citations.length) return undefined;
+  const segments = citationSegments(markdown, undefined, undefined, m).filter((segment) =>
+    segment.text.trim(),
+  );
+  const byPath = new Map<string, AssistantTextSelector[]>();
+  const rendered = segments.map((segment) => segment.text).join("\n");
+  for (const citation of citations) {
+    const range = findAssistantCitationOffsets(rendered, citation);
+    if (!range) continue;
+    let offset = 0;
+    for (const segment of segments) {
+      const end = offset + segment.text.length;
+      if (range.start < end && range.end > offset) {
+        const selector = createAssistantTextSelector(
+          segment.text,
+          Math.max(0, range.start - offset),
+          Math.min(segment.text.length, range.end - offset),
+        );
+        if (selector) byPath.set(segment.path, [...(byPath.get(segment.path) ?? []), selector]);
+        if (range.end <= end) break;
+      }
+      offset = end + 1;
+    }
+  }
+  return byPath;
 }

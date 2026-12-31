@@ -2,7 +2,10 @@ import { Platform } from "react-native";
 import { useState } from "react";
 import { useGT } from "gt-react-native";
 import type { AssistantCitation } from "@t3tools/contracts/assistantCitations";
-import { parseAssistantCitationHref } from "@t3tools/shared/assistantCitations";
+import {
+  draftCitationRanges,
+  parseAssistantCitationHref,
+} from "@t3tools/shared/assistantCitations";
 import { AssistantCitationSheet } from "../components/AssistantCitationSheet";
 import { copyTextWithHaptic } from "../lib/copyTextWithHaptic";
 import type { SelectableMarkdownTextProps } from "./SelectableMarkdownText.types";
@@ -27,6 +30,9 @@ export function SelectableMarkdownText(props: SelectableMarkdownTextProps) {
   const gt = useGT();
   const hasCitations = props.markdown.includes("t3-citation:");
   const theme = useUniwindTheme();
+  const [shown, setShown] = useState("");
+  const hasDraft = Boolean(props.draftCitations?.length);
+  const merged = hasDraft && shown ? draftCitationRanges(shown, props.draftCitations ?? []) : [];
   const selectionColor = themeColorWithAlpha(theme["--color-focus"], 0.32);
   const selectionHandleColor = theme["--color-focus"];
   const textStyle =
@@ -38,6 +44,26 @@ export function SelectableMarkdownText(props: SelectableMarkdownTextProps) {
       <MobileEnrichedMarkdownText
         {...props}
         textStyle={textStyle}
+        onRenderedTextChange={
+          hasDraft || props.onRenderedTextChange
+            ? (event) => {
+                setShown(event.text);
+                props.onRenderedTextChange?.(event);
+              }
+            : undefined
+        }
+        highlights={
+          merged.length
+            ? [
+                ...merged.map((range) => ({
+                  ...range,
+                  color: themeColorWithAlpha(theme["--color-focus"], 0.22),
+                  borderRadius: 3,
+                })),
+                ...(props.highlights ?? []),
+              ]
+            : props.highlights
+        }
         onLinkPress={
           hasCitations
             ? (href) => {

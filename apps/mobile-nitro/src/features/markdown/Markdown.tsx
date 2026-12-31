@@ -1,6 +1,17 @@
 import { msg } from "gt-i18n";
 import { T3MarkdownView } from "app-t3markdown";
-import { memo, type ReactNode, useCallback, useLayoutEffect, useState } from "react";
+import type { AssistantCitation } from "@t3tools/contracts/assistantCitations";
+import { draftCitationRanges } from "@t3tools/shared/assistantCitations";
+import { flattenThemeColor } from "@t3tools/shared/mobileTheme";
+import {
+  createContext,
+  useContext,
+  memo,
+  type ReactNode,
+  useCallback,
+  useLayoutEffect,
+  useState,
+} from "react";
 import { Platform } from "nitro-ui-core";
 import { registerView, type SharedViewProps, View, viewPropsSetters } from "nitro-ui-renderer";
 
@@ -174,7 +185,8 @@ export interface MarkdownProps {
 const PARTS_LAYOUT = { gap: 8, alignItems: "stretch" } as const;
 const IMAGE_PART_LAYOUT = { alignItems: "flex-start" } as const;
 
-/** Markdown drawn by the enriched-markdown renderer, the one the React Native app uses. */
+export const DraftCitations = createContext<readonly AssistantCitation[]>([]);
+
 /**
  * What the text parts of one split message share for Cite. One object for the
  * life of the message, read when the user cites, so a new delta or a new `onCite`
@@ -195,6 +207,41 @@ export const Markdown = memo(function Markdown(props: MarkdownProps) {
     group.parts = parts ?? [];
     group.cite = cite;
   }, [group, parts, cite]);
+  const citations = useContext(DraftCitations);
+  const theme = useTheme();
+  useLayoutEffect(() => {
+    if (!citations.length) return;
+    const color = flattenThemeColor(
+      theme.variables["--color-focus"],
+      theme.variables["--color-screen"],
+    );
+    const views = Array.from(group.views).sort(([a], [b]) => a - b);
+    let text = "";
+    const blocks = views.map(([, view]) => {
+      const shown = view.citationText();
+      if (text && shown) text += "\n";
+      const start = text.length;
+      text += shown;
+      return { view, start, end: text.length };
+    });
+    const ranges = draftCitationRanges(text, citations);
+    let next = 0;
+    for (const { view, start, end } of blocks) {
+      const local: number[][] = [];
+      while (next < ranges.length && ranges[next]!.start < end) {
+        const range = ranges[next]!;
+        const left = Math.max(start, range.start);
+        const right = Math.min(end, range.end);
+        if (left < right) local.push([left - start, right - start]);
+        if (range.end > end) break;
+        next++;
+      }
+      view.setCitationHighlights(JSON.stringify(local), color);
+    }
+    return () => {
+      for (const [, view] of views) view.setCitationHighlights("[]", color);
+    };
+  }, [group, parts, citations, theme, props.text, cite]);
   if (parts === null || parts.length === 1) {
     const only = parts?.[0];
     return only?.kind === "image" ? (
@@ -206,6 +253,7 @@ export const Markdown = memo(function Markdown(props: MarkdownProps) {
         streaming={props.streaming}
         onLinkPress={props.onLinkPress}
         linkMenusJson={props.linkMenusJson}
+        citationGroup={citations.length ? group : undefined}
         onCite={props.onCite}
         onLinkMenuAction={props.onLinkMenuAction}
         linksJson={props.linksJson}
@@ -218,7 +266,7 @@ export const Markdown = memo(function Markdown(props: MarkdownProps) {
       />
     );
   }
-  const citationGroup = props.onCite ? group : undefined;
+  const citationGroup = props.onCite || citations.length ? group : undefined;
   let imageIndex = 0;
   return (
     <View layout={PARTS_LAYOUT}>
@@ -236,6 +284,7 @@ export const Markdown = memo(function Markdown(props: MarkdownProps) {
             onLinkPress={props.onLinkPress}
             linkMenusJson={props.linkMenusJson}
             citationGroup={citationGroup}
+            citeAcrossParts={Boolean(props.onCite)}
             partIndex={index}
             onLinkMenuAction={props.onLinkMenuAction}
             linksJson={props.linksJson}
@@ -260,6 +309,7 @@ const MarkdownText = memo(function MarkdownText(props: {
   readonly linkMenusJson?: string | undefined;
   /** Set on the text parts of a split message, which cite across their siblings. */
   readonly citationGroup?: CitationGroup | undefined;
+  readonly citeAcrossParts?: boolean;
   readonly partIndex?: number | undefined;
   readonly onCite?: MarkdownProps["onCite"];
   readonly onLinkMenuAction?: ((url: string, id: string) => void) | undefined;
@@ -286,6 +336,7 @@ const MarkdownText = memo(function MarkdownText(props: {
   const linksJson = joinLinksJson(props.linksJson ?? "", fileLinks);
   const {
     citationGroup,
+    citeAcrossParts,
     partIndex = 0,
     onCite,
     onLinkPress,
@@ -297,20 +348,25 @@ const MarkdownText = memo(function MarkdownText(props: {
   const imagePress = onImagePress ?? onLinkPress;
   const bind = useCallback(
     (view: T3MarkdownView | null) => {
-      if (view === null) return;
+      if (view === null) {
+        citationGroup?.views.delete(partIndex);
+        return;
+      }
       citationGroup?.views.set(partIndex, view);
-      const cite = citationGroup
-        ? (text: string, start: number, end: number, dictate: boolean) => {
-            const range = markdownCitationRange(
-              citationGroup.parts,
-              partIndex,
-              (i) => (i === partIndex ? text : (citationGroup.views.get(i)?.citationText() ?? "")),
-              start,
-              end,
-            );
-            citationGroup.cite?.(range.text, range.start, range.end, dictate);
-          }
-        : onCite;
+      const cite =
+        citationGroup && citeAcrossParts
+          ? (text: string, start: number, end: number, dictate: boolean) => {
+              const range = markdownCitationRange(
+                citationGroup.parts,
+                partIndex,
+                (i) =>
+                  i === partIndex ? text : (citationGroup.views.get(i)?.citationText() ?? ""),
+                start,
+                end,
+              );
+              citationGroup.cite?.(range.text, range.start, range.end, dictate);
+            }
+          : onCite;
       if (cite)
         view.setOnCite(
           m(msg({ context: "verb, quote selected text" })`Cite`),
@@ -344,6 +400,7 @@ const MarkdownText = memo(function MarkdownText(props: {
     },
     [
       citationGroup,
+      citeAcrossParts,
       partIndex,
       m,
       onCite,

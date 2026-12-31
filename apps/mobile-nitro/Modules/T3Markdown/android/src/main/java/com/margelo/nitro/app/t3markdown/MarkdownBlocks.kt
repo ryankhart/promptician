@@ -218,7 +218,7 @@ internal class TableGrid(
 internal class ListMarkerSpan
 
 // Inline code has padding for its background. Images occupy one replacement character.
-private fun CharSequence.plainText(includeImageAlt: Boolean, selection: TextView? = null): CharSequence {
+private fun CharSequence.plainText(includeImageAlt: Boolean, selection: TextView? = null, removed: MutableList<IntRange>? = null): CharSequence {
   if (this !is Spanned) return this
   val images = getSpans(0, length, MarkdownImageSpan::class.java)
   val codes = getSpans(0, length, BackgroundColorSpan::class.java)
@@ -226,16 +226,22 @@ private fun CharSequence.plainText(includeImageAlt: Boolean, selection: TextView
   if (images.isEmpty() && codes.isEmpty() && markers.isEmpty()) return this
   val label = SpannableStringBuilder(this)
   if (selection != null) Selection.setSelection(label, selection.selectionStart, selection.selectionEnd)
-  for (marker in markers) label.delete(label.getSpanStart(marker), label.getSpanEnd(marker))
+  fun remove(start: Int, end: Int) {
+    removed?.add(start until end)
+    label.delete(start, end)
+  }
+  for (marker in markers) remove(label.getSpanStart(marker), label.getSpanEnd(marker))
   for (image in images) {
     val alt = if (includeImageAlt) image.alt.trim().ifEmpty { "image" } else ""
-    label.replace(label.getSpanStart(image), label.getSpanEnd(image), alt)
+    if (alt.isEmpty()) remove(label.getSpanStart(image), label.getSpanEnd(image))
+    else label.replace(label.getSpanStart(image), label.getSpanEnd(image), alt)
   }
   for (code in codes) {
     val start = label.getSpanStart(code)
     val end = label.getSpanEnd(code)
     if (end - start >= 2 && label[start] == ' ' && label[end - 1] == ' ') {
-      label.delete(end - 1, end).delete(start, start + 1)
+      remove(end - 1, end)
+      remove(start, start + 1)
     }
   }
   return label
@@ -881,17 +887,54 @@ internal class MarkdownContainerView(context: Context) : ViewGroup(context) {
     callbacks.onTextLongClick = ::beginSelection
   }
 
-  fun citationText(selected: View? = null, selection: TextView? = null, onRange: (Int, Int) -> Unit = { _, _ -> }): String = buildString {
+  private var citationRanges: List<IntRange> = emptyList()
+  private var citationColor = 0
+  private val markedBlocks = mutableSetOf<Int>()
+  private val blockTint = Paint()
+
+  fun markCitations(ranges: List<IntRange>, tint: Int) {
+    citationRanges = ranges
+    citationColor = tint
+    markedBlocks.clear()
+    blockTint.color = tint
+    blockTint.alpha = 56
+    citationText(mark = { index, offset, part, removed ->
+      val leaf = getChildAt(index) as? MarkdownTextView
+      if (leaf != null) {
+        leaf.citationMarks = ranges.mapNotNull { range ->
+          var start = maxOf(0, range.first - offset)
+          var end = minOf(part.length, range.last + 1 - offset)
+          if (start >= end) return@mapNotNull null
+          // Undo plainText edits in reverse. Padding exactly at either edge stays outside.
+          for (cut in removed.asReversed()) {
+            val size = cut.last - cut.first + 1
+            if (start >= cut.first) start += size
+            if (end > cut.first) end += size
+          }
+          start until end
+        }
+        leaf.citationTint = tint
+        leaf.invalidate()
+      } else if (ranges.any { it.first < offset + part.length && it.last >= offset }) {
+        markedBlocks.add(index)
+      }
+    })
+    invalidate()
+  }
+
+  fun citationText(mark: ((Int, Int, CharSequence, List<IntRange>) -> Unit)? = null, selected: View? = null, selection: TextView? = null, onRange: (Int, Int) -> Unit = { _, _ -> }): String = buildString {
     segments.forEachIndexed { index, segment ->
       val active = if (selected != null && getChildAt(index) === selected) selection else null
+      val removed = if (mark != null) mutableListOf<IntRange>() else null
       val part = when (segment) {
-        is TextSegment -> segment.text.plainText(includeImageAlt = false, selection = active)
+        is TextSegment -> segment.text.plainText(includeImageAlt = false, selection = active, removed = removed)
         is MathSegment -> segment.formula.source
         is CodeSegment -> segment.code
         is TableSegment -> segment.citationText()
       }
       if (part.isEmpty()) return@forEachIndexed
       if (isNotEmpty()) append('\n')
+      mark?.invoke(index, length, part, removed.orEmpty())
       if (active != null) {
         val start = Selection.getSelectionStart(part).takeIf { it >= 0 } ?: active.selectionStart
         val end = Selection.getSelectionEnd(part).takeIf { it >= 0 } ?: active.selectionEnd
@@ -981,7 +1024,7 @@ internal class MarkdownContainerView(context: Context) : ViewGroup(context) {
               if (view.hasSelection()) {
                 var start = -1
                 var end = -1
-                val text = citationText(host, view) { from, to ->
+                val text = citationText(selected = host, selection = view) { from, to ->
                   start = from
                   end = to
                 }
@@ -1083,6 +1126,7 @@ internal class MarkdownContainerView(context: Context) : ViewGroup(context) {
     }
     for (stale in childCount - 1 downTo next.size) recycle(stale)
     shownDocument = document
+    if (citationRanges.isNotEmpty()) markCitations(citationRanges, citationColor)
     barPaint.color = style.blockquoteBorder
     invalidateMeasureCache()
     requestLayout()
@@ -1211,6 +1255,7 @@ internal class MarkdownContainerView(context: Context) : ViewGroup(context) {
     for (index in segments.indices) {
       val segment = segments[index]
       val child = getChildAt(index) ?: continue
+      if (index in markedBlocks) canvas.drawRoundRect(child.left.toFloat(), child.top.toFloat(), child.right.toFloat(), child.bottom.toFloat(), 3f, 3f, blockTint)
       for (level in 0 until max(segment.barsAbove, segment.quoteDepth)) {
         val top = if (level < segment.barsAbove) child.top - segment.marginTop else child.top
         val bottom = if (level < segment.quoteDepth) child.bottom else child.top

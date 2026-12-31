@@ -8,7 +8,7 @@ export {
 } from "@t3tools/shared/assistantCitations";
 import {
   createAssistantTextSelector,
-  findAssistantCitationText,
+  findAssistantCitationOffsets,
   splitsSurrogatePair,
   type AssistantTextSelector,
 } from "@t3tools/shared/assistantCitations";
@@ -192,33 +192,16 @@ export function captureAssistantMessageOpening(
   return createAssistantTextSelector(text, rawStart, rawEnd);
 }
 
-function rawTextOffset(text: string, normalizedOffset: number): number {
-  let offset = 0;
-  for (const match of text.matchAll(/\s+|\S+/g)) {
-    const whitespace = /\s/.test(match[0][0]!);
-    const length = whitespace ? 1 : match[0].length;
-    if (normalizedOffset <= offset + length) {
-      return (
-        match.index +
-        (whitespace && normalizedOffset > offset ? match[0].length : normalizedOffset - offset)
-      );
-    }
-    offset += length;
-  }
-  return text.length;
-}
-
 export function resolveAssistantCitationRange(
   root: HTMLElement,
   selector: AssistantTextSelector,
 ): Range | null {
   if (excludedAncestor(root) !== null) return null;
   const stream = readAssistantText(root);
-  const match = findAssistantCitationText(stream.text, selector);
+  const match = findAssistantCitationOffsets(stream.text, selector);
   if (match === null) return null;
 
-  const start = rawTextOffset(stream.text, match.start);
-  const end = rawTextOffset(stream.text, match.end);
+  const { start, end } = match;
   const first = stream.chunks.find((chunk) => chunk.end > start);
   const last = stream.chunks.findLast((chunk) => chunk.start < end);
   if (first === undefined || last === undefined) return null;

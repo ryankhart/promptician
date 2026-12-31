@@ -517,6 +517,8 @@ static const NSUInteger kT3BlockViewPoolLimit = 3;
   ENRMDynamicBlockProps *_dynamicBlockProps;
   ENRMLinkContextMenus *_linkMenus;
   ENRMSegmentViewRegistry *_registry;
+  NSArray<NSArray<NSNumber *> *> *_citationRanges;
+  CAShapeLayer *_citationLayer;
   NSMutableArray<UIView *> *_segmentViews;
   NSMutableArray<NSNumber *> *_segmentSignatures;
   ENRMCodeBlockSegment *_pendingCodeBlockSegment;
@@ -1405,8 +1407,90 @@ static void T3AppendCitationText(NSArray<UIView *> *views, NSMutableString *text
   }
 }
 
+- (void)applyCitationRanges:(NSString *)ranges color:(NSString *)color
+{
+  _citationRanges = [NSJSONSerialization JSONObjectWithData:[ranges dataUsingEncoding:NSUTF8StringEncoding] options:0 error:nil];
+  if (!_citationRanges.count) {
+    [_citationLayer removeFromSuperlayer];
+    _citationLayer = nil;
+    return;
+  }
+  if (!_citationLayer) {
+    _citationLayer = [CAShapeLayer layer];
+    [self.layer insertSublayer:_citationLayer atIndex:0];
+  }
+  _citationLayer.fillColor = [T3ColorFromHex(color) colorWithAlphaComponent:0.22].CGColor;
+  [self setNeedsLayout];
+}
+
+// Invert the same expansion used by Cite. Include a pill touched by the range, but skip adjacent icons.
+static NSUInteger T3StorageOffset(NSAttributedString *text, NSUInteger target, BOOL end)
+{
+  NSUInteger low = 0, high = text.length;
+  while (low < high) {
+    NSUInteger mid = low + (high - low + (end ? 0 : 1)) / 2;
+    NSRange caret = NSMakeRange(mid, 0);
+    ENRMAttributedStringByExpandingLinkPills(text, &caret);
+    if (end) {
+      if (caret.location < target) low = mid + 1;
+      else high = mid;
+    } else {
+      if (caret.location > target) high = mid - 1;
+      else low = mid;
+    }
+  }
+  return low;
+}
+
+- (void)appendCitationRects:(NSArray<UIView *> *)views offset:(NSUInteger *)offset path:(UIBezierPath *)path
+{
+  for (UIView *view in views) {
+    if ([view isKindOfClass:[ENRMBlockquoteContainerView class]]) {
+      [self appendCitationRects:((ENRMBlockquoteContainerView *)view).segmentViews offset:offset path:path];
+      continue;
+    }
+    NSMutableString *part = [NSMutableString string];
+    T3AppendCitationText(@[view], part, nil, NULL);
+    if (!part.length) continue;
+    if (*offset) (*offset)++;
+    NSRange block = NSMakeRange(*offset, part.length);
+    *offset += part.length;
+    if (![view isKindOfClass:[EnrichedMarkdownInternalText class]]) {
+      for (NSArray<NSNumber *> *pair in _citationRanges) {
+        if (pair.firstObject.unsignedIntegerValue < NSMaxRange(block) && pair.lastObject.unsignedIntegerValue > block.location) {
+          [path appendPath:[UIBezierPath bezierPathWithRoundedRect:view.frame cornerRadius:3]];
+          break;
+        }
+      }
+      continue;
+    }
+    UITextView *leaf = ((EnrichedMarkdownInternalText *)view).textView;
+    BOOL hasAttachments = [leaf.attributedText.string containsString:@"\uFFFC"];
+    for (NSArray<NSNumber *> *pair in _citationRanges) {
+      NSUInteger start = pair.firstObject.unsignedIntegerValue;
+      NSRange match = NSIntersectionRange(block, NSMakeRange(start, pair.lastObject.unsignedIntegerValue - start));
+      if (!match.length) continue;
+      NSUInteger left = match.location - block.location, right = left + match.length;
+      if (hasAttachments) {
+        left = T3StorageOffset(leaf.attributedText, left, NO);
+        right = T3StorageOffset(leaf.attributedText, right, YES);
+      }
+      UITextPosition *from = [leaf positionFromPosition:leaf.beginningOfDocument offset:left];
+      UITextPosition *to = [leaf positionFromPosition:leaf.beginningOfDocument offset:right];
+      if (!from || !to) continue;
+      UITextRange *range = [leaf textRangeFromPosition:from toPosition:to];
+      if (!range) continue;
+      for (UITextSelectionRect *selection in [leaf selectionRectsForRange:range]) {
+        CGRect rect = [leaf convertRect:selection.rect toView:self];
+        if (!CGRectIsEmpty(rect)) [path appendPath:[UIBezierPath bezierPathWithRoundedRect:rect cornerRadius:3]];
+      }
+    }
+  }
+}
+
 - (NSString *)citationText
 {
+  [self renderIfNeeded];
   NSMutableString *text = [NSMutableString string];
   T3AppendCitationText(_segmentViews, text, nil, NULL);
   return text;
@@ -2032,6 +2116,12 @@ static void T3AppendCitationText(NSArray<UIView *> *views, NSMutableString *text
         [self updateDrawnSegments];
       }
     }
+  }
+  if (_citationLayer) {
+    UIBezierPath *path = [UIBezierPath bezierPath];
+    NSUInteger offset = 0;
+    [self appendCitationRects:_segmentViews offset:&offset path:path];
+    _citationLayer.path = path.CGPath;
   }
 }
 

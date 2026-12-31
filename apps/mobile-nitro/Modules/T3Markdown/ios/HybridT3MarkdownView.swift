@@ -123,6 +123,10 @@ final class HybridT3MarkdownView: HybridT3MarkdownViewSpec {
     view.citationText
   }
 
+  func setCitationHighlights(ranges: String, color: String) throws {
+    view.applyCitationRanges(ranges, color: color)
+  }
+
   func setOnCite(label: String, dictateLabel: String, listener: (any Callback<(String, Double, Double, Bool), Void>)?) throws {
     view.citeLabel = label
     view.dictateLabel = dictateLabel
