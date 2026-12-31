@@ -37,6 +37,8 @@ Pause while typing a message and grey text after the cursor suggests how to fini
 
 ### Answer questions while reading earlier messages
 
+Selecting an answer by click, tap or number key keeps it editable. Use the composer to advance or submit when you’re ready.
+
 On desktop and Android, the agent's question scrolls with the chat. Once it's out of view, tap **Answer** to open it where you're reading. Scroll the conversation again to minimize it. Your choices and draft answer stay with the question.
 
 On mobile, long answers wrap so the checkmark stays visible at the end of the row. On Android, scroll to the end of a long question to see the full **Submit answers** button below the custom answer field.
