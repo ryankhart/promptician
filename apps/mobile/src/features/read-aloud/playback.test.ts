@@ -9,6 +9,10 @@ import { File } from "expo-file-system";
 import { acquireAudioSession, releaseAudioSession } from "../../lib/audioSession";
 import { readAloudController } from "./playback";
 
+vi.mock("expo-sqlite/kv-store", () => ({
+  Storage: { getItemSync: () => null, setItemSync: vi.fn() },
+}));
+
 vi.mock("react-native", () => ({
   AppState: {
     get currentState() {

@@ -1,3 +1,4 @@
+import { visibleNarration } from "@t3tools/client-runtime/read-aloud";
 import { resolveSkillReads } from "@t3tools/shared/inlineSkills";
 import { SkillChipIcon, skillInstructionsOpener } from "./SkillInlineText";
 import type { ProviderMentionSkill } from "@t3tools/client-runtime/providerSkills";
@@ -865,7 +866,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
             const markdown = readableText(messageId);
             if (markdown === null) return;
             const id = `${routeThreadKey}:${messageId}`;
-            const from = readAloudSourceAt(id, markdown, node, offset);
+            const from = readAloudSourceAt(id, visibleNarration(markdown), node, offset);
             void readAloudController
               .start(id, markdown, readAloudSettings, from ?? undefined, from !== null, undefined, {
                 windowsDrivePaths,

@@ -1,3 +1,4 @@
+import { observeResize } from "~/lib/observeResize";
 import { READ_ALOUD_SPEEDS } from "@t3tools/contracts/readAloud";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { useGT } from "gt-react";
@@ -51,6 +52,7 @@ export function ReadAloudBar() {
   return (
     <ComposerBanner.Attachment className="transition-opacity duration-150 ease-out starting:opacity-0 motion-reduce:transition-none">
       <ComposerBanner.Root role="toolbar" aria-label={gt`Read aloud`}>
+        <NarrationBar />
         <ComposerBanner.Row>
           <ComposerBanner.Content className="gap-1.5">
             <BarButton
@@ -126,6 +128,117 @@ export function ReadAloudBar() {
   );
 }
 
+function NarrationBar() {
+  const gt = useGT();
+  const narration = useSyncExternalStore(
+    readAloudController.subscribeHighlight,
+    readAloudController.getNarration,
+  );
+  if (!narration) return null;
+  const { items, frame, settings } = narration;
+  const ticker = settings.captionStyle === "ticker";
+  const names = {
+    automatic: gt`Automatic`,
+    literal: gt`Read literally`,
+    prose: gt`Read in prose`,
+    findings: gt`Present findings`,
+  };
+  const actions = items.flatMap((item) =>
+    item.available.map((mode) => ({
+      id: item.index + "-" + mode,
+      title: item.index + 1 + " · " + names[mode],
+      index: item.index,
+      mode,
+      selected: mode === item.mode,
+    })),
+  );
+  const caption = frame && (
+    <div
+      className={
+        ticker ? "flex items-center overflow-hidden whitespace-pre" : "line-clamp-2 break-words"
+      }
+    >
+      <span
+        className={ticker ? "min-w-0 flex-1 overflow-hidden text-right" : "text-foreground"}
+        style={ticker ? { direction: "rtl" } : undefined}
+      >
+        <bdi>{frame.before}</bdi>
+      </span>
+      <mark className="rounded bg-info/25 text-foreground">{frame.word}</mark>
+      <span
+        className={
+          ticker ? "min-w-0 flex-1 overflow-hidden text-muted-foreground" : "text-muted-foreground"
+        }
+      >
+        {frame.after}
+      </span>
+    </div>
+  );
+  return (
+    <div
+      className="group/narration relative flex items-center gap-2 px-2 text-sm"
+      ref={measureNarrationSpace}
+      data-rich-narration=""
+    >
+      {settings.captionPlacement !== "off" && (
+        <div className="flex h-12 min-w-0 flex-1 items-center overflow-hidden">
+          <div
+            className={
+              frame && settings.captionPlacement === "adaptive"
+                ? "w-full group-[[data-side=true]]/narration:absolute group-[[data-side=true]]/narration:left-[calc(100%+1rem)] group-[[data-side=true]]/narration:w-52 group-[[data-side=true]]/narration:rounded-lg group-[[data-side=true]]/narration:bg-card group-[[data-side=true]]/narration:p-2"
+                : "w-full"
+            }
+          >
+            {caption}
+          </div>
+        </div>
+      )}
+      <div className="ml-auto">
+        <Select
+          value={null}
+          onValueChange={(value) => {
+            const a = actions.find((x) => x.id === value);
+            if (a) void readAloudController.setNarrationMode(a.index, a.mode)?.catch(() => {});
+          }}
+        >
+          <SelectTrigger size="compact" variant="ghost" aria-label={gt`Replay narration`}>
+            <SelectValue>{frame ? String(frame.item + 1) : "↻"}</SelectValue>
+          </SelectTrigger>
+          <SelectPopup>
+            {actions.map((a) => (
+              <SelectItem key={a.id} value={a.id}>
+                {a.title}
+                {a.selected ? " ✓" : ""}
+              </SelectItem>
+            ))}
+          </SelectPopup>
+        </Select>
+      </div>
+    </div>
+  );
+}
+function measureNarrationSpace(el: HTMLDivElement | null) {
+  if (!el) return;
+  const parent = el.closest(".messages-timeline-scroll") ?? el.parentElement;
+  const measure = () => {
+    const rect = el.getBoundingClientRect();
+    const right = rect.right + 234;
+    const hit = el.ownerDocument.elementFromPoint(right - 100, rect.top + 10);
+    el.dataset.side = String(
+      right < el.ownerDocument.documentElement.clientWidth &&
+        !!hit &&
+        hit.contains(el) &&
+        rect.left > 234,
+    );
+  };
+  const unobserve = observeResize(parent ? [el, parent] : el, measure);
+  window.addEventListener("resize", measure);
+  measure();
+  return () => {
+    unobserve();
+    window.removeEventListener("resize", measure);
+  };
+}
 function BarButton(props: {
   readonly label: string;
   readonly onClick: () => void;

@@ -1,3 +1,4 @@
+import { visibleNarration } from "@t3tools/client-runtime/read-aloud";
 import { resolveSkillReads } from "@t3tools/shared/inlineSkills";
 import { composerDraftsAtom } from "../../state/composerDrafts.ts";
 import { composerDraftKey } from "../../state/threadRun.ts";
@@ -1013,7 +1014,7 @@ const AssistantMessage = memo(function AssistantMessage(props: {
       : noStreamingText,
   );
   const onCite = useCiteSelection(message.id);
-  const text = liveText ?? message.text;
+  const text = visibleNarration(liveText ?? message.text, message.streaming);
   const shownText = useMemo(() => blankCodexQuestionFences(text), [text]);
   const attachments = message.attachments ?? [];
   const hasText = text.trim().length > 0;

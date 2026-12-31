@@ -1,3 +1,4 @@
+import { visibleNarration } from "@t3tools/client-runtime/read-aloud";
 import { htmlRenderCitation } from "@t3tools/client-runtime/html-render-citation";
 import { projectPanelPath } from "@t3tools/client-runtime/project-entry-path";
 import { useAtomValue } from "@effect/atom-react";
@@ -1544,6 +1545,7 @@ const AssistantMarkdownContent = memo(function AssistantMarkdownContent(props: {
   readonly renderImage: MarkdownImageRenderer;
   readonly skills?: ReadonlyArray<SelectableMarkdownSkill> | undefined;
   /** The read-aloud button's id for this reply; its text is `markdown`. */
+  readonly rawReply?: string;
   readonly readAloudId?: string | undefined;
   /** The reply is finished, so a selection in it can be read from. */
   readonly readAloudReadable?: boolean;
@@ -1659,6 +1661,7 @@ const AssistantMarkdownContent = memo(function AssistantMarkdownContent(props: {
             ? {
                 id: props.readAloudId,
                 markdown: props.markdown,
+                rawReply: props.rawReply ?? props.markdown,
                 readable: props.readAloudReadable ?? false,
               }
             : undefined
@@ -1705,7 +1708,12 @@ function AssistantMarkdownBlocks(props: {
   readonly skills?: ReadonlyArray<SelectableMarkdownSkill> | undefined;
   readonly models: ReturnType<typeof useModelMentions>;
   readonly readAloud?:
-    | { readonly id: string; readonly markdown: string; readonly readable: boolean }
+    | {
+        readonly id: string;
+        readonly markdown: string;
+        readonly rawReply: string;
+        readonly readable: boolean;
+      }
     | undefined;
 }) {
   const m = useMessages();
@@ -2344,7 +2352,7 @@ const AssistantMessageRow = memo(function AssistantMessageRow(props: AssistantMe
       ? environmentThreadDetails.assistantMessageTextAtom(detailRef, itemId)
       : EMPTY_ASSISTANT_MESSAGE_TEXT_ATOM,
   );
-  const renderedText = liveText ?? message.text;
+  const renderedText = visibleNarration(liveText ?? message.text, message.streaming);
   // Only an agent's reply holds a Codex question block; plans and reasoning stay as written.
   const shownMarkdown = useMemo(() => blankCodexQuestionFences(renderedText), [renderedText]);
   if (renderedText.trim().length === 0 && attachments.length === 0) {
@@ -2377,6 +2385,7 @@ const AssistantMessageRow = memo(function AssistantMessageRow(props: AssistantMe
               onUseArtifactTemplate={props.onUseArtifactTemplate}
               renderImage={props.renderMarkdownImage}
               skills={props.skills}
+              rawReply={liveText ?? message.text}
               readAloudId={readAloudId}
               readAloudReadable={showAssistantMeta}
             />
@@ -2417,7 +2426,7 @@ const AssistantMessageRow = memo(function AssistantMessageRow(props: AssistantMe
           ) : null}
           <ReadAloudButton
             id={readAloudId}
-            text={renderedText}
+            text={liveText ?? message.text}
             buttonSize={props.replyActionSize.button}
             iconSize={props.replyActionSize.icon}
             windowsDrivePaths={props.markdownLinkHandlers.windowsDrivePaths}

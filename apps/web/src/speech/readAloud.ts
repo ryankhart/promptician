@@ -163,7 +163,7 @@ export const readAloudController = createReadAloudController(
   },
   getMessages,
   prepareReadAloudMath,
-  { primeAudio },
+  { primeAudio, narrationStore: () => window.localStorage },
 );
 
 function seekable(audio: HTMLAudioElement, seconds: number) {

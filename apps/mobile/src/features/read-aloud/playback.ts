@@ -1,3 +1,4 @@
+import { Storage } from "expo-sqlite/kv-store";
 import {
   appleSystemSpeechRate,
   createEnvironmentReadAloud,
@@ -289,6 +290,10 @@ export const readAloudController = createReadAloudController(
   getMessages,
   prepareReadAloudMath,
   {
+    narrationStore: () => ({
+      getItem: (key) => Storage.getItemSync(key),
+      setItem: (key, value) => Storage.setItemSync(key, value),
+    }),
     bufferedChunkSize: async (settings, signal) =>
       Platform.OS === "ios" && (await environmentReadAloud.usesPlayerSpeed(settings, signal))
         ? 200

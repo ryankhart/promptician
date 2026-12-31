@@ -8073,5 +8073,19 @@
   "bb1270b2126e33f3": ["On ", ["count"], " environments"],
   "7411bdeb7cecff5d": ["Sign out all other clients on ", ["environment"], "?"],
   "a3ba97233cdeb61c": ["Sign out all other clients on ", ["count"], " environments?"],
-  "5effc6199cade99e": ["Links from other machines stop working: ", ["machines"], "."]
+  "5effc6199cade99e": ["Links from other machines stop working: ", ["machines"], "."],
+  "21d95ec1f12eb775": "Read literally",
+  "471d2e4761d93f90": "Read in prose",
+  "e75f4811703680ac": "Present findings",
+  "701bedad196aab47": "Replay narration",
+  "7f1b77f6d8aa9ef8": "Narration",
+  "53a24b8e7f97a785": "Rich Narration",
+  "eb4c93c9127935c5": "Literal reading",
+  "deb096de98dafd8b": "Caption placement",
+  "106b5147985de376": "Playback bar",
+  "7afe014c1a057213": "Highlight only",
+  "83dcba80f7db6064": "Adaptive (experimental)",
+  "51fbe76aebd39b4c": "Caption style",
+  "0e44574b490619ba": "Phrase cards",
+  "e8a5695627a61d41": "Centered ticker"
 }

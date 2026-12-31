@@ -51,6 +51,7 @@ export function ReadAloudMarkdownText(
     readonly readAloud: {
       readonly id: string;
       readonly markdown: string;
+      readonly rawReply: string;
       readonly readable: boolean;
     };
   },
@@ -81,6 +82,11 @@ export function ReadAloudMarkdownText(
   const tint = READ_ALOUD_TINT[themeAppearance === "dark" ? "dark" : "light"];
   const highlights = ranges
     ? [
+        ...(highlight?.targets?.slice(1).flatMap((target) => {
+          const extra = shown && locator(readAloud.markdown, shown, math)(target);
+          const range = extra?.word ?? extra?.block;
+          return range ? [{ ...range, color: tint.word, borderRadius: 4 }] : [];
+        }) ?? []),
         ...(ranges.block ? [{ ...ranges.block, color: tint.block, borderRadius: 4 }] : []),
         ...(ranges.word && !opaque
           ? [{ ...ranges.word, color: tint.word, borderRadius: 4, padding: 1 }]
@@ -143,7 +149,7 @@ export function ReadAloudMarkdownText(
                 void readAloudController
                   .start(
                     readAloud.id,
-                    readAloud.markdown,
+                    readAloud.rawReply,
                     settings,
                     from ?? undefined,
                     from !== null,

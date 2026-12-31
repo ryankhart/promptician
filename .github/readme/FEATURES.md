@@ -192,6 +192,8 @@ Talk mode and voice briefings speak through a small speech service on the paired
 
 ## Read aloud
 
+**Rich Narration** lets an agent explain a table or chart in spoken prose while you follow the original graphic. Ask for **Presentation Mode** to narrate a whole reply. In Voice settings under Read aloud, choose literal reading, highlight only, phrase cards or a centered ticker. Adaptive placement uses spare desktop space when available. The playback menu replays a section in any version the agent supplied. Choices are saved on this device. Older replies read as before.
+
 Read aloud follows the spoken words automatically. Scroll or select **Following** to look elsewhere while listening. **Follow along** brings you back. Each new reading follows again. Under **Settings → Voice → Read aloud → Scrolling style**, choose continuous scrolling (the default), one line at a time, or every few lines.
 
 Read aloud (**Settings → Voice → Read aloud**) gets one more choice, **Edge voices**: Microsoft Edge's free natural voices, with each word highlighted as it is read. On Android 8 and later, holding a reply prepares a connection to Microsoft. Your phone sends text directly to Microsoft when you choose Read. If the connection fails before audio arrives, the app tries the same voice through your PC. Long replies start with a short passage so you can listen while the rest loads. Pick a language and voice there. Desktop playback, voice selection and the fallback need [`edge-tts`](https://github.com/rany2/edge-tts) on the PC (`uv tool install edge-tts`).

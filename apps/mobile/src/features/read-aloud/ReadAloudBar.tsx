@@ -99,6 +99,7 @@ function ReadAloudBarControls(props: {
 
   return (
     <ComposerSurface animateLayout={false} style={BAR_SHAPE}>
+      <NarrationBar />
       <View
         accessibilityRole="toolbar"
         accessibilityLabel={gt`Read aloud`}
@@ -188,6 +189,84 @@ function ReadAloudBarControls(props: {
   );
 }
 
+function NarrationBar() {
+  const gt = useGT();
+  const narration = useSyncExternalStore(
+    readAloudController.subscribeHighlight,
+    readAloudController.getNarration,
+  );
+  if (!narration) return null;
+  const { items, frame, settings } = narration;
+  const ticker = settings.captionStyle === "ticker";
+  const names = {
+    automatic: gt`Automatic`,
+    literal: gt`Read literally`,
+    prose: gt`Read in prose`,
+    findings: gt`Present findings`,
+  };
+  const actions = items.flatMap((item) =>
+    item.available.map((mode) => ({
+      id: item.index + "-" + mode,
+      title: item.index + 1 + " · " + names[mode],
+      index: item.index,
+      mode,
+      selected: mode === item.mode,
+    })),
+  );
+  return (
+    <View className="flex-row items-center px-2">
+      {settings.captionPlacement !== "off" && (
+        <View className="h-14 min-w-0 flex-1 justify-center overflow-hidden">
+          {frame &&
+            (ticker ? (
+              <View className="flex-row items-center">
+                <Text
+                  numberOfLines={1}
+                  ellipsizeMode="head"
+                  className="flex-1 text-right text-foreground"
+                >
+                  {frame.before}
+                </Text>
+                <Text className="rounded bg-blue-500/30 text-foreground">{frame.word}</Text>
+                <Text
+                  numberOfLines={1}
+                  ellipsizeMode="tail"
+                  className="flex-1 text-foreground-secondary"
+                >
+                  {frame.after}
+                </Text>
+              </View>
+            ) : (
+              <Text numberOfLines={2} className="text-foreground">
+                {frame.before}
+                <Text className="bg-blue-500/30">{frame.word}</Text>
+                <Text className="text-foreground-secondary">{frame.after}</Text>
+              </Text>
+            ))}
+        </View>
+      )}
+      <Menu
+        accessible
+        accessibilityRole="button"
+        accessibilityLabel={gt`Replay narration`}
+        title={gt`Replay narration`}
+        actions={actions.map((a) => ({
+          id: a.id,
+          title: a.title,
+          state: a.selected ? ("on" as const) : ("off" as const),
+        }))}
+        onPressAction={({ nativeEvent }) => {
+          const a = actions.find((x) => x.id === nativeEvent.event);
+          if (a) void readAloudController.setNarrationMode(a.index, a.mode)?.catch(() => {});
+        }}
+      >
+        <View className="size-11 items-center justify-center">
+          <Text className="text-foreground">↻ {frame ? frame.item + 1 : ""}</Text>
+        </View>
+      </Menu>
+    </View>
+  );
+}
 function BarButton(props: {
   readonly label: string;
   readonly icon: AppSymbolName;

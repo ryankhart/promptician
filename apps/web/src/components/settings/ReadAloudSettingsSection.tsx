@@ -991,6 +991,94 @@ export function ReadAloudSettingsSection() {
               }
             />
           )}
+          {
+            <SettingsRow
+              title={gt`Narration`}
+              devicePreference
+              control={
+                <Select
+                  value={settings.narration ?? "rich"}
+                  onValueChange={(value) => {
+                    if (value === "rich" || value === "literal") change({ narration: value });
+                  }}
+                >
+                  <SelectTrigger size="sm" aria-label={gt`Narration`}>
+                    <SelectValue>
+                      {
+                        { rich: gt`Rich Narration`, literal: gt`Literal reading` }[
+                          settings.narration ?? "rich"
+                        ]
+                      }
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectPopup>
+                    <SelectItem value="rich">{gt`Rich Narration`}</SelectItem>
+                    <SelectItem value="literal">{gt`Literal reading`}</SelectItem>
+                  </SelectPopup>
+                </Select>
+              }
+            />
+          }
+          {
+            <SettingsRow
+              title={gt`Caption placement`}
+              devicePreference
+              control={
+                <Select
+                  value={settings.captionPlacement ?? "bar"}
+                  onValueChange={(value) => {
+                    if (value === "bar" || value === "off" || value === "adaptive")
+                      change({ captionPlacement: value });
+                  }}
+                >
+                  <SelectTrigger size="sm" aria-label={gt`Caption placement`}>
+                    <SelectValue>
+                      {
+                        {
+                          bar: gt`Playback bar`,
+                          off: gt`Highlight only`,
+                          adaptive: gt`Adaptive (experimental)`,
+                        }[settings.captionPlacement ?? "bar"]
+                      }
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectPopup>
+                    <SelectItem value="bar">{gt`Playback bar`}</SelectItem>
+                    <SelectItem value="off">{gt`Highlight only`}</SelectItem>
+                    <SelectItem value="adaptive">{gt`Adaptive (experimental)`}</SelectItem>
+                  </SelectPopup>
+                </Select>
+              }
+            />
+          }
+          {settings.captionPlacement !== "off" && (
+            <SettingsRow
+              title={gt`Caption style`}
+              devicePreference
+              control={
+                <Select
+                  value={settings.captionStyle ?? "phrases"}
+                  onValueChange={(value) => {
+                    if (value === "phrases" || value === "ticker") change({ captionStyle: value });
+                  }}
+                >
+                  <SelectTrigger size="sm" aria-label={gt`Caption style`}>
+                    <SelectValue>
+                      {
+                        { phrases: gt`Phrase cards`, ticker: gt`Centered ticker` }[
+                          settings.captionStyle ?? "phrases"
+                        ]
+                      }
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectPopup>
+                    <SelectItem value="phrases">{gt`Phrase cards`}</SelectItem>
+                    <SelectItem value="ticker">{gt`Centered ticker`}</SelectItem>
+                  </SelectPopup>
+                </Select>
+              }
+            />
+          )}{" "}
           <SettingsRow
             title={gt`Scrolling style`}
             devicePreference

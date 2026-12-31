@@ -1,3 +1,4 @@
+import { visibleNarration } from "@t3tools/client-runtime/read-aloud";
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import {
   isLinkedThreadWorking,
@@ -71,7 +72,7 @@ function LinkedThreadEntry(props: { readonly entry: ThreadFeedEntry }) {
       </Text>
     </View>
   ) : (
-    <Markdown text={entry.message.text} />
+    <Markdown text={visibleNarration(entry.message.text, entry.message.streaming)} />
   );
 }
 

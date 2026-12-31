@@ -1,3 +1,4 @@
+import { Alert as NarrationAlert } from "react-native";
 import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
 import { EnvironmentMachineSymbol } from "../../components/EnvironmentMachineSymbol";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -324,6 +325,90 @@ export function ReadAloudSection() {
                 onPress={() => setSheet("voice")}
               />
             )}
+            {
+              <ListActionRow
+                label={gt`Narration`}
+                detail={
+                  { rich: gt`Rich Narration`, literal: gt`Literal reading` }[
+                    settings.narration ?? "rich"
+                  ]
+                }
+                onPress={() =>
+                  NarrationAlert.alert(
+                    gt`Narration`,
+                    undefined,
+                    [
+                      { text: gt`Rich Narration`, onPress: () => change({ narration: "rich" }) },
+                      {
+                        text: gt`Literal reading`,
+                        onPress: () => change({ narration: "literal" }),
+                      },
+                    ],
+                    { cancelable: true },
+                  )
+                }
+              />
+            }
+            {
+              <ListActionRow
+                label={gt`Caption placement`}
+                detail={
+                  {
+                    bar: gt`Playback bar`,
+                    off: gt`Highlight only`,
+                    adaptive: gt`Adaptive (experimental)`,
+                  }[settings.captionPlacement ?? "bar"]
+                }
+                onPress={() =>
+                  NarrationAlert.alert(
+                    gt`Caption placement`,
+                    undefined,
+                    [
+                      {
+                        text: gt`Playback bar`,
+                        onPress: () => change({ captionPlacement: "bar" }),
+                      },
+                      {
+                        text: gt`Highlight only`,
+                        onPress: () => change({ captionPlacement: "off" }),
+                      },
+                      {
+                        text: gt`Adaptive (experimental)`,
+                        onPress: () => change({ captionPlacement: "adaptive" }),
+                      },
+                    ],
+                    { cancelable: true },
+                  )
+                }
+              />
+            }
+            {settings.captionPlacement !== "off" && (
+              <ListActionRow
+                label={gt`Caption style`}
+                detail={
+                  { phrases: gt`Phrase cards`, ticker: gt`Centered ticker` }[
+                    settings.captionStyle ?? "phrases"
+                  ]
+                }
+                onPress={() =>
+                  NarrationAlert.alert(
+                    gt`Caption style`,
+                    undefined,
+                    [
+                      {
+                        text: gt`Phrase cards`,
+                        onPress: () => change({ captionStyle: "phrases" }),
+                      },
+                      {
+                        text: gt`Centered ticker`,
+                        onPress: () => change({ captionStyle: "ticker" }),
+                      },
+                    ],
+                    { cancelable: true },
+                  )
+                }
+              />
+            )}{" "}
             <ListActionRow
               label={gt`Scrolling style`}
               detail={styles[scrolling]}

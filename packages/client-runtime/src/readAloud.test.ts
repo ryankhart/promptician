@@ -1,3 +1,4 @@
+import { visibleNarration, planNarration, narrationFrame } from "./richNarration.ts";
 import { expect, it, vi } from "vite-plus/test";
 import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { DEFAULT_READ_ALOUD_SETTINGS } from "@t3tools/contracts/readAloud";
@@ -12,6 +13,41 @@ import {
   type SpeechPlayback,
   type SpokenWord,
 } from "./readAloud.ts";
+
+it("keeps hidden narration out of streaming replies and maps speech back to visual details", () => {
+  const table = "| Configuration | Seconds |\n|---|---|\n| Original | 120 |\n| Optimized | 30 |";
+  const visual = "~~~visual\n" + table + "\n~~~";
+  const raw =
+    "Before.\n\n" + visual + "\n~~~narration\n[at:120|30] Four times faster.\n~~~\n\nAfter.";
+  const settings = DEFAULT_READ_ALOUD_SETTINGS;
+  const saved = { 0: "findings" } as const;
+  const plan = planNarration(raw, settings, {}, saved);
+  expect(plan.visible).toBe("Before.\n\n" + table + "\n\nAfter.");
+  expect(plan.items[0]?.mode).toBe("automatic");
+  expect(plan.speech.text).toBe("Before.\nFour times faster.\nAfter.");
+  const at = plan.speech.text.indexOf("Four");
+  expect(
+    narrationFrame(plan, at, at + 4, settings)?.positions.map((p) =>
+      plan.visible.slice(p.word.start, p.word.end),
+    ),
+  ).toEqual(["120", "30"]);
+  expect(plan.speech.sources[plan.speech.text.indexOf("After")]).toBe(
+    plan.visible.indexOf("After"),
+  );
+  expect(
+    planNarration(
+      raw.replace("\n\nAfter.", "\n~~~narration findings\nSummary.\n~~~"),
+      settings,
+      {},
+      saved,
+    ).speech.text,
+  ).toContain("Summary.");
+  expect(planNarration(raw, settings, {}, { 0: "literal" }).speech.text).toContain("Optimized");
+  for (let i = raw.indexOf("Four"); i < raw.length; i++)
+    expect(visibleNarration(raw.slice(0, i), true)).not.toContain("Four");
+  expect(visibleNarration("~~~~markdown\n" + raw + "\n~~~~")).toContain(raw);
+  expect(visibleNarration(visual + "\n~~~narration\nunfinished")).toContain("unfinished");
+});
 
 function deferred<A>() {
   let resolve: (value: A) => void = () => {};
@@ -542,6 +578,14 @@ it("seeks to a picked word in the audio when its time is known, else reads from 
   expect(speeds).toEqual([1.25]);
   controller.stop();
   expect(controller.setSpeed(1.5)).toBeNull();
+
+  const narrated =
+    "Before.\n\n~~~visual\nOriginal 120\n~~~\n~~~narration\nTwo minutes.\n~~~\n\nAfter.";
+  void controller.start("visual", narrated, settings);
+  await vi.waitFor(() => expect(controller.getSnapshot().status).toBe("playing"));
+  await controller.seek("visual", visibleNarration(narrated).indexOf("120"));
+  expect(seeks.at(-1)).toBe("Before.\n".length);
+  controller.stop();
 
   // A tap in unspaced Chinese or Japanese reads from the tapped word's sentence, not the paragraph.
   seekable = false;

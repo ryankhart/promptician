@@ -1,3 +1,10 @@
+import {
+  planNarration,
+  narrationFrame,
+  type NarrationPlan,
+  type NarrationMode,
+} from "./richNarration.ts";
+export { visibleNarration } from "./richNarration.ts";
 import { createReadingScroll } from "./readingScroll.ts";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
@@ -24,7 +31,6 @@ import {
   readAloudPosition,
   readAloudSentenceEnds,
   readAloudSentenceStart,
-  readAloudSpeech,
   smoothReadAloudLevel,
   splitReadAloudSpans,
   spokenWordAt,
@@ -172,7 +178,10 @@ export function createSystemSpeech(input: {
 }
 
 /** What a read-aloud message is reading now, for clients to highlight. */
-export type ReadAloudHighlight = ReadAloudPosition & { readonly id: string };
+export type ReadAloudHighlight = ReadAloudPosition & {
+  readonly targets?: readonly ReadAloudPosition[];
+  readonly id: string;
+};
 
 /** Index of the word being spoken at `seconds`: the last one started, or -1 before the first. */
 // A seek to a word's start can land up to an MP3 frame before it; that still counts as the word.
@@ -505,6 +514,10 @@ export function createReadAloudController(
     undefined,
   platform: {
     /** Called during the original gesture, before math, emoji, or synthesis can suspend. */
+    narrationStore?: () => {
+      getItem: (key: string) => string | null;
+      setItem: (key: string, value: string) => void;
+    };
     primeAudio?: () => void;
     /** Players that require a complete file prepare short pieces one ahead. */
     bufferedChunkSize?: (
@@ -550,6 +563,25 @@ export function createReadAloudController(
     for (const listener of listeners) listener();
   };
   // Separate from `state` so a new word re-renders only the message being read.
+  let narration: {
+    items: NarrationPlan["items"];
+    settings: ReadAloudSettings;
+    frame: ReturnType<typeof narrationFrame>;
+  } | null = null;
+  const preferences = new Map<string, Record<number, NarrationMode>>();
+  function choices(id: string) {
+    const saved = preferences.get(id);
+    if (saved) return saved;
+    let modes: Record<number, NarrationMode> = {};
+    try {
+      const value = JSON.parse(platform.narrationStore?.().getItem("narration:" + id) ?? "{}");
+      if (value && typeof value === "object") modes = value;
+    } catch {
+      /* Storage may be blocked. */
+    }
+    preferences.set(id, modes);
+    return modes;
+  }
   let highlight: ReadAloudHighlight | null = null;
   let unfollow: (() => void) | null = null;
   const highlightListeners = new Set<() => void>();
@@ -583,11 +615,13 @@ export function createReadAloudController(
     readonly markdown: string;
     readonly settings: ReadAloudSettings;
     readonly words: ReadAloudWords;
+    readonly plan: NarrationPlan;
     readonly speech: ReadAloudSpeech;
   } | null = null;
   // Counts starts and user stops, so a start still waiting for its words knows it was superseded.
   let requests = 0;
   const release = () => {
+    narration = null;
     reading = null;
     stopFollowing();
     active?.abort();
@@ -631,7 +665,18 @@ export function createReadAloudController(
       appOrigins: host.appOrigins,
     };
     if (request !== requests) return;
-    const speech = readAloudSpeech(markdown, settings.skipCodeBlocks, words);
+    const plan = planNarration(
+      markdown,
+      settings,
+      words,
+      markdown.includes("narration") ? choices(id) : {},
+    );
+    const { speech } = plan;
+    const section =
+      from === undefined
+        ? undefined
+        : plan.items.find((i) => from! >= i.start && from! < i.end && i.mode !== "literal");
+    if (section && resumeAt === undefined) from = section.start;
     const offset =
       from === undefined
         ? 0
@@ -646,7 +691,8 @@ export function createReadAloudController(
     release();
     scroll.start(settings, follow);
     if (settings.provider === "off" || !speech.text.slice(offset).trim()) return;
-    reading = { id, markdown, settings, words, speech };
+    reading = { id, markdown, settings, words, speech, plan };
+    narration = plan.items.length ? { items: plan.items, settings, frame: null } : null;
     // Environments make speech picked up mid-sentence from the sentence's start, for context.
     // Platform engines cannot start partway into their audio, so they start at the word.
     const leadIn =
@@ -695,9 +741,16 @@ export function createReadAloudController(
         if (next.words)
           unfollow = next.words((word) => {
             if (word) spokenAt = chunk.start + word.start;
+            const frame = word
+              ? narrationFrame(plan, spokenAt, chunk.start + word.end, settings)
+              : null;
+            if (narration && narration.frame !== frame) narration = { ...narration, frame };
             const position =
-              word && readAloudPosition(speech, chunk.start + word.start, chunk.start + word.end);
-            publishHighlight(position ? { id, ...position } : null);
+              frame?.positions[0] ??
+              (word && readAloudPosition(speech, chunk.start + word.start, chunk.start + word.end));
+            publishHighlight(
+              position ? { id, ...position, ...(frame ? { targets: frame.positions } : {}) } : null,
+            );
           });
         if (levelListeners.size) followLevels();
         // Playback can fail while the platform is still activating its audio session.
@@ -760,7 +813,28 @@ export function createReadAloudController(
       };
     },
     getHighlight: () => highlight,
-    getReadingMarkdown: (id: string) => (reading?.id === id ? reading.markdown : undefined),
+    getNarration: () => narration,
+    setNarrationMode(index: number, mode: NarrationMode) {
+      const item = reading?.plan.items[index];
+      if (!reading || !item || !item.available.includes(mode)) return;
+      const saved = choices(reading.id);
+      saved[index] = mode;
+      try {
+        platform.narrationStore?.().setItem("narration:" + reading.id, JSON.stringify(saved));
+      } catch {
+        /* Keep the session preference. */
+      }
+      return start(
+        reading.id,
+        reading.markdown,
+        reading.settings,
+        item.start,
+        false,
+        undefined,
+        reading.words,
+      );
+    },
+    getReadingMarkdown: (id: string) => (reading?.id === id ? reading.plan.visible : undefined),
     subscribeHighlight: (listener: () => void) => {
       highlightListeners.add(listener);
       return () => {
@@ -835,7 +909,10 @@ export function createReadAloudController(
      */
     seek(id: string, from: number) {
       if (!reading || !isReading(id)) return null;
-      const at = spokenWordStart(reading.speech, from);
+      const section = reading.plan.items.find(
+        (i) => from >= i.start && from < i.end && i.mode !== "literal",
+      );
+      const at = spokenWordStart(reading.speech, section?.start ?? from);
       if (at === undefined) return null;
       scroll.resume();
       if (at >= chunkFrom && at < chunkEnd && playback?.seek?.(at - chunkStart))

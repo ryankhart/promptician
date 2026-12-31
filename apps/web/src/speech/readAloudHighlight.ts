@@ -204,6 +204,19 @@ function paint() {
   }
   readingId = highlight.id;
   const root = roots.get(highlight.id);
+  if (root?.isConnected && highlight.targets) {
+    for (const target of highlight.targets.slice(1)) {
+      const other = blockElement(root, { ...target, id: highlight.id });
+      if (!other?.element) continue;
+      const text = other.text ?? spokenText(other.element);
+      const cue = locate(text, target.word.cue);
+      const detail = cue && range(text, cue.start, cue.end);
+      if (detail) highlights.word.add(detail);
+      const blockRange = document.createRange();
+      blockRange.selectNodeContents(other.element);
+      highlights.block.add(blockRange);
+    }
+  }
   const found = root?.isConnected ? blockElement(root, highlight) : null;
   const block = found?.element;
   // A word spoken for a formula has no cue: the formula is tinted as one word.

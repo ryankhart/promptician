@@ -8725,5 +8725,19 @@
   "bb1270b2126e33f3": ["Auf ", ["count"], " Umgebungen"],
   "7411bdeb7cecff5d": ["Alle anderen Clients auf ", ["environment"], " abmelden?"],
   "a3ba97233cdeb61c": ["Alle anderen Clients auf ", ["count"], " Umgebungen abmelden?"],
-  "5effc6199cade99e": ["Verknüpfungen von anderen Rechnern funktionieren dann nicht mehr: ", ["machines"], "."]
+  "5effc6199cade99e": ["Verknüpfungen von anderen Rechnern funktionieren dann nicht mehr: ", ["machines"], "."],
+  "21d95ec1f12eb775": "Wortgetreu vorlesen",
+  "471d2e4761d93f90": "Als Fließtext vorlesen",
+  "e75f4811703680ac": "Ergebnisse vorstellen",
+  "701bedad196aab47": "Erzählung wiederholen",
+  "7f1b77f6d8aa9ef8": "Erzählung",
+  "53a24b8e7f97a785": "Erweitertes Vorlesen",
+  "eb4c93c9127935c5": "Wortgetreues Vorlesen",
+  "deb096de98dafd8b": "Untertitelposition",
+  "106b5147985de376": "Wiedergabeleiste",
+  "7afe014c1a057213": "Nur hervorheben",
+  "83dcba80f7db6064": "Adaptiv (experimentell)",
+  "51fbe76aebd39b4c": "Untertitelstil",
+  "0e44574b490619ba": "Satzkarten",
+  "e8a5695627a61d41": "Zentriertes Laufband"
 }

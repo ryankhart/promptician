@@ -13333,5 +13333,19 @@
   "bb1270b2126e33f3": ["En ", ["count"], " entornos"],
   "7411bdeb7cecff5d": ["¿Cerrar la sesión de los demás clientes en ", ["environment"], "?"],
   "a3ba97233cdeb61c": ["¿Cerrar la sesión de los demás clientes en ", ["count"], " entornos?"],
-  "5effc6199cade99e": ["Los vínculos de otros equipos dejan de funcionar: ", ["machines"], "."]
+  "5effc6199cade99e": ["Los vínculos de otros equipos dejan de funcionar: ", ["machines"], "."],
+  "21d95ec1f12eb775": "Leer literalmente",
+  "471d2e4761d93f90": "Leer en prosa",
+  "e75f4811703680ac": "Presentar resultados",
+  "701bedad196aab47": "Repetir narración",
+  "7f1b77f6d8aa9ef8": "Narración",
+  "53a24b8e7f97a785": "Narración enriquecida",
+  "eb4c93c9127935c5": "Lectura literal",
+  "deb096de98dafd8b": "Posición de los subtítulos",
+  "106b5147985de376": "Barra de reproducción",
+  "7afe014c1a057213": "Solo resaltar",
+  "83dcba80f7db6064": "Adaptable (experimental)",
+  "51fbe76aebd39b4c": "Estilo de subtítulos",
+  "0e44574b490619ba": "Tarjetas de frases",
+  "e8a5695627a61d41": "Texto desplazable centrado"
 }

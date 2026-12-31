@@ -8529,5 +8529,19 @@
   "bb1270b2126e33f3": ["Em ", ["count"], " ambientes"],
   "7411bdeb7cecff5d": ["Desconectar todos os outros clientes em ", ["environment"], "?"],
   "a3ba97233cdeb61c": ["Desconectar todos os outros clientes em ", ["count"], " ambientes?"],
-  "5effc6199cade99e": ["Os vínculos de outras máquinas param de funcionar: ", ["machines"], "."]
+  "5effc6199cade99e": ["Os vínculos de outras máquinas param de funcionar: ", ["machines"], "."],
+  "21d95ec1f12eb775": "Ler literalmente",
+  "471d2e4761d93f90": "Ler em prosa",
+  "e75f4811703680ac": "Apresentar resultados",
+  "701bedad196aab47": "Repetir narração",
+  "7f1b77f6d8aa9ef8": "Narração",
+  "53a24b8e7f97a785": "Narração avançada",
+  "eb4c93c9127935c5": "Leitura literal",
+  "deb096de98dafd8b": "Posição das legendas",
+  "106b5147985de376": "Barra de reprodução",
+  "7afe014c1a057213": "Apenas destacar",
+  "83dcba80f7db6064": "Adaptável (experimental)",
+  "51fbe76aebd39b4c": "Estilo de legenda",
+  "0e44574b490619ba": "Cartões de frases",
+  "e8a5695627a61d41": "Rolagem centralizada"
 }

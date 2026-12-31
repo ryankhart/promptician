@@ -13073,5 +13073,19 @@
   "bb1270b2126e33f3": ["På ", ["count"], " miljöer"],
   "7411bdeb7cecff5d": ["Logga ut alla andra klienter på ", ["environment"], "?"],
   "a3ba97233cdeb61c": ["Logga ut alla andra klienter på ", ["count"], " miljöer?"],
-  "5effc6199cade99e": ["Länkar från andra datorer slutar fungera: ", ["machines"], "."]
+  "5effc6199cade99e": ["Länkar från andra datorer slutar fungera: ", ["machines"], "."],
+  "21d95ec1f12eb775": "Läs ordagrant",
+  "471d2e4761d93f90": "Läs som löptext",
+  "e75f4811703680ac": "Presentera resultat",
+  "701bedad196aab47": "Spela upp berättarrösten igen",
+  "7f1b77f6d8aa9ef8": "Berättarröst",
+  "53a24b8e7f97a785": "Utökad uppläsning",
+  "eb4c93c9127935c5": "Ordagrann uppläsning",
+  "deb096de98dafd8b": "Textningens placering",
+  "106b5147985de376": "Uppspelningsfält",
+  "7afe014c1a057213": "Markera endast",
+  "83dcba80f7db6064": "Adaptiv (experimentell)",
+  "51fbe76aebd39b4c": "Textningsstil",
+  "0e44574b490619ba": "Fraskort",
+  "e8a5695627a61d41": "Centrerad rullande text"
 }
