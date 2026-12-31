@@ -44,3 +44,6 @@ GitVcsDriver core integration repository status commits selected files from a ne
 GitVcsDriver core integration worktree operations removes its worktree and branch when cancelled before the claim (main)
 GitVcsDriver core integration worktree operations removes its worktree and branch when cancelled before the claim (linked)
 GitVcsDriver core integration worktree operations refuses to remove a worktree through a repository that does not own it
+# MT Code 0.1.79 mocks Linux mountinfo with a Windows path. The worker checks
+# descendants with a "/" prefix, so the simulated mount is invisible on Windows.
+GitVcsDriver core integration worktree operations keeps every install whole when the disk fills and one holds a mount point
