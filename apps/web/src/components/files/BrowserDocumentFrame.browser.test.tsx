@@ -14,6 +14,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { cdp, page, userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
+import { onBallotPicks } from "~/ballot";
 import { OwnerWindowContext } from "~/lib/ownerWindow";
 import { render } from "../../../test/render";
 
@@ -59,6 +60,8 @@ describe("HtmlRenderDocument", () => {
     const key = ballotDraftKey("local", "thread", "first");
     localStorage.removeItem(key);
     const restored = vi.fn();
+    const picks = vi.fn(() => true);
+    using _picks = { [Symbol.dispose]: onBallotPicks(picks) };
     const listener = new AbortController();
     using _listener = { [Symbol.dispose]: () => listener.abort() };
     window.addEventListener(
@@ -70,7 +73,9 @@ describe("HtmlRenderDocument", () => {
     );
     const html =
       injectHtmlRenderBootstrap(`<label><input type="checkbox">Yes</label><textarea></textarea>
-      <button onclick="t3Ballot.save({pick:42})">Custom</button><output></output>
+      <button onclick="t3Ballot.save({pick:42})">Custom</button>
+      <button disabled onclick="t3Compose('Yes: '+document.querySelector('textarea').value)">Done</button>
+      <script>document.onchange=()=>document.querySelectorAll('button')[1].disabled=!document.querySelector('input').checked</script>
       <script>addEventListener("t3-ballot-restored", e=>parent.postMessage({result:[document.querySelector('input').checked,document.querySelector('textarea').value,e.detail?.pick]},'*'))</script>`) +
       `<script>${ballotDraftScript}</script>`;
     const src = URL.createObjectURL(new Blob([html], { type: "text/html" }));
@@ -93,7 +98,7 @@ describe("HtmlRenderDocument", () => {
     const inline = page.frameLocator(screen.getByTitle("Inline"));
     await vi.waitFor(() => expect(restored).toHaveBeenCalledWith([false, "", undefined]));
     await inline.getByRole("checkbox").click();
-    await inline.getByRole("button").click();
+    await inline.getByRole("button", { name: "Custom" }).click();
     await inline.getByRole("textbox").fill("last words");
     await screen.rerender(view("second", "Other"));
     await vi.waitFor(() => expect(restored).toHaveBeenCalledTimes(2));
@@ -107,6 +112,11 @@ describe("HtmlRenderDocument", () => {
     const expanded = page.frameLocator(screen.getByTitle("Expanded"));
     await vi.waitFor(() => expect(restored).toHaveBeenCalledTimes(4));
     expect(restored).toHaveBeenLastCalledWith([true, "last words", 42]);
+    expect(picks).not.toHaveBeenCalled();
+    await expanded.getByRole("button", { name: "Done" }).click();
+    await vi.waitFor(() =>
+      expect(picks).toHaveBeenCalledExactlyOnceWith({ threadRef, text: "Yes: last words" }),
+    );
     await expanded.getByRole("textbox").fill("updated");
     await vi.waitFor(() => expect(restored).toHaveBeenCalledWith([true, "updated", 42]));
   });

@@ -49,7 +49,7 @@ When an agent shows you choices as an inline page, selected toggle buttons have 
   <img alt="Ticking choices on an inline page and pressing Done fills the message box with the picked items as a list" src="./fork/ballot.gif" width="755">
 </p>
 
-Selections and comments in standard ballot fields save automatically on this device. Switch threads or open the ballot full screen and your answers follow you. Only Done adds text to your message. Ballot answers, citations, next-prompt suggestions and template prompts each get a blank line between them and the rest of your draft.
+Selections and comments in standard ballot fields save automatically on this device. Switch threads or open the ballot full screen and your answers follow you. You can press Done without reselecting a saved choice. Done appends your answers to your draft and leaves it for you to send. Ballot answers, citations, next-prompt suggestions and template prompts each get a blank line between them and the rest of your draft.
 
 **For custom ballots.** Custom widgets can save JSON with `window.t3Ballot.save(value)` and restore it from the `t3-ballot-restored` event’s `detail`. Older custom widgets may reset.
 

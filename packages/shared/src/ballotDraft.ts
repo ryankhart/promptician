@@ -114,16 +114,18 @@ export const ballotDraftScript = String.raw`
       el.id ? null : list.indexOf(el)]);
   }
   let ballot, lastState;
+  function isBallot() {
+    // Ignore the host bootstrap, which defines the bridge on non-ballot pages too.
+    return ballot ??= Array.from(document.scripts).some(script =>
+      script.textContent.includes('t3' + 'Compose') && !script.textContent.includes('t3/compose')) ||
+      Array.from(document.querySelectorAll('[onclick],[onsubmit]')).some(el => ['onclick','onsubmit'].some(name => el.getAttribute(name)?.includes('t3' + 'Compose')));
+  }
   function save() {
     if (!ready || restoring) return;
     const state = JSON.stringify({fields:Array.from(values),custom});
     if (state === lastState) return;
     lastState = state;
-    // The host bootstrap defines the bridge on every page, including non-ballot forms.
-    ballot ??= Array.from(document.scripts).some(script =>
-      script.previousElementSibling?.id !== 't3-theme' && script.textContent.includes('t3' + 'Compose')) ||
-      Array.from(document.querySelectorAll('[onclick],[onsubmit]')).some(el => ['onclick','onsubmit'].some(name => el.getAttribute(name)?.includes('t3' + 'Compose')));
-    const message = {method:'t3/ballot-save',state,ballot};
+    const message = {method:'t3/ballot-save',state,ballot:isBallot()};
     if (native) native.postMessage(JSON.stringify(message));
     else channel.port1.postMessage(message);
   }
@@ -153,16 +155,23 @@ export const ballotDraftScript = String.raw`
       for (const [k,v] of pending) values.set(k,v);
       if (!customPending) custom = state.custom;
       const list = controls();
+      const changed = [];
       for (const el of list) {
         const k = key(el,list);
         if (!values.has(k) || pending.has(k)) continue;
         const v = values.get(k);
-        if (typeof v === 'boolean') el.checked = v;
-        else if (Array.isArray(v) && el.selectedOptions) {
+        if (typeof v === 'boolean') {
+          if (el.checked !== v && (el.type === 'checkbox' || (el.type === 'radio' && v))) changed.push(el);
+          el.checked = v;
+        } else if (Array.isArray(v) && el.selectedOptions) {
           for (const o of el.options) o.selected = v.includes(o.value);
         } else if (typeof v === 'string') el.value = v;
       }
       ready = true;
+      // Older ballots enable Done on change. Let them read the complete restored form.
+      if (changed.length && isBallot()) {
+        for (const el of changed) el.dispatchEvent(new Event('change',{bubbles:true}));
+      }
       window.dispatchEvent(new CustomEvent('t3-ballot-restored',{detail:custom}));
     } finally { restoring = false; }
     if (pending.size || customPending) { pending.clear(); customPending = false; save(); }
