@@ -58,13 +58,15 @@ function deferred<A>() {
   return { promise, resolve };
 }
 
+const decodeReadAloudSettings = Schema.decodeUnknownSync(ReadAloudSettings);
+
 it("defaults older preferences to silent emoji without resetting the voice", () => {
   const legacy: Partial<Record<keyof ReadAloudSettings, unknown>> = {
     ...DEFAULT_READ_ALOUD_SETTINGS,
     voice: "saved",
   };
   delete legacy.readEmoji;
-  const decoded = Schema.decodeUnknownSync(ReadAloudSettings)(legacy);
+  const decoded = decodeReadAloudSettings(legacy);
   expect(decoded).toMatchObject({ readEmoji: false, voice: "saved" });
 });
 
