@@ -112,6 +112,7 @@ import { layerNoTaskFolders } from "../../testkit/ProviderTurnStartFixtures.ts";
 import * as RuntimeLayer from "./runtimeLayer.ts";
 import { shellStreamItemFromThreadShell } from "./ShellStream.ts";
 import * as ThreadManagementService from "./ThreadManagementService.ts";
+import { continueRestartedRun } from "./RestartContinuation.ts";
 import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
 import * as ThreadWorkspaceService from "../project/ThreadWorkspaceService.ts";
 import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
@@ -4248,6 +4249,10 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
     ["cancelled", "shell", false],
     ["completed", "watchdog-monitor", false],
     ["failed", "awaited-monitor", false],
+    ["failed", "provider-exit", true],
+    ["failed", "ended-turn", false],
+    ["failed", "unawaited-exit", false],
+    ["interrupted", "provider-exit", false],
     ["completed", "awaited-monitor", true],
   ] as const)(
     "admits a restart continuation of a %s run that lost a %s: %s",
@@ -4283,6 +4288,8 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
           dispatchMode: { type: "start_immediately" },
         });
         const original = (yield* orchestrator.getThreadProjection(threadId)).runs[0]!;
+        const providerExit =
+          kind === "provider-exit" || kind === "ended-turn" || kind === "unawaited-exit";
         const now = yield* DateTime.now;
         yield* eventSink.commitCommand({
           commandId: CommandId.make(`restart-${status}-${kind}-reconcile`),
@@ -4299,6 +4306,24 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
               payload: { ...original, status, completedAt: now },
             },
             {
+              id: EventId.make(`restart-${status}-${kind}-turn`),
+              type: "provider-turn.updated",
+              threadId,
+              runId: original.id,
+              occurredAt: now,
+              payload: {
+                id: ProviderTurnId.make(`restart-${status}-${kind}-turn`),
+                providerThreadId: original.providerThreadId!,
+                nodeId: original.rootNodeId!,
+                runAttemptId: original.activeAttemptId,
+                nativeTurnRef: null,
+                ordinal: original.ordinal,
+                status: kind === "ended-turn" ? "completed" : "running",
+                startedAt: now,
+                completedAt: kind === "ended-turn" ? now : null,
+              },
+            },
+            {
               id: EventId.make(`restart-${status}-${kind}-work`),
               type: "run.background-work-cancelled",
               threadId,
@@ -4307,34 +4332,58 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
               payload: {
                 runId: original.id,
                 restartCancelledBackgroundWork: [
-                  kind === "shell"
-                    ? { kind, label: "sleep 25" }
-                    : {
-                        kind: "monitor",
+                  providerExit
+                    ? {
+                        kind: "shell",
                         label: "sleep 25",
-                        ...(kind === "awaited-monitor" ? { awaited: true as const } : {}),
-                      },
+                        runId: original.id,
+                        cause: "provider_exit",
+                        ...(kind === "unawaited-exit" ? {} : { awaited: true as const }),
+                      }
+                    : kind === "shell"
+                      ? { kind, label: "sleep 25" }
+                      : {
+                          kind: "monitor",
+                          label: "sleep 25",
+                          ...(kind === "awaited-monitor" ? { awaited: true as const } : {}),
+                        },
                 ],
               },
             },
           ],
           effects: [],
         });
-        yield* orchestrator.dispatch({
-          type: "message.dispatch",
-          createdBy: "agent",
-          creationSource: "server",
-          commandId: CommandId.make(`restart-${status}-${kind}-continuation`),
-          threadId,
-          messageId: MessageId.make(`restart-${status}-${kind}-continuation`),
-          text: "Note: the T3 server restarted.",
-          attachments: [],
-          modelSelection,
-          dispatchMode: { type: "start_immediately" },
-          restartContinuationOfRunId: original.id,
-        });
+        if (providerExit) {
+          const deliver = continueRestartedRun({
+            threadId,
+            sourceRunId: original.id,
+            cause: "provider_exit",
+          });
+          yield* deliver;
+          yield* deliver;
+        } else
+          yield* orchestrator.dispatch({
+            type: "message.dispatch",
+            createdBy: "agent",
+            creationSource: "server",
+            commandId: CommandId.make(`restart-${status}-${kind}-continuation`),
+            threadId,
+            messageId: MessageId.make(`restart-${status}-${kind}-continuation`),
+            text: "Note: the T3 server restarted.",
+            attachments: [],
+            modelSelection,
+            dispatchMode: { type: "start_immediately" },
+            restartContinuationOfRunId: original.id,
+          });
         const projection = yield* orchestrator.getThreadProjection(threadId);
         assert.equal(projection.runs[0]?.status, status);
+        if (providerExit && admitted) {
+          const prompt = projection.messages.find(
+            (message) => message.id === projection.runs[1]?.userMessageId,
+          );
+          assert.include(prompt?.text, "agent runtime process exited");
+          assert.include(prompt?.text, "confirm it did not take effect");
+        }
         assert.deepEqual(
           projection.runs.slice(1).map((run) => run.restartContinuationOfRunId),
           admitted ? [original.id] : [],

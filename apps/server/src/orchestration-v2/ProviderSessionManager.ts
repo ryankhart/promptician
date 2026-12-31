@@ -1763,7 +1763,7 @@ export const layerWithOptions = (
             const run = latestStartedRun(runs, providerThreadId);
             if (run === undefined) continue;
             const entry = workByRun.get(run.id) ?? { run, work: [] };
-            entry.work.push(work);
+            entry.work.push({ ...work, cause: "provider_exit" });
             workByRun.set(run.id, entry);
           }
           if (workByRun.size === 0) return;

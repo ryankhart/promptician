@@ -275,6 +275,8 @@ The app drives agents you already have. Install and sign in to at least one prov
 
 ## Troubleshooting
 
+If an agent process exits while a chat is waiting for a command, automatic continuation can pick up the unfinished turn. The agent gets the interrupted command list and instructions to check what already ran before repeating anything that changes state. Stopped chats stay stopped.
+
 Use [the latest releases](https://github.com/ryankhart/promptician/releases) for installers and [report problems here](https://github.com/ryankhart/promptician/issues). See [how updates work](../../FORK.md#how-updates-work) and [upgrading older builds](../../FORK.md#upgrading-from-a-build-named-t3-code).
 
 ### Fixes in this fork

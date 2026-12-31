@@ -931,6 +931,7 @@ export type OrchestrationV2DelegatedCompletionCohort =
   typeof OrchestrationV2DelegatedCompletionCohort.Type;
 
 export const OrchestrationV2RestartCancelledBackgroundWork = Schema.Struct({
+  cause: Schema.optional(Schema.Literal("provider_exit")),
   kind: Schema.Literals(["subagent", "shell", "monitor", "task"]),
   label: TrimmedNonEmptyString,
   id: Schema.optional(TrimmedNonEmptyString),

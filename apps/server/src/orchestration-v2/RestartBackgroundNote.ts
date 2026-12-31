@@ -154,11 +154,13 @@ export type BackgroundWorkLossCause = "server_restart" | "provider_exit";
 /** Bounds entries and labels to protect the context budget. */
 export function restartCancelledBackgroundWorkNote(
   work: ReadonlyArray<Work>,
-  cause: BackgroundWorkLossCause = "server_restart",
+  cause: BackgroundWorkLossCause = work.some((entry) => entry.cause === "provider_exit")
+    ? "provider_exit"
+    : "server_restart",
 ): string {
   const omitted = work.length - MAX_NOTE_ENTRIES;
   return [
-    `Note: ${cause === "provider_exit" ? "the agent runtime process exited" : "the T3 server restarted"}, and this background work was cancelled before it finished. It will not report back on its own, so resume or restart what you still need and wait for its result:`,
+    `Note: ${cause === "provider_exit" ? "the agent runtime process exited" : "the T3 server restarted"} and lost contact with this work. It may have finished or may still be running. Check its status and effects before retrying. If you cannot verify them, say so instead of repeating a state-changing action:`,
     ...work.slice(0, MAX_NOTE_ENTRIES).map((entry) => `- ${entry.kind}: ${entry.label}`),
     ...(omitted > 0 ? [`- and ${omitted} more`] : []),
   ].join("\n");
@@ -356,7 +358,7 @@ function isNoteSource(
   attemptCancelled: (attemptId: OrchestrationV2Run["activeAttemptId"]) => boolean,
 ): boolean {
   return (
-    // Failed and interrupted turns never continue; recovery-cancelled waiting runs still qualify.
+    // An unfinished turn needs the full continuation prompt, including its replay safeguards.
     (source.status === "completed" ||
       source.status === "waiting" ||
       source.status === "cancelled") &&
@@ -723,9 +725,25 @@ export function restartContinuationBlockReason(
 }
 
 export function isRestartContinuationSource(
-  source: Pick<OrchestrationV2Run, "status" | "activeAttemptId" | "restartCancelledBackgroundWork">,
-  providerTurns: ReadonlyArray<Pick<ProviderTurnState, "runAttemptId" | "status">>,
+  source: Pick<
+    OrchestrationV2Run,
+    "id" | "providerThreadId" | "status" | "activeAttemptId" | "restartCancelledBackgroundWork"
+  >,
+  providerTurns: ReadonlyArray<OrchestrationV2ProviderTurn>,
 ): boolean {
+  // A runtime exit can fail the run while its native turn is still open. A later
+  // exit that only swept up an older run's background work must not retry a failure.
+  if (source.status === "failed") {
+    const turn = latestProviderTurnForAttempt(providerTurns, source.activeAttemptId);
+    return (
+      turn?.status === "running" &&
+      turn.providerThreadId === source.providerThreadId &&
+      isDeliveredProviderTurn(turn) &&
+      (source.restartCancelledBackgroundWork ?? []).some(
+        (work) => work.cause === "provider_exit" && work.runId === source.id && isAwaitedWork(work),
+      )
+    );
+  }
   return isRestartNoteSource(source, providerTurns)
     ? (source.restartCancelledBackgroundWork ?? []).some(isAwaitedWork)
     : source.status === "cancelled";

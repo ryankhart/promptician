@@ -28,6 +28,7 @@ import {
   pendingStoppedDelegatedTasks,
   pendingStoppedPullRequestWatches,
   previousTurnInterruptedOnFailure,
+  restartCancelledBackgroundWorkNote,
   restartContinuationNote,
   stoppedDelegatedTasksNote,
   stoppedPullRequestWatchesNote,
@@ -76,6 +77,22 @@ it("keeps the note for the provider thread that lost the work across a provider 
   assert.deepEqual(pending(backOnClaude, [root, onCodex, backOnClaude]), lost);
   const later = run(4, claudeThread);
   assert.deepEqual(pending(later, [root, onCodex, backOnClaude, later]), []);
+});
+
+it("keeps the provider exit cause when the next user message delivers the note", () => {
+  const source = run(1, codexThread, {
+    status: "failed",
+    restartCancelledBackgroundWork: [{ kind: "shell", label: "build", cause: "provider_exit" }],
+  });
+  const work = pendingRestartCancelledBackgroundWork({
+    runs: [source],
+    providerTurns: [],
+    compactionMessageIds: () => new Set(),
+    run: run(2, codexThread),
+    attempts: [],
+  });
+  assert.include(restartCancelledBackgroundWorkNote(work), "agent runtime process exited");
+  assert.include(restartCancelledBackgroundWorkNote(lost), "server restarted");
 });
 
 it("lists each native child once across unfinished restarts, including pre-upgrade runs", () => {
