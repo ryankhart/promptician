@@ -168,22 +168,25 @@ function useActions(): TimelineActions {
 }
 
 const NO_CITATIONS: readonly AssistantCitation[] = [];
+const citationsByDraft = Atom.family((key: string) => {
+  const links = Atom.map(composerDraftsAtom, (drafts) =>
+    draftCitationLinks(drafts[key]?.text ?? ""),
+  );
+  return Atom.map(links, (text) => collectAssistantCitations(text).map((entry) => entry.citation));
+});
+
 function CitationSource(props: { messageId: MessageId; children: React.ReactNode }) {
   const { threadRef } = useActions();
-  const links = useAtomValue(composerDraftsAtom, (drafts) =>
-    draftCitationLinks(drafts[composerDraftKey(threadRef)]?.text ?? ""),
-  );
+  const draft = useAtomValue(citationsByDraft(composerDraftKey(threadRef)));
   const citations = useMemo(
     () =>
-      collectAssistantCitations(links)
-        .map((entry) => entry.citation)
-        .filter(
-          (c) =>
-            c.environmentId === threadRef.environmentId &&
-            c.threadId === threadRef.threadId &&
-            c.messageId === props.messageId,
-        ),
-    [links, threadRef, props.messageId],
+      draft.filter(
+        (c) =>
+          c.environmentId === threadRef.environmentId &&
+          c.threadId === threadRef.threadId &&
+          c.messageId === props.messageId,
+      ),
+    [draft, threadRef, props.messageId],
   );
   return (
     <DraftCitations value={citations.length ? citations : NO_CITATIONS}>

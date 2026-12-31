@@ -890,7 +890,8 @@ internal class MarkdownContainerView(context: Context) : ViewGroup(context) {
   private var citationRanges: List<IntRange> = emptyList()
   private var citationColor = 0
   private val markedBlocks = mutableSetOf<Int>()
-  private val blockTint = Paint()
+  private val blockTint = Paint(Paint.ANTI_ALIAS_FLAG)
+  private val blockRadius = BLOCK_RADIUS_DP * density
 
   fun markCitations(ranges: List<IntRange>, tint: Int) {
     citationRanges = ranges
@@ -1267,7 +1268,7 @@ internal class MarkdownContainerView(context: Context) : ViewGroup(context) {
     // Code and table backgrounds are opaque. Only these blocks need an overlay.
     for (index in markedBlocks) {
       val child = getChildAt(index) ?: continue
-      canvas.drawRoundRect(child.left.toFloat(), child.top.toFloat(), child.right.toFloat(), child.bottom.toFloat(), 3f, 3f, blockTint)
+      canvas.drawRoundRect(child.left.toFloat(), child.top.toFloat(), child.right.toFloat(), child.bottom.toFloat(), blockRadius, blockRadius, blockTint)
     }
   }
 

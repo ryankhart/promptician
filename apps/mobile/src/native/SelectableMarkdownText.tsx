@@ -30,9 +30,12 @@ export function SelectableMarkdownText(props: SelectableMarkdownTextProps) {
   const gt = useGT();
   const hasCitations = props.markdown.includes("t3-citation:");
   const theme = useUniwindTheme();
-  const [shown, setShown] = useState("");
+  const [shown, setShown] = useState<{ markdown: string; text: string } | null>(null);
   const hasDraft = Boolean(props.draftCitations?.length);
-  const merged = hasDraft && shown ? draftCitationRanges(shown, props.draftCitations ?? []) : [];
+  const merged =
+    hasDraft && shown?.markdown === props.markdown
+      ? draftCitationRanges(shown.text, props.draftCitations ?? [])
+      : [];
   const selectionColor = themeColorWithAlpha(theme["--color-focus"], 0.32);
   const selectionHandleColor = theme["--color-focus"];
   const textStyle =
@@ -47,7 +50,12 @@ export function SelectableMarkdownText(props: SelectableMarkdownTextProps) {
         onRenderedTextChange={
           hasDraft || props.onRenderedTextChange
             ? (event) => {
-                setShown(event.text);
+                const { text } = event;
+                setShown((previous) =>
+                  previous?.markdown === props.markdown && previous.text === text
+                    ? previous
+                    : { markdown: props.markdown, text },
+                );
                 props.onRenderedTextChange?.(event);
               }
             : undefined
