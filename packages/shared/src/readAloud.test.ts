@@ -115,6 +115,16 @@ it("reads shortcut symbols as key names, leaving arrows in prose to the voice", 
   );
 });
 
+it("skips emoji without joining words or shifting the next highlight", () => {
+  const markdown = "Done 🎉, one👩🏽‍💻two 🇺🇸 1️⃣ ✅ ❌ end.";
+  const speech = readAloudSpeech(markdown, true, { skipEmoji: true });
+  expect(speech.text).toBe("Done, one two end.");
+  expect(speech.sources[speech.text.indexOf("two")]).toBe(markdown.indexOf("two"));
+  expect(readAloudText("A ✅✅, B.", true, { skipEmoji: true })).toBe("A, B.");
+  expect(readAloudText("🏳️‍🌈👍🏽❤️", true, { skipEmoji: true })).toBe("");
+  expect(readAloudText("© 2026 `x🙂y`.", true, { skipEmoji: true })).toBe("© 2026 x y.");
+});
+
 it("reads emoji by the names it is given, mapped back to the emoji", () => {
   const markdown = "Done 🎉, all pass 👍.";
   const names: Record<string, string> = { "🎉": "party popper", "👍": "thumbs up" };

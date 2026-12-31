@@ -657,9 +657,10 @@ export function createReadAloudController(
     if (settings.provider !== "off" && settings.provider !== "system") platform.primeAudio?.();
     // Only replies with formulas or emoji wait for their words, so others start in the same turn.
     const pendingMath = prepareMath(markdown);
-    const pendingEmoji = prepareReadAloudEmoji(markdown);
+    const pendingEmoji = settings.readEmoji ? prepareReadAloudEmoji(markdown) : undefined;
     const words: ReadAloudWords = {
       math: pendingMath instanceof Promise ? await pendingMath.catch(() => undefined) : pendingMath,
+      skipEmoji: !settings.readEmoji,
       emoji: pendingEmoji && (await pendingEmoji.catch(() => undefined)),
       windowsDrivePaths: host.windowsDrivePaths,
       appOrigins: host.appOrigins,

@@ -219,6 +219,7 @@ export type SpeakEmoji = (emoji: string) => string | undefined;
 /** Words for what a reply shows as something other than text. */
 export interface ReadAloudWords {
   readonly math?: SpeakMath | undefined;
+  readonly skipEmoji?: boolean;
   readonly emoji?: SpeakEmoji | undefined;
   /**
    * The reply's host's `windowsDrivePaths` capability. On `false` a `C:\x` in prose shows as
@@ -230,7 +231,27 @@ export interface ReadAloudWords {
 }
 
 const EMOJI =
-  /\p{Regional_Indicator}{2}|[#*0-9]\uFE0F?\u20E3|\p{Extended_Pictographic}[\uFE0F\p{Emoji_Modifier}]*(?:\u200D\p{Extended_Pictographic}[\uFE0F\p{Emoji_Modifier}]*)*/gu;
+  /\p{Regional_Indicator}{1,2}|[#*0-9]\uFE0F?\u20E3|\p{Extended_Pictographic}[\uFE0F\p{Emoji_Modifier}]*(?:\u200D\p{Extended_Pictographic}[\uFE0F\p{Emoji_Modifier}]*)*(?:[\u{E0020}-\u{E007E}]+\u{E007F})?|\p{Emoji_Modifier}/gu;
+
+// Work on the assembled line so code, links and narration use the same source offsets.
+// Keep text symbols such as © and ™ unless explicitly presented as emoji.
+function withoutEmoji(run: Run): Run {
+  const parts: Run[] = [];
+  let from = 0;
+  for (const match of run.text.matchAll(EMOJI)) {
+    if (/^[©®™]$/u.test(match[0])) continue;
+    const end = match.index + match[0].length;
+    let start = match.index;
+    // Replace the whole gap with padding so punctuation can absorb it.
+    while (start > from && /[ \t]/.test(run.text.charAt(start - 1))) start--;
+    parts.push({ text: run.text.slice(from, start), sources: run.sources.slice(from, start) });
+    parts.push(added(" "));
+    from = end;
+  }
+  if (!from) return run;
+  parts.push({ text: run.text.slice(from), sources: run.sources.slice(from) });
+  return concat(parts);
+}
 
 /** Says each match of `pattern` that `wordsFor` has words for, spread over the match's source. */
 function sayAs(
@@ -472,7 +493,8 @@ function speechOf(
     text += run.text;
     for (const source of run.sources) sources.push(source);
   };
-  const speak = (run: Run, node: Positioned) => {
+  const speak = (input: Run, node: Positioned) => {
+    const run = words.skipEmoji ? withoutEmoji(input) : input;
     let spokenStart: number | null = null;
     let lineStart = 0;
     while (lineStart <= run.text.length) {

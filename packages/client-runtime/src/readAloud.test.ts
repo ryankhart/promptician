@@ -1,7 +1,8 @@
 import { visibleNarration, planNarration, narrationFrame } from "./richNarration.ts";
 import { expect, it, vi } from "vite-plus/test";
 import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { DEFAULT_READ_ALOUD_SETTINGS } from "@t3tools/contracts/readAloud";
+import * as Schema from "effect/Schema";
+import { DEFAULT_READ_ALOUD_SETTINGS, ReadAloudSettings } from "@t3tools/contracts/readAloud";
 import { readAloudTapAtShown } from "@t3tools/shared/read-aloud";
 import {
   appleSystemSpeechRate,
@@ -56,6 +57,29 @@ function deferred<A>() {
   });
   return { promise, resolve };
 }
+
+it("defaults older preferences to silent emoji without resetting the voice", () => {
+  const legacy: Partial<Record<keyof ReadAloudSettings, unknown>> = {
+    ...DEFAULT_READ_ALOUD_SETTINGS,
+    voice: "saved",
+  };
+  delete legacy.readEmoji;
+  const decoded = Schema.decodeUnknownSync(ReadAloudSettings)(legacy);
+  expect(decoded).toMatchObject({ readEmoji: false, voice: "saved" });
+});
+
+it("keeps emoji out of provider input by default and reads names on request", async () => {
+  const spoken: string[] = [];
+  const controller = createReadAloudController(async (text) => {
+    spoken.push(text);
+    return { play: async () => {}, pause: () => {}, stop: () => {}, finished: Promise.resolve() };
+  });
+  const settings = { ...DEFAULT_READ_ALOUD_SETTINGS, provider: "system" as const };
+  await controller.start("empty", "👍", settings);
+  await controller.start("quiet", "Great👍 work.", settings);
+  await controller.start("names", "Great👍 work.", { ...settings, readEmoji: true });
+  expect(spoken).toEqual(["Great work.", "Great thumbs up work."]);
+});
 
 it("stops obsolete requests before they can play and owns only the newest message", async () => {
   const old = deferred<SpeechPlayback>();

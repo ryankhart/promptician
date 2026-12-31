@@ -1148,6 +1148,18 @@ export function ReadAloudSettingsSection() {
             }
           />
           <SettingsRow
+            title={gt`Read emoji aloud`}
+            devicePreference
+            description={gt`Speak emoji names when reading replies.`}
+            control={
+              <Switch
+                aria-label={gt`Read emoji aloud`}
+                checked={settings.readEmoji}
+                onCheckedChange={(readEmoji) => change({ readEmoji })}
+              />
+            }
+          />
+          <SettingsRow
             title={gt({ context: "noun, a sample of the voice" })`Preview`}
             description={
               state.id === "read-aloud-preview" && state.error

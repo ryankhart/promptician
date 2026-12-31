@@ -167,6 +167,7 @@ const SETTINGS_SEARCH_TERMS = {
     msg("Speed"),
     msg("Background playback"),
     msg("Skip code blocks"),
+    msg("Read emoji aloud"),
     msg("Play preview"),
     msg("Stop preview"),
     msg("Local model"),

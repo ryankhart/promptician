@@ -868,6 +868,7 @@ const SETTINGS_SEARCH_ITEMS = [
       msg({ context: "text-to-speech model setting" })`Model`,
       msg("Speed"),
       msg("Skip code blocks"),
+      msg("Read emoji aloud"),
       msg({ context: "noun, a sample of the voice" })`Preview`,
       msg("Word timing"),
     ],

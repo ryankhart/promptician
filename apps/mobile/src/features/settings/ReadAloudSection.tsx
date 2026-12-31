@@ -429,6 +429,11 @@ export function ReadAloudSection() {
               value={settings.skipCodeBlocks}
               onValueChange={(skipCodeBlocks) => change({ skipCodeBlocks })}
             />
+            <ListToggleRow
+              label={gt`Read emoji aloud`}
+              value={settings.readEmoji}
+              onValueChange={(readEmoji) => change({ readEmoji })}
+            />
             <ListActionRow
               label={
                 state.id === "preview" && state.status !== "error"

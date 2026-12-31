@@ -54,6 +54,7 @@ export const ReadAloudSettings = Schema.Struct({
   captionPlacement: Schema.optionalKey(Schema.Literals(["bar", "off", "adaptive"])),
   captionStyle: Schema.optionalKey(Schema.Literals(["phrases", "ticker"])),
   scrolling: Schema.optionalKey(Schema.Literals(["continuous", "line", "grouped"])),
+  readEmoji: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   skipCodeBlocks: Schema.Boolean,
   backgroundPlayback: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
 });
@@ -67,6 +68,7 @@ export const DEFAULT_READ_ALOUD_SETTINGS: ReadAloudSettings = {
   voice: "",
   speed: 1,
   language: "auto",
+  readEmoji: false,
   skipCodeBlocks: true,
   backgroundPlayback: true,
 };
