@@ -54,15 +54,15 @@ for (const binding of [
   if (!composer.includes(binding))
     throw new Error(`Check desktop dictation after merge: missing ${binding}`);
 }
-if (tests.length) {
+function runTests(files, options) {
+  if (!files.length) return { code: 0, assertions: [] };
   const report = NodePath.join(NodeOS.tmpdir(), "fork-test-report.json");
   NodeFS.rmSync(report, { force: true });
   const code = runVp([
     "test",
     "run",
-    ...tests,
-    // On the Windows runner a single Playwright click can consume the 15s test budget.
-    "--testTimeout=45000",
+    ...files,
+    ...options,
     "--maxWorkers=2",
     "--reporter=default",
     "--reporter=json",
@@ -71,6 +71,23 @@ if (tests.length) {
   if (!NodeFS.existsSync(report)) throw new Error(`tests exited (${code}) and wrote no report`);
   const results = JSON.parse(NodeFS.readFileSync(report, "utf8")).testResults;
   const assertions = results.flatMap((suite) => suite.assertionResults);
+  if (code !== 0 && !assertions.some((test) => test.status === "failed")) {
+    throw new Error("Test suite error, see log");
+  }
+  return { code, assertions };
+}
+
+if (tests.length) {
+  // The browser override would shorten the server's 120s budget for Git integration tests.
+  const server = runTests(
+    tests.filter((file) => file.startsWith("apps/server/")),
+    [],
+  );
+  const clients = runTests(
+    tests.filter((file) => !file.startsWith("apps/server/")),
+    ["--testTimeout=45000"],
+  );
+  const assertions = [...server.assertions, ...clients.assertions];
   for (const layout of ["list", "clear", "boxes", "tabs", "chips", "drawer"]) {
     if (
       !assertions.some(
@@ -90,17 +107,15 @@ if (tests.length) {
       throw new Error(`Missing or failed dictation regression test: ${name}`);
     }
   }
-  if (code !== 0) {
+  if (server.code !== 0 || clients.code !== 0) {
     const known = NodeFS.readFileSync(new URL("./known-test-failures.txt", import.meta.url), "utf8")
       .split("\n")
       .map((s) => s.trim())
       .filter((s) => s && !s.startsWith("#"));
     const failed = assertions.filter((a) => a.status === "failed").map((a) => a.fullName);
     const unknown = failed.filter((name) => !known.some((k) => name.includes(k)));
-    if (failed.length === 0 || unknown.length) {
-      throw new Error(
-        `tests failed:\n  ${(unknown.length ? unknown : ["(suite error, see log)"]).join("\n  ")}`,
-      );
+    if (unknown.length) {
+      throw new Error(`tests failed:\n  ${unknown.join("\n  ")}`);
     }
     console.log(`${failed.length} known failure(s) ignored`);
   }
