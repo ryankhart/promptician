@@ -218,11 +218,7 @@ const truncateReviewSubject = (subject: string) =>
 const REVIEW_BRANCH_COMMIT_MAX_OUTPUT_BYTES = 128 * 1024;
 // Client patch parsers require a/ and b/ prefixes; override user diff prefix settings.
 export const PATCH_RENDER_PREFIX_ARGS = ["--src-prefix=a/", "--dst-prefix=b/"] as const;
-// Scratch indexes live outside .git/index, but git still honours the repository's
-// core.splitIndex setting when it writes one. That would drop a fresh
-// .git/sharedindex.* next to the real index and, under splitIndex.sharedIndexExpire,
-// delete the shared index the real .git/index still points at. Writing scratch
-// indexes unsplit keeps the repository's own index readable.
+// Keep scratch indexes unsplit so shared-index expiry cannot remove a file the real index uses.
 export const TEMP_INDEX_CONFIG_ARGS = [
   "-c",
   "core.splitIndex=false",
@@ -2304,6 +2300,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
   // and would pick the same folder, which the loser's failed checkout then deletes.
   const worktreeCreationLocks = yield* KeyedLock.make<string>();
   const withWorktreeCreationLock = worktreeCreationLocks.withLock;
+  const windowsWorktreeAdds = yield* KeyedLock.make<string>();
   // Pulls from one checkout share FETCH_HEAD, so concurrent ones (several projects in
   // subfolders of one repository) fail with "Cannot fast-forward to multiple branches".
   const withPullLock = makeRepositoryLock();
@@ -12231,7 +12228,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
           if (commitSha === early.commitSha && (yield* taken))
             return { worktreePath, cloned: null };
         }
-        const stockCheckout = executeGitWithStableDiagnostics(
+        const addWorktree = executeGitWithStableDiagnostics(
           "GitVcsDriver.createWorktree",
           input.cwd,
           [
@@ -12257,6 +12254,12 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
             ...(sparsePatterns === null ? checkoutProgressOptions : {}),
           },
         );
+        // On Windows, simultaneous adds can observe partially written worktree metadata.
+        // Keep separate repositories independent and leave the shared config lock free.
+        const stockCheckout =
+          hostPlatform === "win32"
+            ? windowsWorktreeAdds.withLock((yield* resolveCommonDir) ?? input.cwd, addWorktree)
+            : addWorktree;
         const sparseCheckout =
           sparsePatterns === null
             ? Effect.void

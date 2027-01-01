@@ -9573,6 +9573,9 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
 
         // Git has no lock timeout for .git/config, which every worktree shares: a writer that
         // overlaps another fails, and a branch can then be left without its worktree.
+        const platform = yield* HostProcess.Platform;
+        let registrations = 0;
+        let peakRegistrations = 0;
         let configWriters = 0;
         let peakConfigWriters = 0;
         const delegate = yield* ChildProcessSpawner.ChildProcessSpawner;
@@ -9584,14 +9587,25 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
               (args[0] === "branch" &&
                 (args[1] === "-m" || args[1]?.startsWith("--set-upstream-to"))) ||
               (args[0] === "config" && !args[1]?.startsWith("-"));
-            if (!writesConfig) return yield* delegate.spawn(command);
-            configWriters += 1;
+            const registers =
+              args.includes("worktree") && args.includes("add") && !args.includes("-h");
+            if (!writesConfig && !registers) return yield* delegate.spawn(command);
+            if (registers) {
+              registrations += 1;
+              peakRegistrations = Math.max(peakRegistrations, registrations);
+            }
+            if (writesConfig) configWriters += 1;
             peakConfigWriters = Math.max(peakConfigWriters, configWriters);
             const handle = yield* delegate.spawn(command);
             return ChildProcessSpawner.makeHandle({
               ...handle,
               exitCode: handle.exitCode.pipe(
-                Effect.ensuring(Effect.sync(() => (configWriters -= 1))),
+                Effect.ensuring(
+                  Effect.sync(() => {
+                    if (writesConfig) configWriters -= 1;
+                    if (registers) registrations -= 1;
+                  }),
+                ),
               ),
             });
           }),
@@ -9628,6 +9642,7 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
         );
 
         assert.equal(peakConfigWriters, 1);
+        if (platform === "win32") assert.equal(peakRegistrations, 1);
         for (const branch of branches) {
           const renamed = `${branch}-renamed`;
           assert.equal(yield* git(cwd, ["config", `branch.${renamed}.remote`]), "origin");
