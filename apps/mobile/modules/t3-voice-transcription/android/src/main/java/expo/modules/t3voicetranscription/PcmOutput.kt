@@ -60,7 +60,7 @@ private suspend fun streamLivePcm(
   val started = clock.markNow()
   val buffer = ByteArray(3200)
   var sent = 0L
-  var deadline = 0L
+  var lastSend = 0L
   capture.file.inputStream().use { input ->
     while (true) {
       while (sent < snapshot.bytes) {
@@ -70,13 +70,14 @@ private suspend fun streamLivePcm(
         requireCompleteAudio(count == toRead && count % 2 == 0) {
           "Recorded PCM contains an incomplete audio frame."
         }
-        deadline = maxOf(
-          deadline + (count * 1000L + 31999) / 32000,
-          started.elapsedNow().inWholeMilliseconds
-        )
+        // Schedule against total audio time so slow writes don't compound. After a stall,
+        // catch up at no more than 4/3 speed, measured between write starts.
+        val audioMs = ((sent + count) * 1000L + 31999) / 32000
+        val minGapMs = (count * 750L + 31999) / 32000
+        val deadline = maxOf(audioMs, lastSend + minGapMs)
         delay((deadline - started.elapsedNow().inWholeMilliseconds).coerceAtLeast(0))
+        lastSend = started.elapsedNow().inWholeMilliseconds
         output.write(buffer, count)
-        deadline = started.elapsedNow().inWholeMilliseconds
         sent += count
       }
       if (snapshot.finished) break
