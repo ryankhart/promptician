@@ -28,8 +28,8 @@ import {
 /**
  * The bottom notice slot: an undo while one is offered, then the machine load pill, then a store
  * update.
- * `onClearanceChange` reports how far above the bottom a list must end to stay clear of the
- * pill. The brief undo notice keeps what was reserved, so the list does not jump around it.
+ * Android reserves the visible Undo notice's height so the Working drawer stays above it.
+ * On iOS, keep the pill's clearance during Undo so the list doesn't jump.
  */
 export function ThreadUndoNotice(props: {
   readonly visible: boolean;
@@ -152,7 +152,7 @@ export function ThreadUndoNotice(props: {
       // Also fires when the slot moves, such as above the keyboard, so the clearance follows it.
       onLayout={(event) => {
         const height = event.nativeEvent.layout.height;
-        if (hasSelectionBar) {
+        if (hasSelectionBar || (Platform.OS === "android" && notice !== null)) {
           reportClearance(height > 0 ? height : undefined);
           return;
         }
