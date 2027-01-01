@@ -13,8 +13,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -77,6 +79,7 @@ class LivePcmCaptureTest {
     val capture = LivePcmCapture(source, file)
     try {
       capture.start(this, 300.0) {}
+      val previews = mutableListOf<String>()
       val transcript = async {
         collectGoogleVoiceTranscript(
           livePcmResponses(capture, output, testScheduler.timeSource) {
@@ -90,7 +93,8 @@ class LivePcmCaptureTest {
               emit(SpeechRecognizerResponse.PartialTextResponse(" End."))
               emit(SpeechRecognizerResponse.CompletedResponse)
             }
-          }
+          },
+          onText = { previews.add(it) }
         )
       }
       source.chunks.send(first)
@@ -107,6 +111,8 @@ class LivePcmCaptureTest {
       assertTrue(source.released)
       assertFalse(capture.isRecording)
       assertEquals("Opening. Repeat. Repeat. 中間。 End.", transcript.await())
+      assertTrue(previews.any { it.endsWith("An unfinished ending") })
+      assertEquals("Opening. Repeat. Repeat. 中間。 End.", previews.last())
       assertArrayEquals(first + tail, output.bytes.toByteArray())
       assertArrayEquals(first + tail, file.readBytes())
     } finally {
@@ -176,6 +182,68 @@ class LivePcmCaptureTest {
       )
       assertEquals("Complete.", text)
       assertArrayEquals(expected, output.bytes.toByteArray())
+    } finally {
+      capture.cancel()
+      file.delete()
+    }
+  }
+
+  @Test fun longDictationWithSlowWritesKeepsUpWithTheMicrophone() = runTest {
+    // A 5 ms write on every 100 ms chunk used to add 15 seconds over five minutes.
+    val elapsed = streamFiveMinutes(writeMs = 5)
+    assertTrue("Expected near-live completion, took $elapsed ms", elapsed <= 301_000)
+  }
+
+  @Test fun speechEngineSlowerThanRealTimeGetsTheWholeBacklog() = runTest {
+    // The recognizer falls a minute behind. It must still receive every byte.
+    assertTrue(streamFiveMinutes(writeMs = 125) >= 375_000)
+  }
+
+  @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+  private suspend fun TestScope.streamFiveMinutes(writeMs: Long): Long {
+    val chunkCount = 3000
+    val source = object : PcmCaptureSource {
+      override val capacityBytes = 32000
+      var remaining = chunkCount
+      override fun start() = Unit
+      override suspend fun read(buffer: ByteArray, blocking: Boolean): Int {
+        if (remaining == 0) return 0
+        kotlinx.coroutines.delay(100)
+        remaining--
+        return 3200
+      }
+      override fun stop() = Unit
+      override fun release() = Unit
+    }
+    val ended = CompletableDeferred<Unit>()
+    var written = 0L
+    var lastWrite = -1000L
+    var shortestGap = Long.MAX_VALUE
+    val output = object : PcmOutput {
+      override suspend fun write(buffer: ByteArray, count: Int) {
+        val now = testScheduler.currentTime
+        shortestGap = minOf(shortestGap, now - lastWrite)
+        lastWrite = now
+        kotlinx.coroutines.delay(writeMs)
+        written += count
+      }
+      override fun finish() { ended.complete(Unit) }
+      override fun verifyConsumed() = Unit
+      override fun close() = Unit
+    }
+    val file = File.createTempFile("live-capture-test-", ".pcm")
+    val capture = LivePcmCapture(source, file)
+    try {
+      capture.start(this, chunkCount / 10.0) {}
+      livePcmResponses(capture, output, testScheduler.timeSource) {
+        flow {
+          ended.await()
+          emit(SpeechRecognizerResponse.CompletedResponse)
+        }
+      }.collect()
+      assertEquals(chunkCount * 3200L, written)
+      assertTrue("never faster than 4/3 real time", shortestGap >= 75)
+      return testScheduler.currentTime
     } finally {
       capture.cancel()
       file.delete()
