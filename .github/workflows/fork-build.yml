@@ -1,7 +1,7 @@
 # Personal fork pipeline (see FORK.md).
 #
 # Every few hours: if MT Code published a new munim-v* release, merge it into
-# this fork's `main` (Claude resolves any conflict), then test, build the
+# this fork's `main` (local Codex resolves any conflict), then test, build the
 # Windows installer and publish it as a GitHub release. The desktop app's
 # update arrow reads those releases.
 #
@@ -94,29 +94,23 @@ jobs:
 
       - name: Merge the new release in
         id: merge
-        env:
-          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
         run: |
           if [ "$BASE_TAG" = "$LATEST_TAG" ]; then
             echo "merged=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          # Hands any conflict left in the working tree to Claude; stops the run if one remains.
+          git show HEAD:fork/local-codex.py > "$RUNNER_TEMP/local-codex.py"
+          git show HEAD:fork/resolve-conflicts-prompt.md > "$RUNNER_TEMP/rules.md"
+          # Hands any conflict left in the working tree to local Codex; stops the run if one remains.
           resolve() {
             # The fork's README replaces MT Code's, so the fork's side always wins.
             if git diff --name-only --diff-filter=U | grep -qx README.md; then
               git checkout --ours README.md && git add README.md
             fi
             [ -n "$(git diff --name-only --diff-filter=U)" ] || return 0
-            command -v claude >/dev/null || npm install -g @anthropic-ai/claude-code >/dev/null
-            echo "::group::Claude resolves ($1): $(git diff --name-only --diff-filter=U | tr '\n' ' ')"
-            claude -p "$(cat fork/resolve-conflicts-prompt.md)
-
-          What is being applied right now: $1" \
-              --permission-mode bypassPermissions --max-turns 80 --output-format text || true
-            echo "::endgroup::"
+            python "$RUNNER_TEMP/local-codex.py" resolve "$1" < "$RUNNER_TEMP/rules.md"
             if [ -n "$(git diff --name-only --diff-filter=U)" ] || git diff --cached | grep -qE '^\+(<<<<<<<|>>>>>>>) '; then
-              echo "Conflicts remain after Claude's attempt"; exit 1
+              echo "Conflicts remain after local resolution"; exit 1
             fi
           }
           # Undo fork commits the new release replaces (fork/now-in-mtcode.txt), one commit each.

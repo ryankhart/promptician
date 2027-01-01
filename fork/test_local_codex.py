@@ -1,0 +1,51 @@
+"""Offline handoff regression test using only temporary local Git repositories."""
+import contextlib
+import hashlib
+import json
+from pathlib import Path
+import runpy
+import tempfile
+import unittest
+from unittest.mock import patch
+
+api = runpy.run_path(str(Path(__file__).with_name("local-codex.py")))
+git = api["git"]
+
+
+class Handoff(unittest.TestCase):
+    def test_resume(self):
+        with tempfile.TemporaryDirectory() as tmp, contextlib.chdir(tmp):
+            remote = str(Path(tmp) / "mail.git")
+            git("init", "--bare", remote)
+            git("init", "-b", "main")
+            git("config", "user.name", "Test")
+            git("config", "user.email", "test@example.com")
+            git("remote", "add", "origin", remote)
+            path = Path("hello.txt")
+            for branch, text in [("main", "Hello"), ("other", "Hello world!"), ("main", "Hello Ryan")]:
+                if branch == "other":
+                    git("checkout", "-b", branch)
+                elif path.exists():
+                    git("checkout", branch)
+                path.write_bytes((text+"\n").encode())
+                git("add", "hello.txt")
+                git("commit", "-m", "fixture")
+            with self.assertRaises(api["subprocess"].CalledProcessError):
+                git("merge", "other")
+            payload = api["packet"]("merge", "Use Ryan and keep the exclamation mark.")
+            key = hashlib.sha256(payload).hexdigest()
+            api["publish"](remote, api["QUEUE"]+key, payload)
+            files = json.loads(payload)["files"]
+            for bad in [{}, {"hello.txt": None}, {"hello.txt": "<<<<<<< HEAD\n"}]:
+                with self.assertRaises(ValueError):
+                    api["validate"](files, bad)
+            with patch.dict(api["worker"].__globals__, solve=lambda req: {"hello.txt": "Hello Ryan!\n"}):
+                api["worker"](remote)
+            api["resolve"]("merge", "Use Ryan and keep the exclamation mark.")
+            self.assertEqual(path.read_text(), "Hello Ryan!\n")
+            self.assertFalse(git("ls-files", "-u"))
+            self.assertFalse(api["refs"](remote))
+
+
+if __name__ == "__main__":
+    unittest.main()

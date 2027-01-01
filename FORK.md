@@ -48,7 +48,7 @@ Windows and WSL share the same dependencies. During installation, [the prepare s
 
 The [Fork sync and build](.github/workflows/fork-build.yml) workflow runs every four hours:
 
-1. If MT Code published a new `munim-v*` release, it merges that release into `main` as one merge commit ("Merge MT Code 0.1.70"). First, each fork commit listed in [`fork/now-in-mtcode.txt`](fork/now-in-mtcode.txt) whose upstream replacement the release contains is undone by its own `chore(fork): drop …` commit, which also deletes the entry. A conflict in `README.md` always keeps this fork's version. Any other conflict is resolved by Claude Code (see [`fork/resolve-conflicts-prompt.md`](fork/resolve-conflicts-prompt.md)), and the resolution lives in the merge commit; if it can't, the run stops.
+1. If MT Code published a new `munim-v*` release, it merges that release into `main` as one merge commit ("Merge MT Code 0.1.70"). First, each fork commit listed in [`fork/now-in-mtcode.txt`](fork/now-in-mtcode.txt) whose upstream replacement the release contains is undone by its own `chore(fork): drop …` commit, which also deletes the entry. A conflict in `README.md` always keeps this fork's version. Any other conflict is resolved by local Codex using the signed-in ChatGPT subscription (see [`fork/resolve-conflicts-prompt.md`](fork/resolve-conflicts-prompt.md)), and the resolution lives in the merge commit; if it can't, the run stops.
 2. On a Windows runner it installs dependencies, runs the tests and typechecks for every file the fork's commits touch, and builds the installer.
 3. It checks the installer ([`fork/check-installer.mjs`](fork/check-installer.mjs)): the program, all three of the running window's tiles and the web client (browser tab icons, and the name it installs under) are the fork's, each fork feature is inside and wording the fork replaces is not ([`fork/installer-markers.txt`](fork/installer-markers.txt)), every "T3 Code" still in the app's own text is on the approved list ([`fork/old-name-allowlist.txt`](fork/old-name-allowlist.txt), which gives the reason for each; a new one fails the release and the message prints the line to add), and the bundled Chrome extension has the fork's name and icons. Then it publishes a GitHub release with the installer and `latest.yml`. Its notes ([`fork/release-notes.mjs`](fork/release-notes.mjs)) list one line per `feat`, `fix` or `perf` commit that is new since the previous release, taken from the commit subject, so write subjects a user would understand. When the MT Code base moved, they also list MT Code's own changes from its release notes.
 4. Only then does `main` move forward to the merge. It is never force-pushed; if someone pushed to `main` during the build, the two are merged.
@@ -115,7 +115,6 @@ The phone app needs `crypto.getRandomValues`, which Hermes lacks; `apps/mobile/s
 
 - `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD`: the phone app's signing key (alias `t3codefork`). Keep the key: Android refuses an update signed with a different one.
 - `ANDROID_GOOGLE_SERVICES_JSON` (optional): the Firebase client file that lets the phone app receive [notifications](#phone-notifications).
-- `CLAUDE_CODE_OAUTH_TOKEN`: from `claude setup-token`, used only to resolve merge conflicts.
 - `FORK_PUSH_TOKEN`: a fine-grained token for this repository with Contents and Workflows read/write. The built-in token can't push branches whose commits change `.github/workflows`, and every MT Code merge does.
 
 All other workflows inherited from T3 Code and MT Code are switched off by the pipeline.
@@ -123,3 +122,9 @@ All other workflows inherited from T3 Code and MT Code are switched off by the p
 ## Where it lives
 
 This repository, `ryankhart/promptician`, is a standalone copy, not a GitHub fork, so its commits count on its owner's GitHub profile (GitHub never counts commits made in a fork). Until December 2026 the app was built in [`ryankhart/t3code`](https://github.com/ryankhart/t3code), a fork of T3 Code, where each MT Code release was rebased onto rather than merged. Its last release told installed copies to update from here instead, and it stays a fork only for opening pull requests to T3 Code. The pipeline's `UPDATES_REPO` variable (unset here) is what pointed that last release at this repository.
+
+## Local conflict resolution
+
+Run a trusted copy of `fork/local-codex.py worker` every few minutes in a dedicated bare Git repository with the fork owner's Git identity and authenticated Git access. Codex CLI uses its local ChatGPT login. The worker sends conflict hunks and nearby context to Astra in read-only mode. No login goes to Actions.
+
+Actions posts a temporary orphan branch under `codex-merge/` with unresolved files and waits up to 30 minutes for a matching `codex-answer/` branch. Both contain public source data. The packet digest covers the exact files, stage hashes, operation and rules. Only the conflicted paths can be staged. The next scheduled build can reuse a late answer for an identical packet. Changed conflicts need a fresh answer. A successful handoff removes both refs. Review stale refs manually if a merge is superseded. Binary conflicts, uncertain answers and invalid packets stop the merge.
