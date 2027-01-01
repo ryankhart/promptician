@@ -237,7 +237,7 @@ it.effect(
       const sql = yield* SqlClient.SqlClient;
       const now = "2026-09-09T12:00:00.000Z";
       const hugeInterval = '{"type":"interval","everyMs":9000000000000000}';
-      for (const row of [
+      const fixtures = [
         { id: "stuck-valid", next: now, status: "running" },
         { id: "stuck-corrupt", next: now, status: "running", scheduleJson: "broken" },
         { id: "stuck-huge", next: now, status: "running", scheduleJson: hugeInterval },
@@ -248,11 +248,12 @@ it.effect(
         { id: "due-second", next: now, status: "never" },
         { id: "due-third", next: now, status: "never" },
         { id: "on-without-next", next: null, status: "failed" },
-      ]) {
+        { id: "due-backlog", next: now, status: "never" },
+      ] as const;
+      for (const row of fixtures) {
         yield* insertRow(sql, { ...row, enabled: 1 }, now);
       }
 
-      yield* insertRow(sql, { id: "due-backlog", next: now, status: "never", enabled: 1 }, now);
       yield* sql`UPDATE scheduled_tasks SET title = '[spare] check' WHERE task_id='due-backlog'`;
       yield* TestClock.setTime(Date.parse(now) + 1_000);
       const dispatched = yield* Ref.make(0);
@@ -299,7 +300,7 @@ it.effect(
       }>`SELECT task_id, last_run_status, last_run_error, next_run_at, run_count
        FROM scheduled_tasks ORDER BY task_id`;
       const byId = new Map(rows.map((row) => [row.task_id, row]));
-      assert.equal(rows.length, 10);
+      assert.equal(rows.length, fixtures.length);
       const deferred = byId.get("due-backlog");
       assert.equal(deferred?.run_count, 0);
       assert.isTrue(deferred?.last_run_error?.includes("Spare capacity") === true);

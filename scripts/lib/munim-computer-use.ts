@@ -155,9 +155,13 @@ async function extractArchive(archive: string, name: string, destination: string
     await execFile("unzip", ["-o", "-q", archive, "-d", destination]);
     return;
   }
-  await execFile("tar", ["-xf", NodePath.basename(archive), "-C", destination], {
-    cwd: NodePath.dirname(archive),
-  });
+  // Git for Windows ships GNU tar, which expects POSIX paths for both -f and -C.
+  const cwd = NodePath.dirname(archive);
+  await execFile(
+    "tar",
+    ["-xf", NodePath.basename(archive), "-C", NodePath.relative(cwd, destination)],
+    { cwd },
+  );
 }
 
 export interface StageOptions {
