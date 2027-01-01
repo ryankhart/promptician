@@ -354,6 +354,7 @@ it.each(["hasPendingApprovals"] as const)(
 
 it("uses native Windows completion notifications without a persistent browser banner", async () => {
   await using app = setup();
+  state.standaloneMac = true;
   const show = vi.fn<(notification: DesktopThreadNotification) => Promise<boolean>>(
     async () => true,
   );
@@ -430,6 +431,7 @@ it("uses native Windows completion notifications without a persistent browser ba
 
 it("falls back to a tracked browser notification when native delivery fails", async () => {
   await using app = setup();
+  state.standaloneMac = true;
   state.mode = "notifications-and-sound";
   let emit: ((event: DesktopThreadNotificationEvent) => void) | undefined;
   const show = vi.fn<(notification: DesktopThreadNotification) => Promise<boolean>>(
@@ -845,6 +847,7 @@ it.each(["macOS notification", "toast"])(
   "closes a side chat's %s when its parent opens with it in the panel",
   async (surface) => {
     await using app = setup();
+    state.standaloneMac = true;
     using _bridge = stubGlobal("desktopBridge", {
       getClientPlatform: () => "darwin",
       onNotificationBadgeClear: () => () => {},
