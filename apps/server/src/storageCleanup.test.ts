@@ -777,10 +777,6 @@ const withBigFiles = (onWalk: () => Effect.Effect<unknown> = () => Effect.void) 
       }),
     );
   });
-const cleanupTestLayer = GitVcsDriver.layer.pipe(
-  Layer.provideMerge(ServerConfig.layerTest(process.cwd(), { prefix: "storage-cleanup-" })),
-  Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
-);
 const linkDirectory = Effect.fnUntraced(function* (target: string, link: string) {
   const platform = yield* HostProcess.Platform;
   yield* Effect.promise(() =>
