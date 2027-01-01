@@ -5,6 +5,7 @@
 // Usage: node fork/check-changes.mjs <base-tag>
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
+import { createRequire } from "node:module";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 
@@ -33,6 +34,29 @@ const changed = diff.stdout
   .split("\n")
   .map((s) => s.trim())
   .filter((s) => s && NodeFS.existsSync(s));
+
+// Metro bundles unresolved names. Catch partial merges before they crash a screen,
+// without pulling the entire native dependency graph into the Windows build.
+const mobile = changed.filter(
+  (f) => f.startsWith("apps/mobile/src/") && /\.tsx?$/.test(f) && !/\.test\.tsx?$/.test(f),
+);
+if (mobile.length) {
+  const ts = createRequire(new URL("../scripts/package.json", import.meta.url))(
+    "typescript-legacy",
+  );
+  const program = ts.createProgram(
+    [...mobile, "apps/mobile/node_modules/react-native/src/types/globals.d.ts"],
+    { noResolve: true, types: [], target: ts.ScriptTarget.ESNext, jsx: ts.JsxEmit.ReactJSX },
+  );
+  // Cannot find name (with or without a suggestion), or missing shorthand value.
+  const missing = mobile.flatMap((file) =>
+    program
+      .getSemanticDiagnostics(program.getSourceFile(file))
+      .filter(({ code }) => code === 2304 || code === 2552 || code === 18004),
+  );
+  if (missing.length) throw new Error(ts.formatDiagnostics(missing, ts.createCompilerHost({})));
+  console.log(`checked ${mobile.length} mobile files for unresolved names`);
+}
 
 const tests = changed.filter((f) => /\.test\.tsx?$/.test(f) && !f.includes("/browser/"));
 // These browser suites must still run if an upstream merge silently drops our edits.

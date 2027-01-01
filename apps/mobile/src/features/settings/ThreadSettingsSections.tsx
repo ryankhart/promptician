@@ -22,7 +22,7 @@ import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScroll
 import { useAtomValue } from "@effect/atom-react";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import type { ComponentProps } from "react";
-import { View } from "react-native";
+import { Platform, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { settingSwitch } from "@t3tools/client-runtime/scoped-switch";
@@ -487,11 +487,7 @@ function MachineBetaSection({
 }: {
   readonly title: string;
   readonly icon: ComponentProps<typeof SettingsSwitchRow>["icon"];
-  readonly capability?:
-    | "deleteOldToolCalls"
-    | "threadGroups"
-    | "promptCompletion"
-    | "catchUpBrief";
+  readonly capability?: "deleteOldToolCalls" | "threadGroups" | "promptCompletion" | "catchUpBrief";
   readonly setting: MachineBetaSetting;
   readonly description: string;
 }) {

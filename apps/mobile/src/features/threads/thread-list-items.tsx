@@ -2607,9 +2607,6 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
         }
       >
         {returnPulse}
-        {props.outline?.color ? (
-          <ThreadGroupTint color={props.outline.color} end={props.groupEnd === true} />
-        ) : null}
         {grouped ? (
           <ThreadGroupRail
             end={props.groupEnd === true}
@@ -2688,10 +2685,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
             <RegeneratingTitleText
               regenerating={isRegeneratingTitle}
               title={thread.title}
-              className={cn(
-                "text-base",
-                inFolder && fadeCard && "opacity-55",
-              )}
+              className={cn("text-base", inFolder && fadeCard && "opacity-55")}
               colorClassName={
                 inFolder || selected ? titleColor : rowAppearance.mutedForegroundClassName
               }

@@ -20,6 +20,8 @@ import {
   IDLE_THREAD_SELECTION,
   type ThreadSelectionState,
 } from "@t3tools/client-runtime/state/thread-selection";
+import type { ScopedProjectRef } from "@t3tools/contracts/environment";
+import type { ThreadGroup } from "@t3tools/contracts/orchestrationV2";
 import { useRememberThreadSearch } from "./useThreadSearchHistory";
 
 import { useProjects } from "../../state/entities";
@@ -319,6 +321,15 @@ export function HomeRouteScreen() {
     onSelectPendingTask: openPendingTask,
     onDeletePendingTask: confirmDeletePendingTask,
     onNewThreadOnBranch: handleNewThreadOnBranch,
+    onNewThreadInGroup: (group: ThreadGroup, projectRef: ScopedProjectRef) =>
+      selectThreadRoute({
+        draft: {
+          requestId: uuidv4(),
+          environmentId: String(projectRef.environmentId),
+          projectId: String(projectRef.projectId),
+          group,
+        },
+      }),
     onNewThreadInProject: (folderProject: EnvironmentProject) => {
       const project = readNewThreadProject(folderProject);
       selectThreadRoute({
@@ -408,7 +419,6 @@ export function HomeRouteScreen() {
         <PinnedThreadsSwipeArea>
           <HomeScreen
             {...homeScreenProps}
-            onMoveThread={moveThread}
             onSelectionChange={setSelection}
             onHasSelectableThreadsChange={setHasSelectableThreads}
             pinnedSection={usesPinnedDrawer ? "exclude" : "include"}
@@ -418,7 +428,6 @@ export function HomeRouteScreen() {
       ) : listLayout === "list" || listLayout === "clear" ? (
         <HomeScreen
           {...homeScreenProps}
-          onMoveThread={moveThread}
           onSelectionChange={setSelection}
           onHasSelectableThreadsChange={setHasSelectableThreads}
           pinnedSection="include"
@@ -446,7 +455,6 @@ export function HomeRouteScreen() {
           />
           <HomeScreen
             {...homeScreenProps}
-            onMoveThread={moveThread}
             onSelectionChange={setSelection}
             onHasSelectableThreadsChange={setHasSelectableThreads}
             pinnedSection="exclude"
@@ -464,7 +472,6 @@ export function HomeRouteScreen() {
           />
           <HomeScreen
             {...homeScreenProps}
-            onMoveThread={moveThread}
             {...(layoutPreferences.tab === "threads" ? {} : { pendingTasks: NO_PENDING_TASKS })}
             onSelectionChange={setSelection}
             onHasSelectableThreadsChange={setHasSelectableThreads}
@@ -486,7 +493,6 @@ export function HomeRouteScreen() {
             layoutPreferences.boxesShowPinned ? (
               <HomeScreen
                 {...homeScreenProps}
-                onMoveThread={moveThread}
                 embedded
                 onSelectionChange={NOOP_SELECTION_CHANGE}
                 pinnedSection="only"
@@ -499,7 +505,6 @@ export function HomeRouteScreen() {
           main={
             <HomeScreen
               {...homeScreenProps}
-              onMoveThread={moveThread}
               embedded={layoutPreferences.boxesShowTray}
               onSelectionChange={setSelection}
               onHasSelectableThreadsChange={setHasSelectableThreads}
@@ -511,7 +516,6 @@ export function HomeRouteScreen() {
             layoutPreferences.boxesShowTray ? (
               <HomeScreen
                 {...homeScreenProps}
-                onMoveThread={moveThread}
                 onSelectionChange={NOOP_SELECTION_CHANGE}
                 pinnedSection="shelves"
                 pendingTasks={NO_PENDING_TASKS}
@@ -526,7 +530,6 @@ export function HomeRouteScreen() {
         {pinnedDrawer?.shown ? (
           <HomeScreen
             {...homeScreenProps}
-            onMoveThread={moveThread}
             onSelectionChange={NOOP_SELECTION_CHANGE}
             pinnedSection="only"
             pendingTasks={NO_PENDING_TASKS}

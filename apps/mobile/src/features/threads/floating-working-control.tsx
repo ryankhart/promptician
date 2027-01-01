@@ -116,10 +116,8 @@ export function FloatingWorkingControl(props: {
   const hasQueue = props.queuedCount > 0;
   const hasPreview = props.devicePreview !== null || props.browserPreview !== null;
   const [previewWidth, setPreviewWidth] = useState(0);
-  const agents = props.agents;
-  const hasAgents = agents !== null;
   const hasStatus = props.status !== null;
-  const hasCapsule = hasStatus || hasQueue || hasAgents || hasPreview;
+  const hasCapsule = hasStatus || hasQueue || hasPreview;
   const [bottomWidth, setBottomWidth] = useState(BOTTOM_ESTIMATED_WIDTH);
   const reservedWidth = props.showScrollToEnd ? bottomWidth + CONTROL_ROW_GAP + 24 : 24;
   const availableLabelWidth = Math.max(
