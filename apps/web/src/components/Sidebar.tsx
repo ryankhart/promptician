@@ -203,7 +203,6 @@ import {
   deleteSelectedThreadEntries,
   isSidebarNestedLinkClick,
   isTrailingDoubleClick,
-  threadGroupDestinations,
   resolveAdjacentThreadId,
   resolveSidebarSweepKeys,
   resolveSidebarReorderableThreadKeys,

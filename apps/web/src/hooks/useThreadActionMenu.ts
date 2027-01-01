@@ -228,6 +228,7 @@ export function useThreadActionMenu(input: {
     );
     return {
       items,
+      canToggleUnread,
       run: (action: ThreadActionMenuId) => runMenuAction(action, snoozePresets, wasPoppedOut),
     };
   };
@@ -427,8 +428,7 @@ export function useThreadActionMenu(input: {
           projectCwd ??
           readProjects().find(
             (candidate) =>
-              candidate.environmentId === thread.environmentId &&
-              candidate.id === thread.projectId,
+              candidate.environmentId === thread.environmentId && candidate.id === thread.projectId,
           )?.workspaceRoot;
         if (!workspacePath) {
           toastManager.add(
@@ -507,8 +507,6 @@ export function useThreadActionMenu(input: {
       default:
         return;
     }
-    };
-    return { items, run, canToggleUnread };
   };
 
   const showMenu = (
