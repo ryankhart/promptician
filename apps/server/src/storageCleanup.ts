@@ -13,6 +13,7 @@ import {
   type OrchestrationV2ThreadShell,
 } from "@t3tools/contracts/orchestrationV2";
 import {
+  TEN_MINUTES_IN_DAYS,
   StorageCleanupReportEntry,
   type ServerSettings,
   type ServerSettingsError,
@@ -1668,6 +1669,11 @@ const make = Effect.gen(function* () {
       );
   });
 
+  let nextSettlementSweep = Infinity;
+  const scheduleSettlementSweep = (from: number) => {
+    nextSettlementSweep = Math.min(nextSettlementSweep, from + TEN_MINUTES_IN_DAYS * DAY_MS);
+  };
+
   const cleanWorktrees = Effect.fn("StorageCleanup.cleanWorktrees")(function* (
     serverSettings: ServerSettings,
     now: number,
@@ -2021,6 +2027,14 @@ const make = Effect.gen(function* () {
         ? []
         : worktreeSettlementChain(thread, threadsById, now, serverSettings);
       const settledThread = settlementChain.at(-1);
+      const tenMinutes = settings.worktreeSettledAfterDays === TEN_MINUTES_IN_DAYS;
+      const settledSince =
+        settledThread?.settledAt == null
+          ? null
+          : Math.max(DateTime.toEpochMillis(settledThread.settledAt), activityAt);
+      const inUndoWindow =
+        tenMinutes && settledSince !== null && now - settledSince < TEN_MINUTES_IN_DAYS * DAY_MS;
+      if (inUndoWindow) scheduleSettlementSweep(settledSince);
       const members = deleted ? [thread, ...group] : group;
       const project = deleted
         ? { workspaceRoot: thread.workspaceRoot }
@@ -2102,10 +2116,8 @@ const make = Effect.gen(function* () {
           !deleted &&
           settings.worktreeAfterDays !== null &&
           activityAt < now - settings.worktreeAfterDays * DAY_MS;
-        const settledFor =
-          settledThread?.settledAt == null
-            ? null
-            : now - Math.max(DateTime.toEpochMillis(settledThread.settledAt), activityAt);
+        if (inUndoWindow) return keep("within the 10-minute undo window");
+        const settledFor = settledSince === null ? null : now - settledSince;
         const settledDays = settledFor === null ? null : Math.floor(settledFor / DAY_MS);
         const settled =
           settledFor !== null &&
@@ -2119,7 +2131,9 @@ const make = Effect.gen(function* () {
           ? "thread was deleted"
           : old
             ? `inactive for ${formatDays(Math.floor((now - activityAt) / DAY_MS))}`
-            : `settled for ${formatDays(settledDays)}`;
+            : tenMinutes
+              ? "settled for at least 10 minutes"
+              : `settled for ${formatDays(settledDays)}`;
         const notDueReason =
           !deleted && settings.worktreeAfterDays !== null
             ? `inactive for ${Math.floor((now - activityAt) / DAY_MS)} of ${formatDays(settings.worktreeAfterDays)}`
@@ -3381,6 +3395,19 @@ const make = Effect.gen(function* () {
   });
 
   const start = Effect.fn("StorageCleanup.start")(function* () {
+    // Only check an in-memory deadline between hourly sweeps. A sweep rediscovers
+    // later deadlines, including settlements that predate server startup.
+    yield* forkParked(
+      Clock.currentTimeMillis.pipe(
+        Effect.flatMap((now) => {
+          if (now < nextSettlementSweep) return Effect.void;
+          nextSettlementSweep = Infinity;
+          return requestSweep;
+        }),
+        Effect.repeat(Schedule.spaced("15 seconds")),
+        Effect.asVoid,
+      ),
+    );
     const changes = yield* settingsService.subscribeChanges;
     const events = engine.streamReactorEvents("lifecycle");
     let lastSettings = yield* settingsService.getSettings.pipe(Effect.orDie);
@@ -3405,6 +3432,17 @@ const make = Effect.gen(function* () {
     );
     yield* forkParked(
       Stream.runForEach(events, (event) => {
+        if (
+          event.type === "thread.settled" &&
+          anyWorktreePolicy(
+            lastSettings,
+            (rules) => rules.worktreeSettledAfterDays === TEN_MINUTES_IN_DAYS,
+          )
+        ) {
+          return Effect.sync(() =>
+            scheduleSettlementSweep(DateTime.toEpochMillis(event.occurredAt)),
+          );
+        }
         if (event.type === "thread.deleted") deletions++;
         else if (
           event.type !== "provider-session.updated" ||

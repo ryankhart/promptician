@@ -1572,8 +1572,12 @@ export type AgentFeedbackMode = typeof AgentFeedbackMode.Type;
 const StorageRetentionDays = Schema.NullOr(
   Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 3650 })),
 );
+export const TEN_MINUTES_IN_DAYS = 10 / (24 * 60);
 const SettledWorktreeRetentionDays = Schema.NullOr(
-  Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 3650 })),
+  Schema.Union([
+    Schema.Literal(TEN_MINUTES_IN_DAYS),
+    Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 3650 })),
+  ]),
 );
 
 export const WorktreeKeepWhen = Schema.Literals([
@@ -1789,7 +1793,7 @@ export const StorageCleanupSettings = Schema.Struct({
   ),
   worktreeAfterDays: StorageRetentionDays.pipe(Schema.withDecodingDefault(Effect.succeed(null))),
   worktreeSettledAfterDays: SettledWorktreeRetentionDays.pipe(
-    Schema.withDecodingDefault(Effect.succeed(null)),
+    Schema.withDecodingDefault(Effect.succeed(TEN_MINUTES_IN_DAYS)),
   ),
   worktreeOnMerge: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   worktreeOnDelete: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),

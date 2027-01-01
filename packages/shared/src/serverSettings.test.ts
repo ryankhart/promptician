@@ -25,7 +25,6 @@ import {
   resolveModelFavoriteSlug,
   resolveModelPreferences,
   isModelSelectionProviderEnabled,
-  parsePersistedServerObservabilitySettings,
   resolvePullRequestRankingModelSelection,
   resolveNewThreadRuntimeMode,
   resolveReviewGuideModelSelection,
@@ -111,7 +110,7 @@ describe("serverSettings helpers", () => {
       }).storageCleanup,
     ).toEqual({
       worktreeAfterDays: null,
-      worktreeSettledAfterDays: null,
+      worktreeSettledAfterDays: 10 / 1440,
       worktreeOnMerge: true,
       worktreeOnDelete: false,
       worktreeUnchanged: false,

@@ -72,6 +72,8 @@ While you draft a reply, a soft highlight in your theme’s color marks each pas
 
 ## Manage threads
 
+- **Settled worktrees** Promptician waits 10 minutes by default before cleaning up eligible worktrees, including unchanged ones. Unsettle during that window to cancel settled cleanup. The branch and chat stay available, and sending another prompt can recreate the checkout. Choose **Settings → Worktrees → Cleanup → Advanced → Delete settled worktrees** to change the delay or turn it off.
+
 ### Needs you
 
 The inbox button at the top of the sidebar shows how many threads need you. Its badge shows the count up to 99, then **99+**. Click it for every thread waiting on you, across all projects whatever the filter shows: questions, approvals and guest requests first, then failed runs and usage limits, then finished runs you haven't opened, the longest-waiting first in each group. Each line shows why it waits, its project and for how long; click one to open it. Settled and snoozed threads never show, and the thread you have open leaves the list straight away. Turn it off in **Settings → Workspace → Needs you button**. The Android app has the same button in the thread list bar, before search (**Settings → Workspace → Needs you button**).

@@ -99,7 +99,7 @@ vi.mock(import("../ui/toast"), async (original) => {
 vi.mock("../chat/GlobalVoiceInputIndicator", () => ({ GlobalVoiceInputIndicator: () => null }));
 
 import { AppRouteModal } from "../AppRouteModal";
-import { StorageCleanupSections } from "./StorageSettings";
+import { StorageCleanupSections, WorktreeCleanupSection } from "./StorageSettings";
 
 function setup() {
   state.settings = {
@@ -119,6 +119,7 @@ function setup() {
   state.targets = ["env-a", "env-b"].map((environmentId) => ({
     environmentId,
     settings: state.settings,
+    sources: {},
   }));
   state.report = null;
   state.run.mockReset();
@@ -141,6 +142,23 @@ const withSavedAge = (days: number) => {
     storageCleanup: { ...state.settings.storageCleanup, browserArtifactsAfterDays: days },
   };
 };
+
+it("saves ten minutes without rounding the settled retention down to zero days", async () => {
+  setup();
+  state.settings = {
+    ...state.settings,
+    storageCleanup: { ...state.settings.storageCleanup, worktreeSettledAfterDays: 3 },
+  };
+  await using screen = await render(
+    <RegistryProvider>
+      <WorktreeCleanupSection />
+    </RegistryProvider>,
+  );
+  await userEvent.click(screen.getByRole("button", { name: "Advanced", exact: true }));
+  await userEvent.click(screen.getByLabelText("Settled worktree retention"));
+  await userEvent.click(page.getByRole("option", { name: "10 minutes" }));
+  expect(saves()).toEqual([{ worktreeSettledAfterDays: 10 / 1440 }]);
+});
 
 it("saves a newly enabled retention rule only once its age is committed", async () => {
   setup();

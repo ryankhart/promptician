@@ -1,3 +1,4 @@
+import { TEN_MINUTES_IN_DAYS } from "@t3tools/contracts/settings";
 import type {
   StorageCleanupReport,
   StorageCleanupSettings,
@@ -209,7 +210,30 @@ function RetentionControl({
         }
       }}
     >
-      {on ? (
+      {minimum === 0 && on && (
+        <Select
+          value={draft === TEN_MINUTES_IN_DAYS ? "minutes" : "days"}
+          onValueChange={(unit) => {
+            if (unit === "minutes") {
+              setHeld(false);
+              setEnabling(null);
+              onChange(TEN_MINUTES_IN_DAYS, () => {});
+            } else if (unit === "days" && draft === TEN_MINUTES_IN_DAYS) {
+              setDraft(1);
+              setHeld(true);
+            }
+          }}
+        >
+          <SelectTrigger size="sm" aria-label={gt`Settled worktree retention`}>
+            <SelectValue>{draft === TEN_MINUTES_IN_DAYS ? gt`10 minutes` : gt`Days`}</SelectValue>
+          </SelectTrigger>
+          <SelectPopup align="end" alignItemWithTrigger={false}>
+            <SelectItem value="minutes">{gt`10 minutes`}</SelectItem>
+            <SelectItem value="days">{gt`Days`}</SelectItem>
+          </SelectPopup>
+        </Select>
+      )}
+      {on && draft === TEN_MINUTES_IN_DAYS ? null : on ? (
         <NumberField
           key={resetKey}
           value={draft}
@@ -813,7 +837,7 @@ export function WorktreeCleanupSection() {
                     ]
                       .filter(Boolean)
                       .join(". ")}
-                    description={gt`Remove worktrees this many days after their thread settles. Set 0 days to remove them at the next cleanup. Branches and thread history are kept.`}
+                    description={gt`Allow 10 minutes to undo settlement, or choose a number of days. Set 0 days for the next cleanup. Branches and thread history are kept.`}
                     serverScoped={!isProjectScope}
                     control={
                       <RetentionControl

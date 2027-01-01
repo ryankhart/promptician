@@ -374,7 +374,7 @@ const cleanupFixture = (
     yield* command(repo, ["add", "."]);
     yield* command(repo, ["commit", "-m", "initial"]);
     yield* fs.makeDirectory(config.worktreesDir, { recursive: true });
-    const worktree = `${config.worktreesDir}/feature`;
+    const worktree = (yield* Path.Path).join(config.worktreesDir, "feature");
     yield* command(repo, ["worktree", "add", "-b", "feature", worktree]);
     let settings: import("@t3tools/contracts/settings").ServerSettings = {
       ...DEFAULT_SERVER_SETTINGS,
@@ -2952,6 +2952,44 @@ describe("orphan worktree reports", () => {
 });
 
 describe("storage cleanup reports and local file policies", () => {
+  it.effect(
+    "protects an unchanged checkout until ten minutes after settlement across restart",
+    () =>
+      runCleanupTest(
+        Effect.gen(function* () {
+          yield* TestClock.setTime(NOW_MS);
+          const fixture = yield* cleanupFixture({
+            ...DEFAULT_SERVER_SETTINGS.storageCleanup,
+            worktreeUnchanged: true,
+          });
+          fixture.setThreads([
+            shell({
+              branch: "feature",
+              worktreePath: fixture.worktree,
+              settledAt: at(-5 * 60_000),
+              updatedAt: at(-5 * 60_000),
+              settledOverride: "settled",
+            }),
+          ]);
+          yield* fixture.activate(Stream.empty);
+          yield* fixture.service.reports.pipe(
+            Stream.filter((report) => report !== null),
+            Stream.take(1),
+            Stream.runDrain,
+          );
+          yield* fixture.service.drain;
+          yield* TestClock.adjust("299 seconds");
+          expect((yield* fixture.service.runNow).entries[0]?.reason).toBe(
+            "Within the 10-minute undo window",
+          );
+          expect(yield* fixture.fs.exists(fixture.worktree)).toBe(true);
+          yield* TestClock.adjust("1 second");
+          yield* fixture.service.drain;
+          expect(yield* fixture.fs.exists(fixture.worktree)).toBe(false);
+          yield* fixture.command(fixture.repo, ["rev-parse", "--verify", "refs/heads/feature"]);
+        }),
+      ),
+  );
   it.effect("automatically removes an eligible archived thread checkout", () =>
     runCleanupTest(
       Effect.gen(function* () {
