@@ -68,7 +68,7 @@ import {
 import * as ConnectionStorage from "./storage";
 import { browserThreadTriageOutboxStore } from "./threadTriageOutboxStore";
 import { clientPresentationMetadata } from "./clientMetadata";
-import { APP_DISPLAY_NAME } from "~/branding";
+import { APP_DISPLAY_NAME, DESKTOP_CLIENT_LABEL } from "~/branding";
 import { translatableDetail } from "@t3tools/client-runtime/errors";
 
 function currentNetworkStatus(): "unknown" | "offline" | "online" {
@@ -202,10 +202,10 @@ export function currentClientMetadata() {
     },
     desktopBridge: window.desktopBridge,
   });
-  // Sessions lists on paired servers show this label, so it carries the fork's name.
   return {
     ...metadata,
-    label: `${APP_DISPLAY_NAME} ${metadata.surface === "desktop" ? "Desktop" : "Web"}`,
+    // oxlint-disable-next-line t3code/no-untranslated-copy -- client labels are stored on the paired server.
+    label: metadata.surface === "desktop" ? DESKTOP_CLIENT_LABEL : `${APP_DISPLAY_NAME} Web`,
   };
 }
 

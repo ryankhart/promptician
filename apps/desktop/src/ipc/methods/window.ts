@@ -24,6 +24,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Ref from "effect/Ref";
+import { desktopClientLabel } from "../../app/desktopDistro.ts";
 import * as DesktopState from "../../app/DesktopState.ts";
 
 import * as DesktopBackendConfiguration from "../../backend/DesktopBackendConfiguration.ts";
@@ -125,7 +126,13 @@ export const getAppBranding = DesktopIpc.makeSyncIpcMethod({
   result: Schema.NullOr(DesktopAppBrandingSchema),
   handler: Effect.fn("desktop.ipc.window.getAppBranding")(function* () {
     const environment = yield* DesktopEnvironment.DesktopEnvironment;
-    return environment.branding;
+    return {
+      ...environment.branding,
+      desktopClientLabel: desktopClientLabel(
+        environment.branding.displayName,
+        yield* HostProcess.Hostname,
+      ),
+    };
   }),
 });
 

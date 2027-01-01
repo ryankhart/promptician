@@ -77,3 +77,4 @@ data-rich-narration
 Read emoji aloud
 Settled worktree retention
 Reserve Opus for explicitly selected high-value reviews
+desktopClientLabel

@@ -242,6 +242,7 @@ The `---` properties block at the top of a Markdown file shows as a neat table i
 
 ### Other settings and shortcuts
 
+- **Desktop names in Sharing & access** New desktop sessions include the connecting computer’s hostname, for example `Promptician Desktop (workstation)`. A custom pairing label takes priority. Existing sessions keep their saved labels.
 - **Unified Settings layout** Desktop, web and Android Settings now share the same five groups (**Preferences**, **Agents**, **Code**, **Connections**, **System**), with dedicated **Workspace** and **Notifications** pages, tabbed **Extensions**, **Browser & devices** and **Computer & capture** views on desktop/web, a pinned sidebar search bar, and scope pickers shown only where project or environment scope applies.
 - **Chrome extensions in the built-in browser** Add extensions from the Chrome Web Store with the toolbar's Extensions button. Toolbar ones such as Bitwarden get their own button with their popup. Each browser profile has its own, and they update themselves.
 - **Settle a thread that's asking a question** Settling used to fail while the agent waited on a multiple-choice question. Now Settle dismisses the question, stops that run and settles, from any entry point (sidebar, header, shortcut, phone). Approvals still block Settle.

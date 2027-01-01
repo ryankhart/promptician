@@ -50,6 +50,8 @@ export const APP_DISPLAY_NAME =
   (APP_HAS_UPDATE_TRACKS
     ? formatAppDisplayName({ baseName: APP_BASE_NAME, stageLabel: APP_STAGE_LABEL })
     : APP_BASE_NAME);
+export const DESKTOP_CLIENT_LABEL =
+  injectedDesktopAppBranding?.desktopClientLabel ?? `${APP_DISPLAY_NAME} Desktop`;
 export const APP_VERSION = import.meta.env.APP_VERSION || "0.0.0";
 export const APP_DISPLAY_VERSION = formatDisplayedAppVersion({
   version: APP_VERSION,

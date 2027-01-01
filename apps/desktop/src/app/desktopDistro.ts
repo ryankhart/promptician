@@ -1,6 +1,6 @@
 // oxlint-disable effecttsgo/node-builtin-import -- pre-ready distro resolution reads the packaged package.json synchronously before app services exist.
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import * as NodeFS from "node:fs";
+import * as NodePath from "node:path";
 
 export type DesktopDistroId = "default" | "munim";
 
@@ -21,13 +21,13 @@ export interface RuntimeDesktopDistro {
 // no app path, and without this they would get the default distro's "T3 Code".
 function packagedAppPath(): string | undefined {
   const resourcesPath = (process as { resourcesPath?: string }).resourcesPath;
-  return resourcesPath ? join(resourcesPath, "app.asar") : undefined;
+  return resourcesPath ? NodePath.join(resourcesPath, "app.asar") : undefined;
 }
 
 function readPackagedDistro(appPath: string | undefined): DesktopDistroId | null {
   if (!appPath) return null;
   try {
-    const raw = readFileSync(join(appPath, "package.json"), "utf8");
+    const raw = NodeFS.readFileSync(NodePath.join(appPath, "package.json"), "utf8");
     const pkg = JSON.parse(raw) as { t3DesktopDistro?: string };
     if (pkg.t3DesktopDistro === "munim") return "munim";
   } catch {
@@ -88,6 +88,11 @@ function packagedDistro(env: NodeJS.ProcessEnv, appPath: string | undefined): Ru
     appPath: appPath ?? packagedAppPath(),
     isDevelopment: false,
   });
+}
+
+export function desktopClientLabel(appName: string, hostname: string): string {
+  const host = hostname.trim();
+  return host ? `${appName} Desktop (${host})` : `${appName} Desktop`;
 }
 
 /** The releases page of the running build. */

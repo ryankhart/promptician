@@ -158,6 +158,7 @@ export interface DesktopNotificationsBridge {
 }
 
 export interface DesktopAppBranding {
+  desktopClientLabel?: string;
   baseName: string;
   stageLabel: DesktopAppStageLabel;
   displayName: string;
@@ -169,6 +170,7 @@ export interface DesktopAppBranding {
 }
 
 export const DesktopAppBrandingSchema = Schema.Struct({
+  desktopClientLabel: Schema.optionalKey(Schema.String),
   baseName: Schema.String,
   stageLabel: DesktopAppStageLabelSchema,
   displayName: Schema.String,

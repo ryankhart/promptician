@@ -16,6 +16,7 @@ import {
   DESKTOP_BOOTSTRAP_TOKEN_WINDOW_MS,
   currentDesktopBootstrapToken,
 } from "@t3tools/shared/desktopBootstrapToken";
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as TestClock from "effect/testing/TestClock";
 
 import * as DesktopBackendPool from "./DesktopBackendPool.ts";
@@ -122,13 +123,13 @@ describe("DesktopLocalEnvironmentAuth", () => {
     "exchanges the current window's token when the backend was launched with a secret",
     () =>
       Effect.gen(function* () {
-        const presented = yield* Ref.make<string | null>(null);
+        const presented = yield* Ref.make(new URLSearchParams());
         const httpClientLayer = Layer.succeed(
           HttpClient.HttpClient,
           HttpClient.make((request) => {
             const body =
               request.body._tag === "Uint8Array" ? new TextDecoder().decode(request.body.body) : "";
-            return Ref.set(presented, new URLSearchParams(body).get("subject_token")).pipe(
+            return Ref.set(presented, new URLSearchParams(body)).pipe(
               Effect.as(
                 HttpClientResponse.fromWeb(
                   request,
@@ -173,14 +174,19 @@ describe("DesktopLocalEnvironmentAuth", () => {
           ),
         );
 
+        const fields = yield* Ref.get(presented);
+        assert.match(fields.get("client_label") ?? "", / Desktop \(build-mac\)$/);
         assert.strictEqual(
-          yield* Ref.get(presented),
+          fields.get("subject_token"),
           yield* currentDesktopBootstrapToken(
             "desktop-secret",
             DESKTOP_BOOTSTRAP_TOKEN_WINDOW_MS * 2 + 1,
           ).pipe(Effect.provide(NodeCrypto.layerMac)),
         );
-      }).pipe(Effect.provide(TestClock.layer())),
+      }).pipe(
+        Effect.provideService(HostProcess.Hostname, "build-mac"),
+        Effect.provide(TestClock.layer()),
+      ),
   );
 
   const tokenResponse = (request: HttpClientRequest.HttpClientRequest) =>
