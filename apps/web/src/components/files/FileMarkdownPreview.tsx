@@ -3,6 +3,7 @@ import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 
 import ChatMarkdown from "~/components/ChatMarkdown";
 import { MarkdownFindContext } from "~/components/chat/markdownFindContext";
+import { maskMarkdownFrontmatter } from "@t3tools/shared/markdownFrontmatter";
 import { resolvePathLinkTarget } from "@t3tools/shared/fileLinks";
 import { isWindowsAbsolutePath } from "@t3tools/shared/path";
 import type { MarkdownPiece } from "./markdownPieces";

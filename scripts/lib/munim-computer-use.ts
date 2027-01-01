@@ -155,7 +155,9 @@ async function extractArchive(archive: string, name: string, destination: string
     await execFile("unzip", ["-o", "-q", archive, "-d", destination]);
     return;
   }
-  await execFile("tar", ["-xf", archive, "-C", destination]);
+  await execFile("tar", ["-xf", NodePath.basename(archive), "-C", destination], {
+    cwd: NodePath.dirname(archive),
+  });
 }
 
 export interface StageOptions {

@@ -537,7 +537,10 @@ export function activeSortKeys<T extends ActiveOrderRow>(
     context,
     arranged,
     (thread, formedAt) =>
-      arranged(thread, formedAt) ?? activeOrderKeyAt(placedAt(thread, formedAt)),
+      // A group with only one visible member has no formation time to anchor it.
+      formedAt === Number.POSITIVE_INFINITY
+        ? order.key(thread)
+        : (arranged(thread, formedAt) ?? activeOrderKeyAt(placedAt(thread, formedAt))),
     // A key saved without a time came from before stamps; treat it as older than every member.
     (thread) => toSortableTimestamp(thread.activeOrderAt ?? undefined) ?? -Infinity,
   );

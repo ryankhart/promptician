@@ -137,9 +137,19 @@ vi.mock("./components/SettingsSwitchRow", () => ({
     </button>
   ),
 }));
+vi.mock("../../components/ui/NumberField", () => ({ NumberField: () => null }));
 vi.mock("../../components/ui/ScopedSwitchRow", () => ({
-  ScopedSwitchRow: (props: { label: string; state: { disabled: boolean } }) => (
-    <button role="switch" disabled={props.state.disabled}>
+  ScopedSwitchRow: (props: {
+    label: string;
+    state: { disabled: boolean; value: boolean };
+    onChange: (on: boolean) => void;
+  }) => (
+    <button
+      role="switch"
+      aria-checked={props.state.value}
+      disabled={props.state.disabled}
+      onClick={() => props.onChange(!props.state.value)}
+    >
       {props.label}
     </button>
   ),
@@ -244,7 +254,7 @@ describe("SettingsServerControlsRouteScreen", () => {
     });
   });
 
-  it("turns Auto worktree on from the Worktrees page, environment-wide only", () => {
+  it("turns Auto worktree on from the Worktrees page, environment-wide only", async () => {
     act(() => root.render(<SettingsWorktreesRouteScreen />));
     const autoWorktree = () =>
       [...container.querySelectorAll<HTMLButtonElement>('[role="switch"]')].find(
@@ -252,7 +262,8 @@ describe("SettingsServerControlsRouteScreen", () => {
       )!;
 
     expect(autoWorktree().getAttribute("aria-checked")).toBe("false");
-    act(() => autoWorktree().click());
+    expect(autoWorktree().disabled).toBe(false);
+    await act(async () => autoWorktree().click());
     expect(mocks.updateSettings).toHaveBeenCalledWith({
       environmentId: "local",
       input: { patch: { autoWorktreeEnabled: true } },
@@ -260,7 +271,7 @@ describe("SettingsServerControlsRouteScreen", () => {
 
     mocks.projectSelected = true;
     act(() => root.render(<SettingsWorktreesRouteScreen key="project" />));
-    expect(autoWorktree().disabled).toBe(true);
+    expect(autoWorktree()).toBeUndefined();
   });
 
   // regression: #18381 branch naming text saves when you leave the screen

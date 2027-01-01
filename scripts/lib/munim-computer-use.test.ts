@@ -29,7 +29,9 @@ function archiveOf(dir: string, name: string, files: Record<string, string>) {
     NodeFS.writeFileSync(NodePath.join(content, file), text);
   }
   const archive = NodePath.join(dir, name);
-  NodeChildProcess.execFileSync("tar", ["-czf", archive, "-C", content, "."]);
+  NodeChildProcess.execFileSync("tar", ["-czf", name, "-C", NodePath.basename(content), "."], {
+    cwd: dir,
+  });
   const sha256 = NodeCrypto.createHash("sha256").update(NodeFS.readFileSync(archive)).digest("hex");
   return { archive, sha256 };
 }
