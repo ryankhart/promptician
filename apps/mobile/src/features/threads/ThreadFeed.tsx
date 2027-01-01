@@ -11,7 +11,7 @@ import * as Atom from "effect/reactivity/Atom";
 import { CollapsibleUserMessageBody } from "./CollapsibleUserMessageBody";
 import { CatchUpMarkerRow } from "./CatchUp";
 import type { FeedCatchUp } from "@t3tools/client-runtime/catch-up";
-import { msg, part, plural, T, useGT, useLocale, useMessages } from "gt-react-native";
+import { msg, T, useGT, useLocale, useMessages } from "gt-react-native";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { toServerClock } from "@t3tools/client-runtime/clock";
 import { readAloudController } from "../read-aloud/playback";
@@ -2263,27 +2263,31 @@ function RunFoldButton({
         />
       </Pressable>
       {chips.length ? (
-        <View className="flex-row flex-wrap items-center gap-2 pb-2">
-          <Text className="text-xs text-foreground-muted">
-            <T>Skills</T>
-          </Text>
-          {chips.map(({ name, path }) => (
-            <Pressable
-              key={path}
-              accessibilityRole="button"
-              accessibilityLabel={name}
-              className="min-h-11 max-w-full justify-center rounded-md bg-surface px-2"
-              onPress={() =>
-                navigation.navigate("ThreadFile", {
-                  environmentId: String(environmentId),
-                  threadId: String(threadId),
-                  path: fileRoutePathSegments(path),
-                })
-              }
-            >
-              <Text className="font-mono text-sm text-foreground">{name}</Text>
-            </Pressable>
-          ))}
+        <View className="flex-row items-start gap-2 pb-2">
+          <View className="min-h-11 max-w-[35%] justify-center">
+            <Text className="text-xs text-foreground-muted">
+              <T>Skills</T>
+            </Text>
+          </View>
+          <View className="min-w-0 flex-1 items-start">
+            {chips.map(({ name, path }) => (
+              <Pressable
+                key={path}
+                accessibilityRole="button"
+                accessibilityLabel={name}
+                className="min-h-11 max-w-full justify-center rounded-md bg-surface px-2"
+                onPress={() =>
+                  navigation.navigate("ThreadFile", {
+                    environmentId: String(environmentId),
+                    threadId: String(threadId),
+                    path: fileRoutePathSegments(path),
+                  })
+                }
+              >
+                <Text className="font-mono text-sm text-foreground">{name}</Text>
+              </Pressable>
+            ))}
+          </View>
         </View>
       ) : null}
       {loading ? (
