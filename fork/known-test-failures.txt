@@ -47,3 +47,12 @@ GitVcsDriver core integration worktree operations refuses to remove a worktree t
 # MT Code 0.1.79 mocks Linux mountinfo with a Windows path. The worker checks
 # descendants with a "/" prefix, so the simulated mount is invisible on Windows.
 GitVcsDriver core integration worktree operations keeps every install whole when the disk fills and one holds a mount point
+# Reproduced on Windows at 88ae1906254 before the retention change (issue #18).
+# Nested Git checkout setup fails and chmod does not deny directory writes.
+removes a task folder's clean worktrees and keeps the one with uncommitted work
+keeps a merged task folder whose tracke…
+removes a task folder whose pull reques…
+keeps a task folder whose tracked check…
+removes a merged task folder whose outer repository records a tracked folder as a gitlink
+finishes deleting a task folder after edits in the outer checkout are reverted
+worktrees kept for local changes when one install folder cannot be emptied, keeps what that protects
