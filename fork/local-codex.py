@@ -108,16 +108,29 @@ def solve(request):
     def finish():
         part = {**request, "files": batch}
         cache = Path("batch-" + hashlib.sha256(encode(part)).hexdigest())
-        if cache.exists():
-            resolved = json.loads(cache.read_bytes())
-        else:
-            print("Starting batch", len(batch), flush=True)
-            resolved = solve_batch(part)
-            validate(batch, resolved)
-            temp = cache.with_suffix(".tmp")
-            temp.write_bytes(encode(resolved))
-            temp.replace(cache)
-        validate(batch, resolved)
+        resolved = json.loads(cache.read_bytes()) if cache.exists() else {}
+        if resolved:
+            validate({name: batch[name] for name in resolved}, resolved)
+        pending = {name: item for name, item in batch.items() if name not in resolved}
+        if pending:
+            print("Starting batch", len(pending), flush=True)
+            try:
+                fresh = solve_batch({**part, "files": pending})
+            except ValueError as error:
+                print("Rejected batch:", error, flush=True)
+                fresh = {}
+            for name in list(fresh):
+                try:
+                    validate({name: pending[name]}, {name: fresh[name]})
+                except ValueError:
+                    del fresh[name]
+            if fresh:
+                resolved.update(fresh)
+                temp = cache.with_suffix(".tmp")
+                temp.write_bytes(encode(resolved))
+                temp.replace(cache)
+            for name in pending.keys() - fresh.keys():
+                print("Needs review:", name, flush=True)
         answers.update(resolved)
 
     for name, item in request["files"].items():
@@ -130,6 +143,9 @@ def solve(request):
         size += weight
     if batch:
         finish()
+    if len(answers) != len(request["files"]):
+        raise ValueError(f"{len(request['files']) - len(answers)} unresolved files, withholding reply")
+    validate(request["files"], answers)
     return answers
 
 
@@ -168,18 +184,20 @@ means deleted). Never delete tests to pass checks. If unsure return null for the
                  ("OPENAI_API_KEY", "CODEX_API_KEY", "GH_TOKEN", "GITHUB_TOKEN")})
         proc.check_returncode()
         edits = json.loads((Path(tmp) / "status.txt").read_text(encoding="utf8"))
-    if set(edits) != {str(i) for i in range(len(entries))} or not all(
-            isinstance(v, str) for v in edits.values()):
-        raise ValueError("Missing or uncertain resolution")
-    answers = {name: item["text"] for name, item in files.items()}
+    if not isinstance(edits, dict) or set(edits) - {str(i) for i in range(len(entries))}:
+        raise ValueError("Unexpected resolution keys")
+    uncertain = {e["path"] for e in entries if not isinstance(edits.get(str(e["id"])), str)}
+    answers = {name: item["text"] for name, item in files.items() if name not in uncertain}
     for entry in entries:
-        if "excerpt" in entry:
+        if "excerpt" in entry and entry["path"] in answers:
             choice = edits[str(entry["id"])]
             if choice not in ("KEEP", "DELETE"):
                 raise ValueError("Expected explicit file decision")
             if choice == "DELETE":
                 answers[entry["path"]] = None
     for name, ranges in spans.items():
+        if name not in answers:
+            continue
         for start, end, i in reversed(ranges):
             body = entries[i]["conflict"].split("\n", 1)[1].rsplit(">>>>>>> ", 1)[0]
             left, separator, right = body.partition("=======\n")
@@ -188,7 +206,6 @@ means deleted). Never delete tests to pass checks. If unsure return null for the
             choice = edits[str(i)]
             value = {"@ours": left, "@theirs": right, "@both": left + right}.get(choice, choice)
             answers[name] = answers[name][:start] + value + answers[name][end:]
-    validate(files, answers)
     return answers
 
 
@@ -198,20 +215,23 @@ def worker(remote=REMOTE):
         key = ref.removeprefix(QUEUE)
         if not re.fullmatch("[0-9a-f]{64}", key) or RESULT + key in known:
             continue
-        payload = read(remote, ref)
-        if hashlib.sha256(payload).hexdigest() != key:
-            raise ValueError("Bad request hash")
         attempts = Path("attempts-" + key)
         count = int(attempts.read_text()) if attempts.exists() else 0
         if count >= 3 or (count and time.time() - attempts.stat().st_mtime < 300):
             continue
+        payload = read(remote, ref)
+        if hashlib.sha256(payload).hexdigest() != key:
+            raise ValueError("Bad request hash")
         attempts.write_text(str(count + 1))
         print("Resolving", key, flush=True)
-        before = len(list(Path.cwd().glob("batch-*")))
+        def progress():
+            return {p.name: p.stat().st_mtime_ns for p in Path.cwd().glob("batch-*")}
+
+        before = progress()
         try:
             answers = solve(json.loads(payload))
         finally:
-            if len(list(Path.cwd().glob("batch-*"))) > before:
+            if progress() != before:
                 attempts.unlink(missing_ok=True)
         if ref in refs(remote):
             publish(remote, RESULT + key, encode({"key": key, "answers": answers}))

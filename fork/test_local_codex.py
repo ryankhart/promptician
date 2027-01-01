@@ -32,6 +32,24 @@ class Handoff(unittest.TestCase):
                 self.assertEqual(len(api["solve"](req)), 30)
                 self.assertGreaterEqual(len(list(Path.cwd().glob("batch-*"))), 3)
 
+    def test_partial_batch_never_publishes_and_retries_only_uncertain_file(self):
+        with tempfile.TemporaryDirectory() as tmp, contextlib.chdir(tmp):
+            replies = iter(['{"0":"@ours","1":null}', '{"0":"@theirs"}'])
+
+            def reply(*args, cwd, **kwargs):
+                Path(cwd, "status.txt").write_text(next(replies))
+                return api["subprocess"].CompletedProcess([], 0)
+
+            hunk = "<<<<<<< HEAD\nfork\n=======\nupstream\n>>>>>>> tag\n"
+            files = {name: {"text": hunk, "stages": {}} for name in ["a.ts", "b.ts"]}
+            req = {"files": files, "context": "", "rules": ""}
+            with patch.object(api["subprocess"], "run", side_effect=reply) as run:
+                with self.assertRaises(ValueError):
+                    api["solve"](req)
+                self.assertEqual(api["solve"](req), {"a.ts": "fork\n", "b.ts": "upstream\n"})
+                self.assertNotIn(b"a.ts", run.call_args.kwargs["input"])
+                self.assertIn(b"b.ts", run.call_args.kwargs["input"])
+
     def test_resume(self):
         with tempfile.TemporaryDirectory() as tmp, contextlib.chdir(tmp):
             remote = str(Path(tmp) / "mail.git")
