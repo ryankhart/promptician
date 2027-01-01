@@ -13,6 +13,25 @@ git = api["git"]
 
 
 class Handoff(unittest.TestCase):
+    def test_checkpoint_and_choices(self):
+        with tempfile.TemporaryDirectory() as tmp, contextlib.chdir(tmp):
+            def reply(*args, cwd, **kwargs):
+                Path(cwd, "status.txt").write_text('{"0":"@both","1":"@theirs"}')
+                return api["subprocess"].CompletedProcess([], 0)
+
+            hunk = "<<<<<<< HEAD\nfork\n=======\nupstream\n>>>>>>> tag\n"
+            files = {str(i): {"text": "header\n" + hunk * 2, "stages": {}} for i in range(30)}
+            req = {"files": files, "context": "", "rules": ""}
+            with patch.object(api["subprocess"], "run", side_effect=reply) as run:
+                single = {**req, "files": {"first": files["0"]}}
+                self.assertEqual(api["solve"](single)["first"], "header\nfork\nupstream\nupstream\n")
+                api["solve"](single)
+                self.assertEqual(run.call_count, 1)
+            with patch.dict(api["solve"].__globals__, solve_batch=lambda part: {
+                    k: "resolved" for k in part["files"]}):
+                self.assertEqual(len(api["solve"](req)), 30)
+                self.assertGreaterEqual(len(list(Path.cwd().glob("batch-*"))), 3)
+
     def test_resume(self):
         with tempfile.TemporaryDirectory() as tmp, contextlib.chdir(tmp):
             remote = str(Path(tmp) / "mail.git")
