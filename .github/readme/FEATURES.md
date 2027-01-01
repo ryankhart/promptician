@@ -230,7 +230,7 @@ The default theme carries the purple chat header into Send and selected threads.
 
 Links to a skill’s `SKILL.md` show the skill folder name in a badge. Select it to open the original file.
 
-A collapsed run shows how many steps it took. Turn on **Show skills when steps are collapsed** in Chat settings to see the skills the agent opened. Select a skill to read its current instructions without expanding the steps. This is off by default.
+A collapsed run shows how many steps it took. Turn on **Show skills when steps are collapsed** in Chat settings to see the skills the agent opened. Each skill starts on its own line beside **Skills**, with long names wrapping in the same column. Select a skill to read its current instructions without expanding the steps. This is off by default.
 
 ### Markdown frontmatter as a table
 

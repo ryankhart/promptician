@@ -1188,6 +1188,10 @@ const RunFold = memo(function RunFold(props: {
   const agentsLink = runFoldAgentsLink(entry, m);
   const workingSince = entry.workingSince;
   const working = workingSince !== undefined;
+  const chips =
+    enabled && !working && !entry.expanded && entry.skillFiles?.length
+      ? resolveSkillReads(entry.skillFiles)
+      : [];
   const nowMs = useSecondClock(working);
   const hasDeferredWork = (entry.deferredWorkItemIds?.length ?? 0) > 0;
   const error =
@@ -1268,19 +1272,26 @@ const RunFold = memo(function RunFold(props: {
           </>
         ) : null}
       </View>
-      {enabled && !working && !entry.expanded && entry.skillFiles?.length ? (
-        <View layout={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-          {resolveSkillReads(entry.skillFiles).map(({ name, path }) => (
-            <Pressable
-              key={path}
-              layout={{ padding: 10 }}
-              onPress={() => navigation.push("ThreadFile", { ...threadRef, path })}
-            >
-              <Text fontSize={13} color={theme.foreground}>
-                {name}
-              </Text>
-            </Pressable>
-          ))}
+      {chips.length ? (
+        <View layout={{ flexDirection: "row", alignItems: "flex-start", gap: 8 }}>
+          <View layout={{ paddingVertical: 10, maxWidth: "35%" }}>
+            <Text fontSize={13} color={theme.secondary}>
+              {m(msg("Skills"))}
+            </Text>
+          </View>
+          <View layout={FLEX_ONE_MIN_ZERO}>
+            {chips.map(({ name, path }) => (
+              <Pressable
+                key={path}
+                layout={{ padding: 10 }}
+                onPress={() => navigation.push("ThreadFile", { ...threadRef, path })}
+              >
+                <Text fontSize={13} color={theme.foreground}>
+                  {name}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
         </View>
       ) : null}
       {loading ? (

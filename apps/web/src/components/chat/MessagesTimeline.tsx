@@ -1,6 +1,6 @@
 import { visibleNarration } from "@t3tools/client-runtime/read-aloud";
 import { resolveSkillReads } from "@t3tools/shared/inlineSkills";
-import { SkillChipIcon, skillInstructionsOpener } from "./SkillInlineText";
+import { skillInstructionsOpener } from "./SkillInlineText";
 import type { ProviderMentionSkill } from "@t3tools/client-runtime/providerSkills";
 import { readAloudController } from "../../speech/readAloud";
 import { markReadAloudNavigation, setReadAloudRevealer } from "../../speech/readAloudHighlight";
@@ -2603,19 +2603,22 @@ function TurnFoldTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "turn-
         />
       </div>
       {chips.length > 0 ? (
-        <div className="mt-1 flex flex-wrap items-center gap-1.5 px-1 text-xs text-muted-foreground">
-          <T>Skills</T>
-          {chips.map(({ name, path }) => (
-            <button
-              type="button"
-              key={path}
-              onClick={skillInstructionsOpener(ctx.threadRef, { path })}
-              className="inline-flex min-w-0 cursor-pointer items-center gap-1 rounded-md bg-secondary px-2 py-1 font-mono text-secondary-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-            >
-              <SkillChipIcon />
-              <span className="truncate">{name}</span>
-            </button>
-          ))}
+        <div className="mt-1 flex items-start gap-1.5 px-1 text-xs text-muted-foreground">
+          <span className="max-w-[35%] wrap-anywhere py-1">
+            <T>Skills</T>
+          </span>
+          <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
+            {chips.map(({ name, path }) => (
+              <button
+                type="button"
+                key={path}
+                onClick={skillInstructionsOpener(ctx.threadRef, { path })}
+                className="max-w-full cursor-pointer rounded-md bg-secondary px-2 py-1 text-start font-mono wrap-anywhere text-secondary-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+              >
+                {name}
+              </button>
+            ))}
+          </div>
         </div>
       ) : null}
       {loading ? <WorkHistorySkeleton /> : null}
