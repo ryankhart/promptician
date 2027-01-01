@@ -44,6 +44,8 @@ vi.mock("@react-navigation/native", () => ({
 }));
 vi.mock("@effect/atom-react", () => ({ useAtomValue: () => null }));
 vi.mock("@clerk/expo", () => ({ useAuth: () => ({ isLoaded: false, isSignedIn: false }) }));
+// Pairing reads the app scheme through branding, which reads expo-constants.
+vi.mock("expo-constants", () => ({ default: { expoConfig: null } }));
 vi.mock("expo-camera", () => ({
   CameraView: () => null,
   useCameraPermissions: () => [null, vi.fn()],
@@ -157,6 +159,10 @@ it("splits a pasted pairing link and preserves the code during address edits", (
     enter(address, "  http://100.82.53.91:3773/pair#token=test-pairing-code\n");
     expect(address.value).toBe("http://100.82.53.91:3773");
     expect(code.value).toBe("test-pairing-code");
+
+    enter(code, "https://host.example.ts.net:8443/pair#token=other-pairing-code");
+    expect(address.value).toBe("https://host.example.ts.net:8443");
+    expect(code.value).toBe("other-pairing-code");
 
     enter(code, "replacement-code");
     for (const value of ["", "100.82.53.92:3773", "http://100.82.53.92:3773/"]) {

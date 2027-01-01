@@ -1,4 +1,5 @@
 import type { DesktopAppBranding } from "@t3tools/contracts/ipc";
+import { releaseChannelOf } from "@t3tools/shared/releaseResource";
 import {
   formatAppDisplayName,
   formatDisplayedAppVersion,
@@ -60,6 +61,13 @@ export const APP_DISPLAY_VERSION = formatDisplayedAppVersion({
 // This fork: the download link and the star prompt go to where this build is published.
 export const APP_GITHUB_REPOSITORY = "ryankhart/promptician";
 export const DESKTOP_DOWNLOAD_URL = `https://github.com/${APP_GITHUB_REPOSITORY}/releases/latest`;
+// PR previews can't mark themselves in APP_VERSION without breaking the version-skew check against the server.
+export const RELEASE_CHANNEL =
+  import.meta.env.DEV || import.meta.env.VITE_RELEASE_CHANNEL === "dev"
+    ? "dev"
+    : import.meta.env.VITE_RELEASE_CHANNEL === "preview"
+      ? "preview"
+      : releaseChannelOf(APP_VERSION);
 // This fork's phone app is an Android APK attached to its releases, not a store listing. The
 // list, not the latest release: a new release gets its APK about half an hour after it appears.
 export const MOBILE_APP_URL = `https://github.com/${APP_GITHUB_REPOSITORY}/releases`;

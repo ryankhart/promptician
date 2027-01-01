@@ -7,7 +7,12 @@ import {
   TALK_MODE_INSTRUCTION,
 } from "@t3tools/shared/composerContextReferences";
 
-import { resolveUserMessageFileCards, resolveUserMessagePresentation } from "./userMessage.ts";
+import {
+  resolveUserMessageDelivery,
+  resolveUserMessageFileCards,
+  resolveUserMessageGrouping,
+  resolveUserMessagePresentation,
+} from "./userMessage.ts";
 
 describe("resolveUserMessageFileCards", () => {
   const file = {
@@ -129,5 +134,29 @@ describe("resolveUserMessagePresentation", () => {
         },
       }),
     ).toEqual({ text: "Why?", attribution: "guest", scheduledTaskId: undefined, guestName: "Sam" });
+  });
+});
+
+describe("resolveUserMessageDelivery", () => {
+  const steer = (status: "pending" | "completed") => ({
+    role: "user",
+    text: "steer",
+    inputIntent: "steer" as const,
+    projectedItem: { item: { status } },
+  });
+
+  it.each([
+    { previous: "completed", label: { isSteer: true, state: "unread" } },
+    { previous: "pending", label: null },
+  ] as const)("labels an unread steer below a $previous one: $label", ({ previous, label }) => {
+    const current = steer("pending");
+    expect(
+      resolveUserMessageDelivery({
+        intent: current.inputIntent,
+        status: current.projectedItem.item.status,
+        continuesSteer: resolveUserMessageGrouping(current, steer(previous), undefined)
+          .continuesSteer,
+      }),
+    ).toEqual(label);
   });
 });

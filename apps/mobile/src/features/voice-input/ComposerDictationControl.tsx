@@ -396,6 +396,7 @@ function VoiceActionButton({
   readonly accessibilityLabel: string;
   readonly disabled?: boolean;
   readonly icon: AppSymbolName;
+  readonly variant?: "ghost" | "secondary";
   readonly loading?: boolean;
   readonly onPress: () => void;
   readonly onCancel?: (() => void) | undefined;
@@ -794,6 +795,7 @@ export function ComposerDictationButton(props: {
       }
       disabled={busy || (!recording && props.disabled)}
       icon={recording ? "stop.fill" : "mic"}
+      variant={recording ? "secondary" : "ghost"}
       loading={busy}
       onCancel={busy || recording ? props.onCancel : undefined}
       onPress={

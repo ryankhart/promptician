@@ -81,7 +81,7 @@ FROM ubuntu:24.04
 COPY personal-linux-build-host-setup.sh /opt/mtcode/personal-linux-build-host-setup.sh
 RUN bash /opt/mtcode/personal-linux-build-host-setup.sh
 DOCKERFILE
-  docker build -t "$CONTAINER_IMAGE" "$context"
+  docker build --network host -t "$CONTAINER_IMAGE" "$context"
   rm -rf "$context"
   # A build orphaned by a dropped ssh session would race this one on the volume.
   docker rm -f "$CONTAINER_NAME" >/dev/null 2>&1 || true
@@ -94,7 +94,8 @@ DOCKERFILE
     args+=(--out /out)
   fi
   log "running the build in container $CONTAINER_NAME"
-  exec docker run --rm --init --name "$CONTAINER_NAME" \
+  # Host network: git's large requests stall through Docker's bridge under WSL.
+  exec docker run --rm --init --name "$CONTAINER_NAME" --network host \
     -e MTCODE_LINUX_IN_CONTAINER=1 \
     -e MTCODE_LINUX_REPO_URL="$REPO_URL" \
     -e MTCODE_LINUX_WORKDIR=/root/dev/mtcode-linux \

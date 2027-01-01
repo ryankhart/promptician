@@ -1,4 +1,5 @@
 import { visibleNarration } from "@t3tools/client-runtime/read-aloud";
+import type { AppLinkContext } from "@t3tools/client-runtime/app-links";
 import { htmlRenderCitation } from "@t3tools/client-runtime/html-render-citation";
 import { projectPanelPath } from "@t3tools/client-runtime/project-entry-path";
 import { useAtomValue } from "@effect/atom-react";
@@ -25,7 +26,7 @@ import {
 } from "../read-aloud/readAloudFollow";
 import { resolveWorktreeSetupAnchorIndex } from "./worktree-setup-state";
 import { blankCodexQuestionFences } from "@t3tools/shared/codexQuestionBlocks";
-import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
+import { formatWholeSecondsDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import { Sheet } from "../../components/ui/Sheet";
 import { ListActionRow } from "../../components/ui/ListActionRow";
 import { ListSection } from "../../components/ui/ListSection";
@@ -89,12 +90,7 @@ import {
   ThreadStatusLine,
   type ThreadStatusLineModel,
 } from "./thread-context-divider";
-import {
-  ThreadHandoffDivider,
-  ThreadMovedDivider,
-  ThreadHandoffRow,
-  ThreadModelSwitchNote,
-} from "./thread-handoff-row";
+import { ThreadMovedDivider, ThreadHandoffRow, ThreadModelSwitchNote } from "./thread-handoff-row";
 import { GuestBubbleTint, GuestMessageName } from "./guestMessageStyle";
 import { AutoWorkspaceOutcomeRow } from "./AutoWorkspaceOutcomeRow";
 import type { AutoWorkspaceOutcome } from "@t3tools/client-runtime/auto-workspace";
@@ -118,7 +114,6 @@ import { KeyboardAwareLegendList } from "@legendapp/list/keyboard";
 import { useViewabilityAmount, type LegendListRef } from "@legendapp/list/react-native";
 import { KeyboardController, KeyboardEvents } from "react-native-keyboard-controller";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import type { HandoffEndpoints } from "@t3tools/client-runtime/handoff";
 import {
   IDLE_COMPACTING_LABELS,
   fileQuotePreview,
@@ -132,12 +127,7 @@ import { canForkProjectedAssistantItem } from "@t3tools/client-runtime/state/thr
 import type { WorkflowOpening } from "@t3tools/client-runtime/state/subagentRuntime";
 import type { ToolCallVisibility } from "@t3tools/contracts/settings";
 import { encodeComposerContextFragment } from "@t3tools/shared/composerContextClipboard";
-import {
-  hasThreadLinks,
-  hostedThreadLink,
-  parseThreadLinkHref,
-  threadLinkRefs,
-} from "@t3tools/shared/threadLinks";
+import { hasThreadLinks, hostedThreadLink, parseThreadLinkHref } from "@t3tools/shared/threadLinks";
 import { PROMPT_LINK_MAX_PROMPT_LENGTH, sanitizeLinkedPrompt } from "@t3tools/shared/promptLinks";
 import { parseWorkflowRunHref } from "@t3tools/shared/workflowRunLinks";
 import {
@@ -331,6 +321,7 @@ import {
   isFeedbackRequestActivityGroup,
   isHandoffRequestActivityGroup,
   isSecretRequestActivityGroup,
+  runFoldAgentsLink,
   type ThreadFeedDisplay,
   type ThreadFeedEntry,
   type ThreadFeedLatestRun,
@@ -365,6 +356,7 @@ import {
 } from "./thread-feed-scroll-position";
 import {
   collapsedWorkLogHeight,
+  joinedWorkGroupHeight,
   ThreadDisclosureChevron,
   THREAD_DISCLOSURE_TRANSITION_MS,
   ThreadWorkGroupToggle,
@@ -374,6 +366,7 @@ import {
   type ViewedImageRenderer,
   WORK_GROUP_TOGGLE_HEIGHT,
 } from "./thread-work-log";
+import { SubagentStatusDot } from "./SubagentStatusDot";
 import { ThreadSubagentGroup } from "./thread-subagent-group";
 import {
   appendGuestPendingMessages,
@@ -419,14 +412,13 @@ import {
 import {
   resolveThreadLink,
   useEnvironmentPreviewTunnelOff,
-  useLiveThreadLinkLabels,
   useQuietThreadShellSelector,
 } from "../../state/entities";
+import { useLiveThreadLinkLabels } from "./useLiveThreadLinkLabels";
 import { useThreadChipIcons } from "./useThreadChipIcons";
 import { useEnvironmentPresentation } from "../../state/presentation";
 import { useThreadSelection } from "../../state/use-thread-selection";
 import { useEnvironmentQuery } from "../../state/query";
-import { useLinkedEnvironments } from "../../state/peerLinks";
 import { serverEnvironment } from "../../state/server";
 import { useModelMentions } from "../../state/model-mentions";
 import { voiceMessageDuration } from "@t3tools/shared/speech";
@@ -494,11 +486,6 @@ const FOOTER_END_FOLLOW = {
 // composer, so a drag toward older messages dismisses it explicitly.
 const KEYBOARD_DISMISS_DRAG_DISTANCE = 16;
 
-const linkedThreadEnvironmentIds = (markdown: string, environmentId: EnvironmentId) =>
-  hasThreadLinks(markdown)
-    ? threadLinkRefs(markdown, environmentId).map((ref) => ref.environmentId)
-    : [];
-
 const WIDE_MARKDOWN_BLOCK_OPTIONS = {
   // iOS blockquotes and selectable text measure separately; definite bubble width matches UIKit's drawing width.
   includeBlockquotes: Platform.OS === "ios",
@@ -538,11 +525,15 @@ export interface ThreadFeedHistoryControls {
 
 export interface ThreadFeedProps {
   readonly childThreadInputs?: ThreadFeedDisplay["childThreadInputs"];
+  readonly activeAgentCount?: number;
+  readonly workflowAgents?: ThreadFeedDisplay["workflowAgents"];
   readonly onOpenAgents?: (() => void) | undefined;
   /** The cached messages can be out of date while the thread checks in; they dim until it is current. */
   readonly syncing?: boolean;
   readonly toolCallVisibility?: ToolCallVisibility;
+  readonly foldBackgroundUpdates?: boolean;
   readonly windowsHost?: boolean;
+  readonly cutOffRun?: ThreadFeedDisplay["cutOffRun"];
   readonly worktreeSetup?: WorktreeSetupCardProps | null;
   readonly preparingWorktree?: boolean;
   readonly choosingWorkspace?: boolean;
@@ -1106,6 +1097,8 @@ function UserMessageMedia(props: {
 }) {
   const attachments = [...props.pendingAttachments, ...props.attachments];
   const collage = attachments.length > 1 && attachments.every(isImageAttachment);
+  const loneVideo = attachments.length === 1 && !isImageAttachment(attachments[0]!);
+  const loneVideoProps = loneVideo ? { loneMaxWidth: Math.min(320, props.maxWidth) } : {};
   const imageProps = (index: number) => ({
     className: "w-full bg-user-bubble-foreground/15",
     maxWidth: collage ? undefined : props.maxWidth,
@@ -1146,6 +1139,7 @@ function UserMessageMedia(props: {
                   : { ...attachment, type: "file", id: attachment.uploadedAttachmentId }
               }
               onPlaybackStart={props.onPlaybackStart}
+              {...loneVideoProps}
             />
           ) : (
             <PendingMessageImage
@@ -1178,6 +1172,7 @@ function UserMessageMedia(props: {
           local={null}
           uploaded={attachment}
           onPlaybackStart={props.onPlaybackStart}
+          {...loneVideoProps}
         />
       ) : null,
     })),
@@ -1218,14 +1213,17 @@ function UserMessageMedia(props: {
         <View
           // oxlint-disable-next-line react/no-array-index-key -- delivery re-ids attachments; a new key would remount the media
           key={index}
-          className="overflow-hidden rounded-[20px]"
+          className={loneVideo ? undefined : "overflow-hidden rounded-[20px]"}
           style={{ width: item.image ? undefined : 320, maxWidth: "100%" }}
         >
           {item.content}
-          <View
-            pointerEvents="none"
-            className="absolute inset-0 rounded-[20px] border border-border"
-          />
+          {/* A lone video draws its own edge; its frame can be narrower than its actions. */}
+          {loneVideo ? null : (
+            <View
+              pointerEvents="none"
+              className="absolute inset-0 rounded-[20px] border border-border"
+            />
+          )}
         </View>
       ))}
     </View>
@@ -1281,6 +1279,7 @@ function UserMessageVideo(props: {
   readonly local: FileBackedComposerAttachment | null;
   readonly uploaded: ChatFileAttachment | null;
   readonly onPlaybackStart: () => void;
+  readonly loneMaxWidth?: number;
 }) {
   const sourceIdentifier = useId();
   const preview = useLocalAttachmentPreview(props.local);
@@ -1313,7 +1312,7 @@ function UserMessageVideo(props: {
   const source = current ?? shown;
   if (source === null) {
     return (
-      <View className="aspect-video items-center justify-center bg-black">
+      <View className="aspect-video items-center justify-center rounded-[20px] bg-black">
         {preview.error ? (
           <Text className="p-3 text-center text-xs text-white/70">{preview.error.message}</Text>
         ) : (
@@ -1328,6 +1327,7 @@ function UserMessageVideo(props: {
       thumbnailKey={JSON.stringify(["user-message-video", props.messageId, props.index])}
       onPlaybackStart={props.onPlaybackStart}
       borderRadius={20}
+      loneMaxWidth={props.loneMaxWidth}
     />
   );
 }
@@ -1414,6 +1414,7 @@ function ThreadMediaVisibility(props: {
 type MarkdownLinkReply = Pick<OrchestrationV2ProjectedTurnItem, "sourceThreadId" | "sourceItemId">;
 
 interface MarkdownLinkHandlers {
+  readonly appLinkContext?: AppLinkContext;
   readonly onLinkPress: (href: string, reply?: MarkdownLinkReply) => void;
   /**
    * `checkpoints` are the latest of the thread that owns `reply` (the feed's own without one), for
@@ -1557,10 +1558,6 @@ const AssistantMarkdownContent = memo(function AssistantMarkdownContent(props: {
   const liveMarkdown = useLiveThreadLinkLabels(
     stripOptionsCodeFences(props.markdown),
     props.environmentId,
-    useLinkedEnvironments(
-      hasThreadLinks(props.markdown) ? props.environmentId : null,
-      linkedThreadEnvironmentIds(props.markdown, props.environmentId),
-    ),
   );
   const [quoteSelection, setQuoteSelection] = useState<{
     markdown: string;
@@ -2160,7 +2157,6 @@ function RunFoldWorking(props: {
   rowSizing: ReturnType<typeof deriveThreadWorkLogSizing>;
 }) {
   const nowMs = toServerClock(props.environmentId, useVisibleSecondClock(true));
-  const seconds = Math.floor((nowMs - Date.parse(props.startedAt)) / 1_000);
   const gt = useGT();
   const messages = useMessages();
   return (
@@ -2170,7 +2166,7 @@ function RunFoldWorking(props: {
       className="shrink font-t3-medium text-sm tabular-nums text-foreground-muted"
     >
       {gt`Working for ${{
-        duration: seconds > 0 ? formatDuration(seconds * 1_000, messages) : gt`${{ seconds: 0 }}s`,
+        duration: formatWholeSecondsDuration(nowMs - Date.parse(props.startedAt), messages),
       }}`}
     </Text>
   );
@@ -2481,6 +2477,8 @@ function renderFeedEntry(
     readonly expandedWorkRows: Record<string, boolean>;
     readonly workRowSizing: ReturnType<typeof deriveThreadWorkLogSizing>;
     readonly workGroupScrollPositions: Map<string, ThreadWorkGroupScrollPosition>;
+    readonly expandedWorkRowHeights: Map<string, number>;
+    readonly onWorkGroupResize: (key: string, height: number) => void;
     readonly unsettledTurnId: RunId | null;
     readonly runlessWorkActive: boolean;
     readonly compactionLabelsByEntryId: ReadonlyMap<string, { title: string; compacting: string }>;
@@ -2567,19 +2565,7 @@ function renderFeedEntry(
   }
 
   if (entry.type === "run-fold") {
-    const active = !entry.expanded && entry.agents?.active;
-    const count = !entry.expanded && (active || entry.agents?.total);
-    const agentsLabel = entry.agentsOnly
-      ? entry.label
-      : !count
-        ? null
-        : active
-          ? m(
-              msg`${plural({ count }, { one: part`${{ count }} active agent`, other: part`${{ count }} active agents` })}`,
-            )
-          : m(
-              msg`${plural({ count }, { one: part`${{ count }} agent`, other: part`${{ count }} agents` })}`,
-            );
+    const agentsLink = runFoldAgentsLink(entry, m);
     return (
       <View className="mb-1 flex-row items-center border-b border-border-subtle px-2">
         {entry.agentsOnly ? null : entry.workingSince && !entry.agents ? (
@@ -2602,16 +2588,23 @@ function renderFeedEntry(
             iconColor={iconSubtleColor}
           />
         )}
-        {agentsLabel ? (
+        {agentsLink ? (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={m(msg`Open agents, ${{ agents: agentsLabel }}`)}
+            accessibilityLabel={m(msg`Open agents, ${{ agents: agentsLink.label }}`)}
             accessibilityHint={m(msg("Opens this turn's subagents"))}
             onPress={props.onOpenAgents}
             className="min-h-[44px] max-w-[52%] flex-row items-center gap-1 pl-2 active:opacity-70"
           >
-            <Text numberOfLines={1} className="shrink font-t3-medium text-sm text-foreground-muted">
-              {agentsLabel}
+            {agentsLink.active ? <SubagentStatusDot tone="working" halo /> : null}
+            <Text
+              numberOfLines={1}
+              className={cn(
+                "shrink font-t3-medium text-sm",
+                agentsLink.active ? "text-foreground tabular-nums" : "text-foreground-muted",
+              )}
+            >
+              {agentsLink.label}
             </Text>
             <SymbolView name="chevron.right" size={12} tintColor={iconSubtleColor} />
           </Pressable>
@@ -3356,6 +3349,7 @@ function renderFeedEntry(
   }
   return (
     <ThreadWorkLog
+      onGroupResize={props.onWorkGroupResize}
       activities={entry.activities}
       continuesWorkLog={entry.continuesWorkLog}
       detailRef={props.detailRef}
@@ -3366,6 +3360,7 @@ function renderFeedEntry(
       expandedRows={props.expandedWorkRows}
       rowSizing={props.workRowSizing}
       scrollPositions={props.workGroupScrollPositions}
+      expandedRowHeights={props.expandedWorkRowHeights}
       iconSubtleColor={iconSubtleColor}
       edgeFadeColor={props.screenColor}
       themeAppearance={props.themeAppearance}
@@ -3432,14 +3427,7 @@ function UserMessageContent(props: UserMessageContentProps) {
   const navigation = useNavigation();
   const openThreadLink = useOpenThreadLink(props.environmentId);
   const { selectedThread } = useThreadSelection();
-  const liveText = useLiveThreadLinkLabels(
-    props.text,
-    props.environmentId,
-    useLinkedEnvironments(
-      hasThreadLinks(props.text) ? props.environmentId : null,
-      linkedThreadEnvironmentIds(props.text, props.environmentId),
-    ),
-  );
+  const liveText = useLiveThreadLinkLabels(props.text, props.environmentId);
   const threadIcons = useThreadChipIcons(props.environmentId, liveText, props.context?.records);
   const checkpoints = useFileLinkCheckpoints(props.text, props.linkHandlers, props.reply);
   const displayLabel = (label: string, contextId: string) => {
@@ -3714,11 +3702,15 @@ function useThreadFeedPresentation(
       feedCache,
       {
         hasSubagents: props.onOpenAgents !== undefined,
+        activeAgentCount: props.activeAgentCount,
+        workflowAgents: props.workflowAgents,
         environmentId: props.environmentId,
         childThreadInputs: props.childThreadInputs,
         toolCallVisibility: props.toolCallVisibility ?? "showAll",
+        foldBackgroundUpdates: props.foldBackgroundUpdates ?? false,
         revealedMessageId,
         windowsHost: props.windowsHost ?? false,
+        cutOffRun: props.cutOffRun,
       },
       messages,
       locale,
@@ -3865,21 +3857,18 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   // Reading stops on leaving the thread: when another thread shows, or this one closes. Screens
   // opened over it, such as a file preview, keep it reading.
   const readsHere = useCallback(
-    () =>
-      readAloudController
-        .getSnapshot()
-        .id?.startsWith(`${props.environmentId}:${props.threadId}:`) === true,
+    (id: string) => id.startsWith(`${props.environmentId}:${props.threadId}:`),
     [props.environmentId, props.threadId],
   );
   useFocusEffect(
     useCallback(() => {
-      if (readAloudController.getSnapshot().id && !readsHere()) readAloudController.stop();
+      readAloudController.stopMatching((id) => !readsHere(id));
     }, [readsHere]),
   );
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Closing the thread stops its reading, which outlives the screen otherwise.
   useEffect(
     () => () => {
-      if (readsHere()) readAloudController.stop();
+      readAloudController.stopMatching(readsHere);
     },
     [readsHere],
   );
@@ -4414,6 +4403,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   });
   const { detailRef } = props;
   const markdownLinkHandlers: MarkdownLinkHandlers = {
+    appLinkContext: { environmentId: props.environmentId, cwd: props.workspaceRoot ?? null },
     fileEmbedLabel: (href, standalone) =>
       markdownFileEmbedLabel(
         href,
@@ -4680,32 +4670,20 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     storedSize,
     availableWidth = contentWidth,
   ) => {
-    const viewedImage = resolveViewedImageAsset(path, {
+    const viewedImage = viewedImageSource(path, {
+      environmentId: props.environmentId,
       threadId: props.threadId,
       workspaceRoot: props.workspaceRoot,
     });
-    const media = viewedImage
-      ? resolveMarkdownMediaPreview(viewedImageMarkdownSource(path), {
-          environmentId: props.environmentId,
-          threadId: props.threadId,
-          workspaceRoot: props.workspaceRoot,
-          imageEmbed: true,
-        })
-      : null;
-    const actionsSource = media?.source.actionsSource;
     return viewedImage ? (
       <MarkdownImageAvailableWidthContext value={availableWidth}>
         <ThreadMarkdownImage
           environmentId={props.environmentId}
           resource={viewedImage.resource}
-          alt={viewedImage.alt}
+          alt={viewedImage.name}
           storedSize={storedSize}
           srcFragment={viewedImage.srcFragment}
-          actionsSource={
-            actionsSource && "resource" in actionsSource
-              ? { ...actionsSource, resource: viewedImage.resource }
-              : undefined
-          }
+          actionsSource={viewedImage.actionsSource}
           onPressPreview={onPressPreview}
         />
       </MarkdownImageAvailableWidthContext>
@@ -4854,6 +4832,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   const [workGroupScrollPositions] = useState(
     () => new Map<string, ThreadWorkGroupScrollPosition>(),
   );
+  const [expandedWorkRowHeights] = useState(() => new Map<string, number>());
 
   // Opening at a message: once the filled list has loaded, the render that sees
   // the jump unfolds a run hiding the message and stops following the end, so
@@ -4898,7 +4877,11 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   const jumpRunId =
     jumpReady &&
     !presentedFeed.some((entry) => threadFeedEntryMatchesSource(entry, jumpToMessageId))
-      ? messageFoldRunId(props.feed, jumpToMessageId, presentedFeed, props.latestRun)
+      ? messageFoldRunId(props.feed, jumpToMessageId, presentedFeed, props.latestRun, {
+          toolCallVisibility: props.toolCallVisibility ?? "showAll",
+          foldBackgroundUpdates: props.foldBackgroundUpdates ?? false,
+          hasSubagents: props.onOpenAgents !== undefined,
+        })
       : null;
   if (jumpRunId && !expandedTurnIds.has(jumpRunId)) {
     setInteractionState((current) => ({
@@ -5625,7 +5608,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   // Without this, every row above the viewport is assumed to be
   // estimatedItemSize tall, and scrolling up through unmeasured content
   // corrects each row's height as it mounts — the feed visibly jumps.
-  const getFixedItemSize = (entry: ThreadFeedRow) => {
+  const getFixedItemSize = (entry: ThreadFeedRow, index: number) => {
     if (gapSeamsByRow.has(entry.id)) return undefined;
     if (entry.type === "guest-pending") return undefined;
     if (entry.type === "pending-fold") {
@@ -5647,6 +5630,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
         if (
           entry.agents ||
           entry.agentsOnly ||
+          entry.threadActiveAgents ||
           entry.deferredWorkItemIds?.length ||
           (entry.skillFiles?.length && !entry.expanded)
         ) {
@@ -5664,11 +5648,18 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
         if (isContextCompactionActivityGroup(entry) || isContextHandoffActivityGroup(entry)) {
           return undefined;
         }
-        if (
-          entry.activities[0]?.groupedToolDetail &&
-          entry.activities.every((activity) => activity.workEntry.itemType === "reasoning")
-        ) {
-          return undefined;
+        // The nested list can still be showing its expanded height during a collapse, so it is
+        // measured. Until then, the list would guess a new group's height from earlier groups.
+        if (entry.activities[0]?.groupedToolDetail) {
+          return index === setupAnchorIndex
+            ? undefined
+            : joinedWorkGroupHeight(
+                entry.activities,
+                expandedWorkRows,
+                expandedWorkRowHeights,
+                workRowSizing.estimatedRowHeight,
+                entry.continuesWorkLog,
+              );
         }
         return entry.activities.some(
           (activity) => activity.prominent || expandedWorkRows[activity.id],
@@ -5783,6 +5774,10 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
           ) : null}
           {renderFeedEntry(info, {
             m,
+            onWorkGroupResize: (key, height) => {
+              if (gapSeamsByRow.has(key) || info.index === setupAnchorIndex) return;
+              listRef.current?.setItemSize(key, { width: 0, height });
+            },
             detailRef: props.detailRef,
             formatMessageTime,
             environmentId: props.environmentId,
@@ -5802,6 +5797,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             expandedWorkRows,
             workRowSizing,
             workGroupScrollPositions,
+            expandedWorkRowHeights,
             unsettledTurnId,
             runlessWorkActive,
             compactionLabelsByEntryId,
@@ -6032,15 +6028,6 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
               props.footer ? (
                 <>
                   {gapControls(null)}
-                  {props.pendingHandoff ? (
-                    <ThreadHandoffDivider
-                      environmentId={props.environmentId}
-                      endpoints={props.pendingHandoff}
-                      iconColor={iconSubtleColor}
-                      surfaceColor={screenColor}
-                      label={gt`Context handoff pending`}
-                    />
-                  ) : null}
                   {props.mergeBackPending ? (
                     <ThreadContextDivider
                       icon={PullRequestGlyph.merged}
@@ -6172,6 +6159,36 @@ function ThreadFeedLoadEarlierControl(props: ThreadFeedHistoryControls) {
   );
 }
 
+/** The thumbnail and its gallery page share this source, so a tap finds its own page. */
+function viewedImageSource(
+  path: string,
+  context: {
+    readonly environmentId: EnvironmentId;
+    readonly threadId: ThreadId;
+    readonly workspaceRoot?: string | null | undefined;
+  },
+) {
+  const { environmentId, threadId, workspaceRoot } = context;
+  const asset = resolveViewedImageAsset(path, { threadId, workspaceRoot });
+  if (!asset) return null;
+  const { resource, alt: name, srcFragment } = asset;
+  const actionsSource = resolveMarkdownMediaPreview(viewedImageMarkdownSource(path), {
+    environmentId,
+    threadId,
+    workspaceRoot,
+    imageEmbed: true,
+  })?.source.actionsSource;
+  return {
+    kind: "image" as const,
+    name,
+    environmentId,
+    resource,
+    srcFragment,
+    actionsSource:
+      actionsSource && "resource" in actionsSource ? { ...actionsSource, resource } : undefined,
+  };
+}
+
 function MessageImageGalleryScope(props: {
   entry: ThreadFeedRow;
   environmentId: EnvironmentId;
@@ -6186,7 +6203,13 @@ function MessageImageGalleryScope(props: {
           ...messageImageGallery(entry.message, { environmentId, threadId, workspaceRoot }),
           ...composerImageGallery(entry.pendingMessage?.attachments ?? [], environmentId),
         ]
-      : [];
+      : entry.type === "viewed-images"
+        ? entry.images.flatMap(({ path, pending }) =>
+            pending
+              ? []
+              : (viewedImageSource(path, { environmentId, threadId, workspaceRoot }) ?? []),
+          )
+        : [];
   return <FilePreviewGallery value={images}>{props.children}</FilePreviewGallery>;
 }
 

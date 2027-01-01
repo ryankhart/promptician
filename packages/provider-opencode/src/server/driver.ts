@@ -33,6 +33,7 @@ import * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
 import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
 import { AgentScope } from "@t3tools/shared/AgentScope";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import { isSameOrInsideProjectPath } from "@t3tools/shared/path";
 import { compareSemverVersions } from "@t3tools/shared/semver";
 import type * as OpenCodeAdapter from "./adapter.ts";
 import { OpenCode2ProviderCapabilities, OpenCodeProviderCapabilities } from "./capabilities.ts";
@@ -40,7 +41,10 @@ import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAda
 import type { ProviderTextGeneration } from "@t3tools/provider-core/server/textGeneration";
 import { ProviderDriverError } from "@t3tools/provider-core/server/errors";
 import { loadOpenCodeUsageLimits } from "./subscriptionUsageLimits.ts";
-import { makeUsageLimits } from "@t3tools/provider-core/server/usageLimits";
+import {
+  makeUnavailableUsageLimits,
+  makeUsageLimits,
+} from "@t3tools/provider-core/server/usageLimits";
 import { openCodeUsageReader, type OpenCodeUsageReaderEnv } from "./usage.ts";
 import { withUsageAccess, workspaceUsage } from "@t3tools/provider-core/server/usageLimits";
 import { readOpenCodeGoUsageLimits } from "./usageLimits.ts";
@@ -339,10 +343,11 @@ export const OpenCodeDriver: ProviderDriver<
       accentColor,
       continuationGroupKey: continuationIdentity.continuationKey,
     });
+    const home = yield* HostProcess.HomeDirectory;
     const effectiveConfig = {
       ...config,
       enabled,
-      binaryPath: expandHomePath(config.binaryPath, yield* HostProcess.HomeDirectory),
+      binaryPath: expandHomePath(config.binaryPath, home),
       // The instance registry has already read a referenced password from its secret provider.
       serverPassword: settingsSecretLiteral(config.serverPassword),
     } satisfies OpenCodeSettings;
@@ -669,14 +674,13 @@ export const OpenCodeDriver: ProviderDriver<
       // Each inner stage (version probe, server startup/verify, usage HTTP reads) bounds itself,
       // so cold starts and T3CODE_OPENCODE_PROBE_TIMEOUT_MS overrides are not cut off at 10s.
       Effect.catch(() =>
-        Effect.map(DateTime.now, (now) => ({
-          checkedAt: DateTime.formatIso(now),
-          windows: [],
-          unavailable: {
-            reason: "probeFailed" as const,
+        Effect.map(DateTime.now, (now) =>
+          makeUnavailableUsageLimits({
+            checkedAt: DateTime.formatIso(now),
+            reason: "probeFailed",
             message: "OpenCode could not read workspace usage.",
-          },
-        })),
+          }),
+        ),
       ),
     );
     const checkProvider = Effect.all(
@@ -724,8 +728,10 @@ export const OpenCodeDriver: ProviderDriver<
                         checkedAt: subscriptions.checkedAt,
                         windows: [...usageLimits.windows, ...subscriptions.windows],
                       })
-                    : // A failed Go read stays visible so periodic usage recovery retries it.
+                    : // A failed Go read stays visible so periodic usage recovery retries it, and so
+                      // does a Go read that waits for the user to allow usage access.
                       usageLimits.windows.length > 0 ||
+                        usageLimits.needsUsageAccess === true ||
                         usageLimits.unavailable?.reason === "probeFailed"
                       ? usageLimits
                       : subscriptions,
@@ -1054,7 +1060,37 @@ export const OpenCodeDriver: ProviderDriver<
                 }),
               ),
             ),
-      listsWorkspaceModels: true,
+      needsWorkspaceModelScan: Effect.fn("OpenCodeDriver.needsWorkspaceModelScan")(function* (
+        cwd: string,
+      ) {
+        const runtime = Option.getOrUndefined(yield* runtimeProbe.lastSuccess);
+        if (runtime?.generation !== "v2" || (yield* openCode2Server.isRunning)) return true;
+
+        const machine = host.paths.cwd;
+        const exists = (file: string) =>
+          fileSystem.exists(file).pipe(Effect.orElseSucceed(() => true));
+        // Only OpenCode knows which project ID (and personal overlay) applies to a directory.
+        const configDir = OpenCode2Server.configDirectory(pathService, processEnv, home);
+        if (yield* exists(pathService.resolve(machine, configDir, "project"))) return true;
+
+        // OpenCode reads config up to the filesystem root. Only folders not shared with the
+        // machine catalog can change the models, including config unique to the host's cwd.
+        for (const [start, other] of [
+          [cwd, machine],
+          [machine, cwd],
+        ] as const) {
+          let directory = pathService.resolve(start);
+          while (!isSameOrInsideProjectPath(directory, other)) {
+            for (const name of ["opencode.json", "opencode.jsonc", ".opencode"]) {
+              if (yield* exists(pathService.join(directory, name))) return true;
+            }
+            const parent = pathService.dirname(directory);
+            if (parent === directory) break;
+            directory = parent;
+          }
+        }
+        return false;
+      }),
       workspaceRescans: Stream.merge(catalogWatch.rescans, Stream.fromQueue(skillRescans)),
       invalidateCaches: openCode2Server.forget,
       // On Windows a running server locks the executable the installer must replace.

@@ -1,7 +1,8 @@
-import { T } from "gt-react";
+import { T, useGT } from "gt-react";
 import { ArrowDownIcon, ArrowUpIcon } from "lucide-react";
 import { type ComponentProps, type ReactNode, type RefObject, useRef } from "react";
 
+import { COPY_SHORTCUT, formatShortcutLabel } from "../keybindings";
 import { Command, CommandFooter, CommandInput, CommandPanel } from "./ui/command";
 import { Kbd, KbdGroup } from "./ui/kbd";
 
@@ -48,6 +49,7 @@ type CommandPaletteContentProps = Omit<ComponentProps<typeof Command>, "children
   readonly panelSize?: "list" | "tall-list" | "fill";
   readonly bottomSearchRows?: number | undefined;
   readonly showBackHint?: boolean;
+  readonly showCopyThreadHint?: boolean;
   readonly testId?: string;
 };
 
@@ -62,10 +64,12 @@ export function CommandPaletteContent({
   panelSize = "list",
   bottomSearchRows,
   showBackHint,
+  showCopyThreadHint,
   testId,
   ...commandProps
 }: CommandPaletteContentProps) {
   const searchBelow = bottomSearchRows !== undefined;
+  const gt = useGT();
   const inputDisabled = Boolean(inputProps.disabled);
   const mountedInputRef = useRef<HTMLInputElement | null>(null);
   return (
@@ -118,6 +122,13 @@ export function CommandPaletteContent({
               <KbdGroup>
                 <Kbd>Enter</Kbd>
                 <span>{footerActionLabel}</span>
+              </KbdGroup>
+            ) : null}
+            {showCopyThreadHint ? (
+              // Wraps on narrow screens, so the footer would change height between rows.
+              <KbdGroup className="max-sm:hidden">
+                <Kbd>{formatShortcutLabel(COPY_SHORTCUT)}</Kbd>
+                <span>{gt`Copy thread`}</span>
               </KbdGroup>
             ) : null}
             {showBackHint ? (

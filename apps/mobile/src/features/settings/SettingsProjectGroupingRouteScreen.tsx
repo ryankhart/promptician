@@ -4,7 +4,11 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { LanguageSettingsSection } from "./SettingsLanguageRouteScreen";
-import { NewThreadButtonSettingsSection, NewThreadSettingsSection } from "./ThreadSettingsSections";
+import {
+  NewThreadButtonSettingsSection,
+  NewThreadSettingsSection,
+  SidebarSettings,
+} from "./ThreadSettingsSections";
 
 export function SettingsProjectGroupingRouteScreen() {
   const gt = useGT();
@@ -20,6 +24,7 @@ export function SettingsProjectGroupingRouteScreen() {
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
         <LanguageSettingsSection />
+        <SidebarSettings />
         <NewThreadSettingsSection />
         <NewThreadButtonSettingsSection />
       </ScrollView>

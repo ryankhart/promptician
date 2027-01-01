@@ -488,12 +488,17 @@ export const Shell = {
     };
   },
 
-  threadRemoved(sequence: number, threadId: string | ThreadId): OrchestrationV2ShellStreamItemType {
+  threadRemoved(
+    sequence: number,
+    threadId: string | ThreadId,
+    options?: { readonly deleted?: true },
+  ): OrchestrationV2ShellStreamItemType {
     return {
       kind: "thread.removed",
       sequence,
       location: "active",
       threadId: typeof threadId === "string" ? ThreadId.make(threadId) : threadId,
+      ...options,
     };
   },
 
@@ -673,6 +678,7 @@ export const Shell = {
       readonly exact?: Record<string, unknown>;
       readonly without?: ReadonlyArray<string>;
       readonly sameSocketAs?: string;
+      readonly differentSocketFrom?: string;
       readonly differentRequestFrom?: string;
     },
   ): StoryStep {
@@ -691,6 +697,9 @@ export const Shell = {
           }
           if (options?.sameSocketAs !== undefined) {
             expect(sub.socket).toBe(requireSub(state, box, options.sameSocketAs).socket);
+          }
+          if (options?.differentSocketFrom !== undefined) {
+            expect(sub.socket).not.toBe(requireSub(state, box, options.differentSocketFrom).socket);
           }
           if (options?.differentRequestFrom !== undefined) {
             expect(sub.request.id).not.toBe(

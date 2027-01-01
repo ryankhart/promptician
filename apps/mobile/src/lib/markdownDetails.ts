@@ -9,7 +9,12 @@ import {
   isReplySummaryHeading,
   mayHaveReplyDetails,
 } from "@t3tools/shared/agentReplySections";
-import { decodeHtmlEntities, markdownHtmlTags, splitLeadingBom } from "./markdownDocument";
+import {
+  decodeHtmlEntities,
+  markdownHtmlContent,
+  markdownHtmlTags,
+  splitLeadingBom,
+} from "./markdownDocument";
 
 export type MarkdownDetailsSegment =
   | { readonly kind: "markdown"; readonly markdown: string; readonly sourceOffset: number }
@@ -144,7 +149,11 @@ export function splitMarkdownDetails(
     if (summary) body = body.slice(summary[0].length);
     const label =
       fold.summary ??
-      (summary ? decodeHtmlEntities(summary[1]!.replace(SUMMARY_INNER_TAG, "")).trim() : "");
+      (summary
+        ? decodeHtmlEntities(
+            markdownHtmlContent(summary[1]!, { scriptsOnly: true }).replace(SUMMARY_INNER_TAG, ""),
+          ).trim()
+        : "");
     segments.push({
       kind: "details",
       summary:

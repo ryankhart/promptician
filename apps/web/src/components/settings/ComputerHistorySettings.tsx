@@ -541,17 +541,20 @@ export function ComputerHistorySettings() {
                 const scope = pendingClearScope;
                 setPendingClearScope(null);
                 if (!scope) return;
-                void (async () => {
-                  setBusy(true);
+                const clear = async () => {
                   try {
                     const timeline = await window.desktopBridge?.clearComputerHistory?.(scope);
                     if (timeline) setItems([...timeline.items]);
+                  } finally {
                     await refresh();
-                  } catch {
-                    // Best-effort clear; refresh below restores state if still connected.
                   }
-                  setBusy(false);
-                })();
+                };
+                setBusy(true);
+                void clear()
+                  .catch(() => {
+                    // Clearing and refreshing are best-effort when the bridge disconnects.
+                  })
+                  .finally(() => setBusy(false));
               }}
             >
               Clear

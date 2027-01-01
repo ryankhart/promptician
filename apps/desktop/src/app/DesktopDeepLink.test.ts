@@ -393,6 +393,11 @@ describe("DesktopDeepLink", () => {
           events.removeListener(channel, listener),
         );
         renderer.send.mockImplementation((channel, ...args) => events.emit(channel, {}, ...args));
+        // The preload also reports fullscreen changes as it loads; no window is attached here.
+        vi.stubGlobal("document", { fullscreenElement: null, addEventListener: vi.fn() });
+        // The bundler defines this; null is a build with no Connect keys.
+        vi.stubGlobal("__T3CODE_BUILD_CONNECT_CONFIG__", null);
+        yield* Effect.addFinalizer(() => Effect.sync(() => vi.unstubAllGlobals()));
         preloadElectron.invoke.mockImplementation((channel: string, raw: unknown) => {
           if (channel === SYNC_HTML_FULLSCREEN_CHANNEL) return Promise.resolve();
           const handler = harness.ipcHandlers.get(channel);

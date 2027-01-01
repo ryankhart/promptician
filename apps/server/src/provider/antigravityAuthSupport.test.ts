@@ -26,6 +26,7 @@ import {
   antigravityLoginResponse,
   parseAntigravityAuthorizationUrl,
   prepareAntigravityProfile,
+  splitSessionEnvironment,
 } from "./antigravityAuthSupport.ts";
 
 const authorizationUrl =
@@ -158,6 +159,34 @@ describe("Antigravity process environment", () => {
     });
     expect(personal.SSH_CONNECTION).toBe("127.0.0.1 0 127.0.0.1 0");
     expect(personal.AGY_CLI_FORCE_FILE_TOKEN_STORAGE).toBe("1");
+  });
+
+  it("keeps every T3 Code variable of a thread out of a process its siblings share", () => {
+    const instance = { PATH: "/bin", T3CODE_HOME: "/home/t3", T3CODE_THREAD_ID: "outer" };
+    const split = (thread: string) =>
+      splitSessionEnvironment(
+        {
+          ...instance,
+          PROJECT_VARIABLE: "same for the project",
+          T3CODE_THREAD_ID: thread,
+          T3CODE_ADDED_LATER: `owner ${thread}`,
+          T3_ACP_MCP_AUTHORIZATION: `Bearer ${thread}`,
+        },
+        instance,
+      );
+    expect(split("one").process).toEqual(split("two").process);
+    expect(split("one")).toEqual({
+      session: {
+        T3CODE_THREAD_ID: "one",
+        T3CODE_ADDED_LATER: "owner one",
+        T3_ACP_MCP_AUTHORIZATION: "Bearer one",
+      },
+      process: {
+        PATH: "/bin",
+        T3CODE_HOME: "/home/t3",
+        PROJECT_VARIABLE: "same for the project",
+      },
+    });
   });
 });
 
@@ -596,7 +625,7 @@ it.layer(NodeServices.layer)("Antigravity profile preparation", (it) => {
       }),
   );
 
-  it.effect.skipIf(!symlinksSupported)(
+  it.effect.skipIf(!symlinksSupported || HostProcess.Platform.defaultValue() === "win32")(
     "links the user's global rule files and never replaces the profile's own",
     () =>
       Effect.gen(function* () {
@@ -609,6 +638,8 @@ it.layer(NodeServices.layer)("Antigravity profile preparation", (it) => {
         yield* fs.makeDirectory(path.join(userGemini, "config", "rules"), { recursive: true });
         yield* fs.writeFileString(path.join(userGemini, "AGENTS.md"), "global agents rule");
         yield* fs.writeFileString(path.join(userGemini, "GEMINI.md"), "global gemini rule");
+        yield* fs.writeFileString(path.join(userGemini, "config", "AGENTS.md"), "config agents");
+        yield* fs.writeFileString(path.join(userGemini, "config", "GEMINI.md"), "config gemini");
         yield* fs.writeFileString(
           path.join(userGemini, "config", "AGENTS.md"),
           "global config agents rule",
@@ -727,6 +758,8 @@ it.layer(NodeServices.layer)("Antigravity profile preparation", (it) => {
         yield* fs.makeDirectory(path.join(userGemini, "config", "rules"), { recursive: true });
         yield* fs.writeFileString(path.join(userGemini, "AGENTS.md"), "global agents rule");
         yield* fs.writeFileString(path.join(userGemini, "GEMINI.md"), "global gemini rule");
+        yield* fs.writeFileString(path.join(userGemini, "config", "AGENTS.md"), "config agents");
+        yield* fs.writeFileString(path.join(userGemini, "config", "GEMINI.md"), "config gemini");
         yield* fs.writeFileString(
           path.join(userGemini, "config", "AGENTS.md"),
           "global config agents rule",

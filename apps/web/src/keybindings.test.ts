@@ -12,6 +12,7 @@ import type {
   ResolvedKeybindingsConfig,
 } from "@t3tools/contracts/keybindings";
 import {
+  findBarStepFromKey,
   findStepFromShortcut,
   formatShortcutLabel,
   isRichTextBoldShortcut,
@@ -900,8 +901,7 @@ describe("current chat search shortcut", () => {
         }),
         "thread.search",
       );
-      // A focused terminal takes the shortcut for its own find bar; the preview
-      // keeps the browser's native find.
+      // A focused terminal or preview takes the shortcut for its own find bar.
       assert.equal(
         resolveShortcutCommand(event({ key: "f", ...modifiers }), DEFAULT_RESOLVED_KEYBINDINGS, {
           platform,
@@ -914,7 +914,7 @@ describe("current chat search shortcut", () => {
           platform,
           context: { previewFocus: true },
         }),
-        null,
+        "preview.find",
       );
       assert.equal(
         resolveShortcutCommand(
@@ -938,6 +938,20 @@ describe("findStepFromShortcut", () => {
     assert.isNull(findStepFromShortcut(event({ key: "g", ctrlKey: true }), "MacIntel"));
     assert.strictEqual(findStepFromShortcut(event({ key: "g", ctrlKey: true }), "Win32"), 1);
     assert.isNull(findStepFromShortcut(event({ key: "g", metaKey: true }), "Win32"));
+  });
+});
+
+describe("findBarStepFromKey", () => {
+  it.each([
+    [{}, 1],
+    [{ shiftKey: true }, -1],
+    [{ metaKey: true }, null],
+    [{ ctrlKey: true }, null],
+    [{ altKey: true }, null],
+  ] as const)("handles Enter in the find input with %o", (modifiers, expected) => {
+    const input = {} as HTMLInputElement;
+    const key: Partial<KeyboardEvent> = { key: "Enter", target: input, ...modifiers };
+    assert.strictEqual(findBarStepFromKey(key as KeyboardEvent, input), expected);
   });
 });
 

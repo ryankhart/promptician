@@ -9,6 +9,7 @@ import {
 } from "@t3tools/contracts/baseSchemas";
 import { GitCommandError } from "@t3tools/contracts/git";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
 import { VcsProcessSpawnError } from "@t3tools/contracts/vcs";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
@@ -60,18 +61,21 @@ import * as RuntimePolicy from "./orchestration-v2/RuntimePolicy.ts";
 import * as ThreadCommandExecutor from "./orchestration-v2/ThreadCommandExecutor.ts";
 import * as ThreadLaunch from "./orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagement from "./orchestration-v2/ThreadManagementService.ts";
+import * as OrchestrationMilestones from "./milestones/OrchestrationMilestones.ts";
 import * as Sqlite from "./persistence/Sqlite.ts";
 import * as ManagedPolicy from "./policy/ManagedPolicy.ts";
 import * as PreviewAgentActivity from "./preview/PreviewAgentActivity.ts";
 import * as ExternalLauncher from "./process/externalLauncher.ts";
 import * as ProjectEnrichmentService from "./project/ProjectEnrichmentService.ts";
 import * as ProjectFaviconResolver from "./project/ProjectFaviconResolver.ts";
+import * as ManagedProjectFolders from "./project/ManagedProjectFolders.ts";
 import * as ProjectService from "./project/ProjectService.ts";
 import * as ProjectSetupScriptRunner from "./project/ProjectSetupScriptRunner.ts";
 import * as RepositoryIdentityResolver from "./project/RepositoryIdentityResolver.ts";
 import * as WorktreeSetupTracker from "./project/WorktreeSetupTracker.ts";
 import * as ProviderInstallationGate from "./provider/ProviderInstallationGate.ts";
 import * as ProviderInstanceRegistry from "./provider/ProviderInstanceRegistry.ts";
+import * as ProviderRegistry from "./provider/ProviderRegistry.ts";
 import * as AgentAwarenessRelay from "./relay/AgentAwarenessRelay.ts";
 import { ServerActivation } from "./serverActivation.ts";
 import * as ServerLifecycleEvents from "./serverLifecycleEvents.ts";
@@ -199,6 +203,8 @@ const layerStartupDependencies = (options: {
   ) => Effect.Effect<ProjectService.ProjectService["Service"]>;
   readonly launchThread?: ThreadLaunch.ThreadLaunchService["Service"]["launch"];
   readonly launcherClient?: ServiceLauncherClient.ServiceLauncherClient["Service"];
+  readonly providers?: ReadonlyArray<ServerProvider>;
+  readonly startMilestones?: OrchestrationMilestones.OrchestrationMilestones["Service"]["start"];
 }) => {
   const layerDatabase = Sqlite.layerMemory;
   const layerConfig = Layer.effect(
@@ -367,6 +373,17 @@ const layerStartupDependencies = (options: {
   return Layer.mergeAll(
     layerCoreBase,
     layerProjectService,
+    Layer.effect(
+      ProviderRegistry.ProviderRegistry,
+      Effect.map(ProviderRegistry.ProviderRegistry, (registry) => ({
+        ...registry,
+        getProviders: Effect.succeed(options.providers ?? []),
+      })),
+    ).pipe(Layer.provide(ProviderRegistry.layerEmpty)),
+    ManagedProjectFolders.layer.pipe(
+      Layer.provide(Layer.mergeAll(layerProjectService, layerWorkflow, layerGit)),
+      Layer.provide(layerCoreBase),
+    ),
     layerAuth,
     layerServerEnvironment,
     ServerLifecycleEvents.layer,
@@ -383,6 +400,7 @@ const layerStartupDependencies = (options: {
     Layer.succeed(
       DirectEndpoints.DirectEndpoints,
       DirectEndpoints.DirectEndpoints.of({
+        subscribeChanges: Effect.succeed(Stream.empty),
         resolve: () => Effect.succeed([]),
         resolveAvailable: () => Effect.succeed([]),
       }),
@@ -430,6 +448,13 @@ const layerStartupDependencies = (options: {
           requestUpdate: () => Effect.succeed("unused"),
           prepareTrial: () => Effect.undefined,
         }),
+    ),
+    Layer.succeed(
+      OrchestrationMilestones.OrchestrationMilestones,
+      OrchestrationMilestones.OrchestrationMilestones.of({
+        start: options.startMilestones ?? (() => Effect.void),
+        handle: () => Effect.void,
+      }),
     ),
     layerTestAnalytics,
     ExternalLauncher.layer.pipe(Layer.provide(layerCoreBase)),
@@ -551,6 +576,63 @@ it.effect.each([
   }).pipe(Effect.provide(NodeServices.layer)),
 );
 
+it.effect("starts the bootstrap thread on a visible model when the default is hidden", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const cwd = yield* fs.makeTempDirectoryScoped({ prefix: "t3code-startup-hidden-default-" });
+    const instanceId = ProviderInstanceId.make("codex");
+    const launched: Array<ThreadLaunch.ThreadLaunchInput["modelSelection"]> = [];
+    const dependencies = layerStartupDependencies({
+      cwd,
+      config: { autoBootstrapProjectFromCwd: true },
+      settings: {
+        defaultModelSelection: { instanceId, model: "hidden" },
+        providerModelPreferences: { [instanceId]: { hiddenModels: ["hidden"], modelOrder: [] } },
+      },
+      providers: [
+        {
+          instanceId,
+          driver: ProviderDriverKind.make("codex"),
+          enabled: true,
+          installed: true,
+          status: "ready",
+          version: null,
+          auth: { status: "authenticated" },
+          checkedAt: "2026-01-01T00:00:00Z",
+          models: ["hidden", "shown"].map((slug) => ({
+            slug,
+            name: slug,
+            isCustom: false,
+            capabilities: null,
+          })),
+          slashCommands: [],
+          skills: [],
+        },
+      ],
+      launchThread: (input) => {
+        launched.push(input.modelSelection);
+        return Effect.fail(
+          new ThreadManagement.ThreadManagementProviderInstanceDisabledError({
+            projectId: input.projectId,
+            instanceId,
+          }),
+        );
+      },
+    });
+    yield* Effect.gen(function* () {
+      const startup = yield* ServerRuntimeStartup.ServerRuntimeStartup;
+      yield* startup.markHttpListening;
+      yield* startup.awaitCommandReady;
+    }).pipe(
+      Effect.provide(
+        ServerRuntimeStartup.layerWithOptions().pipe(Layer.provideMerge(dependencies)),
+      ),
+      Effect.provideService(ServerActivation, Effect.never),
+    );
+    assert.deepEqual(launched, [{ instanceId, model: "shown" }]);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
+
 it.effect("parks automatic pull until activation without delaying command readiness", () =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
@@ -622,6 +704,46 @@ it.effect("parks automatic pull until activation without delaying command readin
       Effect.provideService(ServerActivation, Deferred.await(activation)),
     );
     assert.isTrue(yield* Deferred.isDone(statusInterrupted));
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect("reads pending guest requests before commands are accepted", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const cwd = yield* fs.makeTempDirectoryScoped({ prefix: "t3code-startup-milestones-" });
+    const readAllowed = yield* Deferred.make<void>();
+    const order: Array<string> = [];
+    const record = (step: string) => Effect.sync(() => void order.push(step));
+    yield* Effect.gen(function* () {
+      const startup = yield* ServerRuntimeStartup.ServerRuntimeStartup;
+      const lifecycleEvents = yield* ServerLifecycleEvents.ServerLifecycleEvents;
+      // The welcome event is the last phase before activation.
+      const welcomed = yield* lifecycleEvents.stream.pipe(
+        Stream.filter((event) => event.type === "welcome"),
+        Stream.runHead,
+        Effect.forkScoped({ startImmediately: true }),
+      );
+      yield* startup.markHttpListening;
+      yield* Fiber.join(welcomed);
+      // Lets a startup that does not wait for the read run on to activation.
+      yield* Effect.yieldNow.pipe(Effect.repeat({ times: 100 }));
+      yield* Deferred.succeed(readAllowed, undefined);
+      yield* startup.awaitCommandReady;
+    }).pipe(
+      Effect.provide(
+        ServerRuntimeStartup.layerWithOptions({ activate: record("activated") }).pipe(
+          Layer.provideMerge(
+            layerStartupDependencies({
+              cwd,
+              startMilestones: () =>
+                Deferred.await(readAllowed).pipe(Effect.andThen(record("guest requests read"))),
+            }),
+          ),
+        ),
+      ),
+      Effect.provideService(ServerActivation, Effect.never),
+    );
+    assert.deepEqual(order, ["guest requests read", "activated"]);
   }).pipe(Effect.provide(NodeServices.layer)),
 );
 
@@ -881,18 +1003,12 @@ it.effect("environment label updates subscribe before reading the initial snapsh
     const staleSettings = { ...DEFAULT_SERVER_SETTINGS, environmentLabel: "stale" };
     const freshSettings = { ...DEFAULT_SERVER_SETTINGS, environmentLabel: "fresh" };
     const scope = yield* Scope.Scope;
+    const settings = yield* ServerSettings.ServerSettingsService;
 
     const fiber = yield* ServerRuntimeStartup.runEnvironmentLabelUpdates(scope).pipe(
       Effect.provideService(ServerSettings.ServerSettingsService, {
-        start: Effect.void,
-        ready: Effect.void,
+        ...settings,
         getSettings: PubSub.publish(changes, freshSettings).pipe(Effect.as(staleSettings)),
-        updateSettings: () => Effect.die("unused"),
-        updateProviderInstance: () => Effect.die("unused"),
-        updateProjectMcpServer: () => Effect.die("unused"),
-        updateProjectSettingsOverrides: () => Effect.die("unused"),
-        withSettingsSnapshot: () => Effect.die("unused"),
-        streamChanges: Stream.empty,
         subscribeChanges: PubSub.subscribe(changes).pipe(
           Effect.map((subscription) => Stream.fromSubscription(subscription)),
         ),
@@ -912,5 +1028,5 @@ it.effect("environment label updates subscribe before reading the initial snapsh
     yield* Deferred.await(freshLabelApplied);
     assert.deepStrictEqual(yield* Ref.get(appliedLabels), ["stale", "fresh"]);
     yield* Fiber.interrupt(fiber);
-  }),
+  }).pipe(Effect.provide(ServerSettings.layerTest())),
 );

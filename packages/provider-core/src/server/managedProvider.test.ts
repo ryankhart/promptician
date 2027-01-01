@@ -1310,7 +1310,8 @@ describe("makeManagedServerProvider", () => {
           windows: [{ ...weekly }],
         });
         assert.strictEqual(yield* provider.getSnapshot, partial);
-        assert.deepStrictEqual((yield* provider.refresh).usageLimits, failedLimits);
+        // Another failed probe has nothing newer, so the reported window stays, still marked.
+        assert.deepStrictEqual((yield* provider.refresh).usageLimits, partial.usageLimits);
 
         const completeLimits = {
           checkedAt: "2026-04-10T00:00:04.000Z",
@@ -1390,6 +1391,47 @@ describe("makeManagedServerProvider", () => {
           assert.strictEqual((yield* provider.getSnapshot).auth.email, "b@example.com");
         }),
       ).pipe(Effect.provide(layerAlwaysRunTest)),
+  );
+
+  it.effect("keeps unsupported limits through a failed check only for the same sign-in", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const unsupported = {
+          checkedAt: "2026-04-10T00:00:01.000Z",
+          windows: [],
+          unavailable: { reason: "unsupported" },
+        } as const;
+        const failed = {
+          checkedAt: "2026-04-10T00:05:00.000Z",
+          windows: [],
+          unavailable: { reason: "probeFailed" },
+        } as const;
+        const apiKey = { status: "authenticated", type: "apiKey" } as const;
+        const checked = yield* Ref.make<ServerProvider>({
+          ...refreshedSnapshot,
+          auth: apiKey,
+          usageLimits: unsupported,
+        });
+        const provider = yield* makeManagedServerProvider<TestSettings>({
+          resolveMaintenance: () => Effect.succeed(maintenanceCapabilities),
+          getSettings: Effect.succeed({ enabled: true }),
+          streamSettings: Stream.empty,
+          haveSettingsChanged: () => false,
+          initialSnapshot: () => Effect.succeed(initialSnapshot),
+          checkProvider: Ref.get(checked),
+          refreshOnInterval: false,
+        });
+        yield* provider.refresh;
+        yield* Ref.set(checked, { ...refreshedSnapshot, auth: apiKey, usageLimits: failed });
+        assert.deepStrictEqual((yield* provider.refresh).usageLimits, unsupported);
+        yield* Ref.set(checked, {
+          ...refreshedSnapshot,
+          auth: { status: "authenticated", type: "chatgpt", email: "a@example.com" },
+          usageLimits: failed,
+        });
+        assert.deepStrictEqual((yield* provider.refresh).usageLimits, failed);
+      }),
+    ).pipe(Effect.provide(layerAlwaysRunTest)),
   );
 
   it.effect(

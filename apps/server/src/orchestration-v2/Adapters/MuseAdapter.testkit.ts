@@ -21,10 +21,13 @@ import {
   type MuseSdkHost,
   type MuseSdkHostOptions,
 } from "@t3tools/provider-muse/testing";
+import { resolveAppDisplayName } from "@t3tools/provider-core/server/appDisplayName";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as ProviderAdapterRegistry from "../ProviderAdapterRegistry.ts";
 import * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
+import { PULL_REQUEST_LINKING_INSTRUCTIONS } from "@t3tools/provider-core/server/runtimeInstructions";
 import type { OrchestratorV2ProviderReplayHarness } from "../../../testkit/ProviderReplayHarness.ts";
+import type { ProviderReplayGate } from "@t3tools/provider-testing/replayGate";
 import { materializeReplayTranscriptWorkspace } from "@t3tools/provider-testing/replayTranscript";
 import { makeMuseAdapter } from "@t3tools/provider-muse/server";
 
@@ -208,9 +211,12 @@ class MuseReplayController {
   private readonly held: Array<{ readonly host: MuseReplayHost; readonly actual: unknown }> = [];
   private readonly hosts: Array<MuseReplayHost> = [];
   private readonly transcript: MuseReplayTranscript;
+  private readonly replayGate: ProviderReplayGate | undefined;
+  private readonly releasedGates = new Set<number>();
 
-  constructor(transcript: MuseReplayTranscript) {
+  constructor(transcript: MuseReplayTranscript, replayGate?: ProviderReplayGate) {
     this.transcript = transcript;
+    this.replayGate = replayGate;
   }
 
   spawn(args: ReadonlyArray<string>): MuseReplayHost {
@@ -335,6 +341,17 @@ class MuseReplayController {
       if (entry?.type !== "emit_inbound") return emitted;
       const host = this.hosts[entryHost(entry) - 1];
       if (host === undefined) return emitted;
+      if (this.replayGate !== undefined && !this.releasedGates.has(this.cursor)) {
+        const gated = this.cursor;
+        const released = this.replayGate.beforeEmit(entry.label);
+        if (entry.label !== undefined && this.replayGate.hasReached(entry.label)) {
+          void released.then(() => {
+            this.releasedGates.add(gated);
+            this.advance();
+          });
+          return emitted;
+        }
+      }
       this.cursor += 1;
       emitted = true;
       // Output a host wrote after T3 released it was never observed.
@@ -434,6 +451,30 @@ export function layer(input: {
   );
 }
 
+/**
+ * Recordings hold upstream's runtime notes. This build names itself in them and sends its own
+ * linking rules, so both change here; the model and effort stay as recorded.
+ */
+function withCurrentRuntimeNotes(value: unknown): unknown {
+  if (typeof value === "string") {
+    return value.startsWith("<runtime_info>")
+      ? value
+          .replace(/^<runtime_info>.*?<\/runtime_info>/su, (info) =>
+            info.replaceAll("T3 Code", resolveAppDisplayName()),
+          )
+          .replace(
+            /<pull_request_linking>.*<\/pull_request_linking>/su,
+            () => PULL_REQUEST_LINKING_INSTRUCTIONS,
+          )
+      : value;
+  }
+  if (Array.isArray(value)) return value.map(withCurrentRuntimeNotes);
+  if (!isRecord(value)) return value;
+  return Object.fromEntries(
+    Object.entries(value).map(([key, entry]) => [key, withCurrentRuntimeNotes(entry)]),
+  );
+}
+
 /** Uses canonical workspace paths, with turn/start in museWorkspaceRoot form (verbatim on Windows). */
 export const materializeMuseReplayWorkspace = Effect.fn("materializeMuseReplayWorkspace")(
   function* (transcript: ProviderReplayTranscript, workspace: string) {
@@ -448,13 +489,17 @@ export const materializeMuseReplayWorkspace = Effect.fn("materializeMuseReplayWo
     );
     return {
       ...plain,
-      entries: plain.entries.map((entry, index) =>
-        entry.type === "expect_outbound" &&
-        isRecord(entry.frame) &&
-        entry.frame.method === "turn/start"
-          ? turnStarts.entries[index]!
-          : entry,
-      ),
+      entries: plain.entries.map((plainEntry, index) => {
+        const entry =
+          plainEntry.type === "expect_outbound" &&
+          isRecord(plainEntry.frame) &&
+          plainEntry.frame.method === "turn/start"
+            ? turnStarts.entries[index]!
+            : plainEntry;
+        return entry.type === "runtime_exit"
+          ? entry
+          : { ...entry, frame: withCurrentRuntimeNotes(entry.frame) };
+      }),
     };
   },
 );
@@ -470,10 +515,10 @@ export const MuseOrchestratorReplayHarness: OrchestratorV2ProviderReplayHarness<
         (cause) => new MuseReplayTranscriptDecodeError({ scenario: transcript.scenario, cause }),
       ),
     ),
-  makeProviderAdapterRegistryLayer: (transcript) =>
+  makeProviderAdapterRegistryLayer: (transcript, options) =>
     Layer.unwrap(
       Effect.gen(function* () {
-        const controller = new MuseReplayController(transcript);
+        const controller = new MuseReplayController(transcript, options?.replayGate);
         yield* Effect.addFinalizer(() => Effect.sync(() => controller.assertComplete()));
         return layer({
           scenario: transcript.scenario,
