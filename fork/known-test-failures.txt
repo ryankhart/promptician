@@ -50,9 +50,9 @@ GitVcsDriver core integration worktree operations keeps every install whole when
 # Reproduced on Windows at 88ae1906254 before the retention change (issue #18).
 # Nested Git checkout setup fails and chmod does not deny directory writes.
 removes a task folder's clean worktrees and keeps the one with uncommitted work
-keeps a merged task folder whose tracke…
-removes a task folder whose pull reques…
-keeps a task folder whose tracked check…
+keeps a merged task folder whose trackeâ€¦
+removes a task folder whose pull requesâ€¦
+keeps a task folder whose tracked checkâ€¦
 removes a merged task folder whose outer repository records a tracked folder as a gitlink
 finishes deleting a task folder after edits in the outer checkout are reverted
 worktrees kept for local changes when one install folder cannot be emptied, keeps what that protects
