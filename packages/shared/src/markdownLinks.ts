@@ -1331,6 +1331,17 @@ export function blankMarkdownCode(text: string): string {
   return blanked + source.markdown.slice(cursor);
 }
 
+export function hasDescriptiveFileLabel(
+  label: string,
+  url: string,
+  renderLabel?: (source: string) => string,
+): boolean {
+  const href = normalizeMarkdownLinkDestination(url);
+  if (!parseMarkdownFileLink(href)) return false;
+  const text = renderLabel ? renderLabel(label) : label;
+  return text.trim() !== href && !isMarkdownFileLinkLabel(text, href);
+}
+
 // A bracket that does not open an image, a `<` or a table's `|` may keep the link from forming.
 const MAYBE_BROKEN_LINK_LABEL = /(?:^|[^!]|\\!)\[|[<|]/;
 // A preceding GFM bare URL (`http://…`, `https://…`, `www.…`) can continue into `[` until whitespace or `<`.
@@ -1338,10 +1349,13 @@ const PRECEDING_BARE_URL_START = /^(?:https?:\/\/[^\p{P}]|www\.)/iu;
 const PRECEDING_BARE_URL = /[^A-Za-z]https?:\/\/[^\p{P}]|[\s(*_[\]~]www\./iu;
 const PRECEDING_BARE_URL_OVERLAP = 12;
 
-export function extractMarkdownLinkHrefs(text: string): string[] {
+export function extractMarkdownLinkHrefs(
+  text: string,
+  onLabel?: (href: string, label: string) => void,
+): string[] {
   if (!text.includes("](")) return [];
   const markdown = normalizeLoneCarriageReturns(text);
-  const hrefs: Array<{ href: string; offset: number }> = [];
+  const hrefs: Array<{ href: string; offset: number; label?: string }> = [];
   let urlScanned = 0;
   let urlRunBoundary = -1;
   let urlRunMatches = false;
@@ -1400,9 +1414,17 @@ export function extractMarkdownLinkHrefs(text: string): string[] {
         urlRunMatches = false;
       }
     }
-    if (href) hrefs.push({ href, offset: from });
+    if (href)
+      hrefs.push({
+        href,
+        offset: from,
+        ...(onLabel && !image ? { label: markdown.slice(start + 1, from - 1) } : {}),
+      });
   });
-  return hrefs.map(({ href }) => href);
+  return hrefs.map(({ href, label }) => {
+    if (label !== undefined) onLabel?.(href, label);
+    return href;
+  });
 }
 
 export function resolveMarkdownFileLinkTarget(

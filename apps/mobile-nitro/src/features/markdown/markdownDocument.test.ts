@@ -540,18 +540,21 @@ describe("markdownLinksJson", () => {
     expect(markdownAppLink(url, color, icon)).toEqual({ url, color, appLink: true, icon });
   });
 
-  it("turns file links and file path code spans into pills, leaving web links alone", () => {
+  it("keeps prose links readable and uses pills for filenames and code paths", () => {
     const entries = JSON.parse(
       markdownLinksJson(
-        "See [the view](apps/web/src/View.tsx:12), `packages/shared/src/path.ts`, [report](sandbox:C:/Users/test/report.md#L7) and [docs](https://example.com).",
+        "I've [documented the bug and investigation](/tmp/Promptician-Read-Aloud-ballots-2026.md) against Promptician. See [`View.tsx`](apps/web/src/View.tsx:12), `packages/shared/src/path.ts`, [**report.md**](sandbox:C:/Users/test/report.md#L7) and [docs](https://example.com).",
         "#0096af",
       ),
     );
-    expect(
-      entries.map((entry: { url: string; pill: { label: string } }) => entry.pill.label),
-    ).toEqual(["View.tsx · L12", "report.md · L7", "path.ts"]);
-    expect(entries[0].icon).toBe("file-icons/pierre_react.png");
-    expect(entries[1].icon).toBe("file-icons/pierre_markdown.png");
+    expect(entries.map((entry: { pill?: { label: string } }) => entry.pill?.label)).toEqual([
+      undefined,
+      "View.tsx · L12",
+      "report.md · L7",
+      "path.ts",
+    ]);
+    expect(entries[1].icon).toBe("file-icons/pierre_react.png");
+    expect(entries[2].icon).toBe("file-icons/pierre_markdown.png");
   });
 
   it("pills root file names with a line suffix, not URL schemes", () => {
@@ -640,12 +643,12 @@ describe("markdownLinksJson", () => {
     expect(preparedMarkdown("Saved /tmp/report.md with $x$.", false, false)).toBe(
       "Saved [/tmp/report.md](</tmp/report.md>) with $x$.",
     );
-    const labels = (text: string) =>
-      JSON.parse(markdownLinksJson(text, "#0096af")).map(
-        (entry: { pill: { label: string } }) => entry.pill.label,
-      );
-    expect(labels(prepared)).toContain("a b.md");
-    expect(labels(prepared)).toContain("c%20d.md");
+    const labels = JSON.parse(markdownLinksJson(prepared, "#0096af")).map(
+      (entry: { pill?: { label: string } }) => entry.pill?.label,
+    );
+    expect(labels).toContain("a b.md");
+    expect(labels).toContain("c%20d.md");
+    expect(labels).not.toContain("named.md");
     // The link menus read the message as written.
     expect([...markdownLinkUrls(markdown)]).toEqual(
       expect.arrayContaining(["file:///home/user/a%20b.md", "/home/user/c%2520d.md"]),

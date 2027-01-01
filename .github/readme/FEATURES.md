@@ -12,6 +12,10 @@ Find what Promptician adds to MT Code. Use the headings below or search this pag
 
 ## Write and answer prompts
 
+### File links in sentences
+
+On mobile, descriptive file links keep their wording and wrap with the sentence. Tap the linked words to open the file. Filenames and paths still appear as compact chips.
+
 ### Tables that fit the chat
 
 Markdown tables wrap long cell text to fit the message width, leaving short columns compact. When there are too many columns to read comfortably, swipe sideways to see the rest.

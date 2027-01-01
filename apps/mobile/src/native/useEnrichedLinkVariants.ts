@@ -146,6 +146,7 @@ export function useEnrichedLinkVariants(
   urls: ReadonlyArray<string>,
   props: SelectableMarkdownTextProps,
   fileHrefs: ReadonlySet<string>,
+  proseLinks: ReadonlySet<string>,
 ) {
   const {
     linkCustomization,
@@ -184,7 +185,11 @@ export function useEnrichedLinkVariants(
                 textStyle,
                 localFileLinks,
               });
-      if (value) byUrl.set(url, value);
+      // Native variants apply to every occurrence of a URL. Preserve prose if labels differ.
+      if (localFileLinks && value?.icon && proseLinks.has(url)) {
+        const { label: _label, ...inline } = value;
+        byUrl.set(url, inline);
+      } else if (value) byUrl.set(url, value);
     }
     return byUrl;
   }, [
@@ -195,6 +200,7 @@ export function useEnrichedLinkVariants(
     models,
     textStyle,
     fileHrefs,
+    proseLinks,
     fileEmbedLabel,
     localFileLinks,
   ]);

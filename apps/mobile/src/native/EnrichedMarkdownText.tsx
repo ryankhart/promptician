@@ -45,7 +45,7 @@ import type { SelectableMarkdownTextProps } from "./SelectableMarkdownText.types
 import { useAppearancePreferences } from "../features/settings/appearance/AppearancePreferencesProvider";
 import { Menu } from "../components/ui/Menu";
 import { markdownWithWholeDisplayMath } from "@t3tools/shared/markdownDisplayMath";
-import { inlineCodeFileLinkRegexFor } from "@t3tools/shared/markdownLinks";
+import { inlineCodeFileLinkRegexFor, hasDescriptiveFileLabel } from "@t3tools/shared/markdownLinks";
 import { useEnrichedLinkVariants } from "./useEnrichedLinkVariants";
 import { useRetryingImageSource } from "./useRetryingImageSource";
 import * as Dialog from "../components/ui/Dialog";
@@ -632,15 +632,24 @@ function EnrichedMarkdownBlock(props: SelectableMarkdownTextProps) {
       }),
     [props.markdown, fileEmbedLabel, mathEnabled, windowsDrivePaths, localFileLinks],
   );
-  const [parsedLinkUrls, setParsedLinkUrls] = useState<ReadonlyArray<string>>([]);
+  const [parsedLinks, setParsedLinks] = useState<ReadonlyArray<MarkdownLinkOccurrence>>([]);
   const onLinksChange = (links: MarkdownLinkOccurrence[]) => {
-    const urls = [...new Set(links.map((link) => link.url))];
-    setParsedLinkUrls((previous) =>
-      previous.length === urls.length && previous.every((url, index) => url === urls[index])
+    setParsedLinks((previous) =>
+      previous.length === links.length &&
+      previous.every(
+        (link, index) => link.url === links[index]?.url && link.label === links[index]?.label,
+      )
         ? previous
-        : urls,
+        : links,
     );
   };
+  const { parsedLinkUrls, proseLinks } = useMemo(() => {
+    const proseLinks = new Set<string>();
+    for (const { url, label } of parsedLinks) {
+      if (hasDescriptiveFileLabel(label, url)) proseLinks.add(url);
+    }
+    return { parsedLinkUrls: [...new Set(parsedLinks.map((link) => link.url))], proseLinks };
+  }, [parsedLinks]);
   const textLinkRegex = useMemo(
     () => enrichedTextLinkRegex(props.skills, props.models),
     [props.skills, props.models],
@@ -657,7 +666,12 @@ function EnrichedMarkdownBlock(props: SelectableMarkdownTextProps) {
   const linkUrls = textLinkKey
     ? [...new Set([...parsedLinkUrls, ...textLinkKey.split("\n")])]
     : parsedLinkUrls;
-  const { linkVariants, linkPillContent } = useEnrichedLinkVariants(linkUrls, props, fileHrefs);
+  const { linkVariants, linkPillContent } = useEnrichedLinkVariants(
+    linkUrls,
+    props,
+    fileHrefs,
+    proseLinks,
+  );
   const linkRecognition = useMemo(() => ({ text: textLinkRegex ?? undefined }), [textLinkRegex]);
   const [activeMenu, setActiveMenu] = useState<{
     url: string;
