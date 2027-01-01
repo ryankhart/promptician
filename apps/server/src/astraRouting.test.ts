@@ -412,14 +412,14 @@ describe("remaining", () => {
 });
 
 describe("chooseHelper", () => {
-  it("prefers Neon for design, research, and test roles and Opus for implementation and review", () => {
+  it("prefers Neon for design, research, and test roles and Astra for implementation and review", () => {
     const providers = [
       makeProvider("antigravity", {
         usageLimits: makeUsageLimits({
           windows: [makeWindow({ label: "Gemini 4 Neon", usedPercent: 25 })],
         }),
       }),
-      makeProvider("claudeAgent", {
+      makeProvider("codex", {
         usageLimits: makeUsageLimits({
           windows: [makeWindow({ label: "Session", usedPercent: 30 })],
         }),
@@ -439,17 +439,17 @@ describe("chooseHelper", () => {
     for (const role of ["implementation", "review"]) {
       expect(chooseHelper(providers, role, NOW, 0.5)).toEqual({
         target: {
-          providerInstanceId: "claudeAgent",
-          model: "claude-opus-5-5",
+          providerInstanceId: "codex",
+          model: "gpt-6.3-astra",
         },
-        reason: `Opus for ${role} (70% left)`,
+        reason: `Astra for ${role} (70% left)`,
       });
     }
   });
 
   it("paces each subscription against its own week without relaxing session limits", () => {
     const helper = (
-      id: "antigravity" | "claudeAgent",
+      id: "antigravity" | "codex",
       usedPercent: number,
       minutesLeft = 5040,
       session = 0,
@@ -470,15 +470,15 @@ describe("chooseHelper", () => {
         }),
       });
     const neon = helper("antigravity", 74);
-    const opus = helper("claudeAgent", 55);
-    expect(chooseHelper([neon, opus], "research", NOW, 0).target?.providerInstanceId).toBe(
-      "claudeAgent",
+    const astra = helper("codex", 55);
+    expect(chooseHelper([neon, astra], "research", NOW, 0).target?.providerInstanceId).toBe(
+      "codex",
     );
-    expect(chooseHelper([neon, helper("claudeAgent", 61)], "research", NOW, 0).target).toBeNull();
+    expect(chooseHelper([neon, helper("codex", 61)], "research", NOW, 0).target).toBeNull();
     expect(
-      chooseHelper([helper("antigravity", 50), helper("claudeAgent", 40)], "research", NOW, 0.5)
-        .target?.providerInstanceId,
-    ).toBe("claudeAgent");
+      chooseHelper([helper("antigravity", 50), helper("codex", 40)], "research", NOW, 0.5).target
+        ?.providerInstanceId,
+    ).toBe("antigravity");
     expect(chooseHelper([neon], "research", NOW, 0.5).reason).toContain(
       "24 points ahead of weekly pace",
     );
@@ -492,21 +492,7 @@ describe("chooseHelper", () => {
     expect(chooseHelper([helper("antigravity", 100, 60)], "research", NOW, 0.5).target).toBeNull();
   });
 
-  it("ignores unrelated Claude limits and preserves the reserve without a weekly clock", () => {
-    const opus = makeProvider("claudeAgent", {
-      usageLimits: makeUsageLimits({
-        windows: [
-          makeWindow({
-            id: "seven_day_fable",
-            kind: "weekly",
-            usedPercent: 100,
-            resetsAt: isoOffset(-1),
-          }),
-          makeWindow({ id: "seven_day", kind: "weekly", usedPercent: 20, resetsAt: undefined }),
-        ],
-      }),
-    });
-    expect(chooseHelper([opus], "review", NOW, 0.5).target?.providerInstanceId).toBe("claudeAgent");
+  it("preserves the reserve without a weekly clock", () => {
     const neon = makeProvider("antigravity", {
       usageLimits: makeUsageLimits({
         windows: [
@@ -529,18 +515,18 @@ describe("chooseHelper", () => {
         windows: [makeWindow({ label: "Gemini 4 Neon", usedPercent: 80 })],
       }),
     });
-    const opusHealthy = makeProvider("claudeAgent", {
+    const astraHealthy = makeProvider("codex", {
       usageLimits: makeUsageLimits({
         windows: [makeWindow({ label: "Session", usedPercent: 35 })],
       }),
     });
 
-    expect(chooseHelper([neonAtReserve, opusHealthy], "test", NOW, 0.5)).toEqual({
+    expect(chooseHelper([neonAtReserve, astraHealthy], "test", NOW, 0.5)).toEqual({
       target: {
-        providerInstanceId: "claudeAgent",
-        model: "claude-opus-5-5",
+        providerInstanceId: "codex",
+        model: "gpt-6.3-astra",
       },
-      reason: "Neon reserve 20%, Opus for test (65% left)",
+      reason: "Neon reserve 20%, Astra for test (65% left)",
     });
 
     const neonAboveReserve = makeProvider("antigravity", {
@@ -549,7 +535,7 @@ describe("chooseHelper", () => {
       }),
     });
 
-    expect(chooseHelper([neonAboveReserve, opusHealthy], "test", NOW, 0.5)).toEqual({
+    expect(chooseHelper([neonAboveReserve, astraHealthy], "test", NOW, 0.5)).toEqual({
       target: {
         providerInstanceId: "antigravity",
         model: "gemini-4-neon",
@@ -559,7 +545,7 @@ describe("chooseHelper", () => {
   });
 
   it("falls back when the preferred helper has stale usage or non-subscription auth", () => {
-    const opusStale = makeProvider("claudeAgent", {
+    const astraStale = makeProvider("codex", {
       usageLimits: makeUsageLimits({
         checkedAt: isoOffset(-20 * MINUTE_MS),
         windows: [makeWindow({ usedPercent: 5 })],
@@ -571,52 +557,52 @@ describe("chooseHelper", () => {
       }),
     });
 
-    expect(chooseHelper([opusStale, neonHealthy], "implementation", NOW, 0.5)).toEqual({
+    expect(chooseHelper([astraStale, neonHealthy], "implementation", NOW, 0.5)).toEqual({
       target: {
         providerInstanceId: "antigravity",
         model: "gemini-4-neon",
       },
-      reason: "Opus usage unknown, Neon for implementation (60% left)",
+      reason: "Astra usage unknown, Neon for implementation (60% left)",
     });
 
     const neonApiKey = makeProvider("antigravity", {
       auth: { type: "api-key" },
     });
-    const opusHealthy = makeProvider("claudeAgent", {
+    const astraHealthy = makeProvider("codex", {
       usageLimits: makeUsageLimits({
         windows: [makeWindow({ usedPercent: 15 })],
       }),
     });
 
-    expect(chooseHelper([neonApiKey, opusHealthy], "research", NOW, 0.5)).toEqual({
+    expect(chooseHelper([neonApiKey, astraHealthy], "research", NOW, 0.5)).toEqual({
       target: {
-        providerInstanceId: "claudeAgent",
-        model: "claude-opus-5-5",
+        providerInstanceId: "codex",
+        model: "gpt-6.3-astra",
       },
-      reason: "Neon unavailable, Opus for research (85% left)",
+      reason: "Neon unavailable, Astra for research (85% left)",
     });
   });
 
-  it("declines with combined reasons when neither helper qualifies and never routes to codex", () => {
-    const codexFull = makeProvider("codex", {
+  it("declines with combined reasons when neither helper qualifies and never routes to Opus", () => {
+    const opusFull = makeProvider("claudeAgent", {
       usageLimits: makeUsageLimits({
         windows: [makeWindow({ usedPercent: 0 })],
       }),
     });
-    const opusLow = makeProvider("claudeAgent", {
+    const astraLow = makeProvider("codex", {
       usageLimits: makeUsageLimits({
         windows: [makeWindow({ usedPercent: 85 })],
       }),
     });
 
-    expect(chooseHelper([codexFull, opusLow], "review", NOW, 0.5)).toEqual({
+    expect(chooseHelper([opusFull, astraLow], "review", NOW, 0.5)).toEqual({
       target: null,
-      reason: "Opus reserve 15%, Neon unavailable",
+      reason: "Astra reserve 15%, Neon unavailable",
     });
 
-    expect(chooseHelper([codexFull], "design", NOW, 0.5)).toEqual({
+    expect(chooseHelper([opusFull], "design", NOW, 0.5)).toEqual({
       target: null,
-      reason: "Neon unavailable, Opus unavailable",
+      reason: "Neon unavailable, Astra unavailable",
     });
   });
 });
