@@ -31,13 +31,11 @@ await Promise.all(
   ),
 );
 
-// Playwright's mouse outlives each test and each file, so whatever the next test mounts
-// under its last position starts hovered. Registered here rather than in render() so tests
-// that mount without it are covered too. Before each test, not after: a timed-out test keeps
-// running and can move the mouse after its own afterEach.
+// Reset before each test because a timed-out test can move the shared pointer after cleanup.
+// This round trip can exceed the default 15 seconds on busy Windows runners.
 beforeEach(async () => {
   await commands.resetPointer();
-});
+}, 45_000);
 
 // The app initializes GT at startup; components using its hooks need the same here.
 await import("../src/i18n/initializeI18n");
