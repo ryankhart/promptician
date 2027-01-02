@@ -71,7 +71,7 @@ export function ReadAloudMarkdownText(
   const [shown, setShown] = useState<RenderedTextChangeEvent | null>(null);
   const container = useRef<ViewInstance>(null);
   const ranges = highlight && shown ? locator(readAloud.markdown, shown, math)(highlight) : null;
-  // Code blocks and tables are tinted whole, so only the paragraph tint marks them.
+  // Keep the primary range last so Follow Along still measures the same block.
   const opaque = shown?.blocks.find(
     (block) =>
       block.kind !== "text" &&
@@ -80,14 +80,27 @@ export function ReadAloudMarkdownText(
       ranges.word.end > block.start,
   );
   const tint = READ_ALOUD_TINT[themeAppearance === "dark" ? "dark" : "light"];
+  const tableCue = opaque?.kind === "table" && highlight?.targets?.length;
+  const tableTint =
+    themeAppearance === "dark" ? "rgba(59, 130, 246, 0.28)" : "rgba(59, 130, 246, 0.16)";
   const highlights = ranges
     ? [
         ...(highlight?.targets?.slice(1).flatMap((target) => {
           const extra = shown && locator(readAloud.markdown, shown, math)(target);
           const range = extra?.word ?? extra?.block;
-          return range ? [{ ...range, color: tint.word, borderRadius: 4 }] : [];
+          const table =
+            range &&
+            shown?.blocks.some(
+              (block) =>
+                block.kind === "table" && range.start < block.end && range.end > block.start,
+            );
+          return range ? [{ ...range, color: table ? tableTint : tint.word, borderRadius: 4 }] : [];
         }) ?? []),
-        ...(ranges.block ? [{ ...ranges.block, color: tint.block, borderRadius: 4 }] : []),
+        ...(tableCue && ranges.word
+          ? [{ ...ranges.word, color: tableTint, borderRadius: 4 }]
+          : ranges.block
+            ? [{ ...ranges.block, color: tint.block, borderRadius: 4 }]
+            : []),
         ...(ranges.word && !opaque
           ? [{ ...ranges.word, color: tint.word, borderRadius: 4, padding: 1 }]
           : []),

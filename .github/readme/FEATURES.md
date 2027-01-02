@@ -202,7 +202,7 @@ Talk mode and voice briefings speak through a small speech service on the paired
 
 Read aloud skips emoji by default. Turn on **Settings → Voice → Read aloud → Read emoji aloud** on each device to hear their names.
 
-**Rich Narration** lets an agent explain a table or chart in spoken prose while you follow the original graphic. Ask for **Presentation Mode** to narrate a whole reply. In Voice settings under Read aloud, choose literal reading, highlight only, phrase cards or a centered ticker. Adaptive placement uses spare desktop space when available. The playback menu replays a section in any version the agent supplied. Choices are saved on this device. Older replies read as before.
+**Rich Narration** lets an agent explain a table or chart in spoken prose while you follow the original graphic. On mobile, narrated table values are highlighted behind the matching cells so the text stays readable. Ask for **Presentation Mode** to narrate a whole reply. In Voice settings under Read aloud, choose literal reading, highlight only, phrase cards or a centered ticker. Adaptive placement uses spare desktop space when available. The playback menu replays a section in any version the agent supplied. Choices are saved on this device. Older replies read as before.
 
 Read aloud follows the spoken words automatically. Scroll or select **Following** to look elsewhere while listening. **Follow along** brings you back. Each new reading follows again. Under **Settings → Voice → Read aloud → Scrolling style**, choose continuous scrolling (the default), one line at a time, or every few lines.
 
