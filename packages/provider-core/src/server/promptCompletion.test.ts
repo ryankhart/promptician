@@ -65,6 +65,34 @@ describe("sanitizePromptCompletion", () => {
     expect(sanitizePromptCompletion("Run it for the", "for them all")).toBe("m all");
   });
 
+  it("drops a repeated final sentence even after earlier paragraphs", () => {
+    const question = "Why did you skip the checks before each of the last three builds?";
+    const draft = `Thanks for the update.\n\nFix the report.\n\n${question}`;
+    expect(sanitizePromptCompletion(draft, question)).toBe("");
+    expect(sanitizePromptCompletion(draft, `builds? ${question}`)).toBe("");
+    expect(sanitizePromptCompletion(draft.slice(0, -1), `builds? ${question}`)).toBe("?");
+    expect(sanitizePromptCompletion(draft, `${question} Please check now.`)).toBe(
+      " Please check now.",
+    );
+    expect(sanitizePromptCompletion(`${draft} `, `${question} Please check now.`)).toBe(
+      "Please check now.",
+    );
+  });
+
+  it("keeps a new sentence that only starts like the previous one", () => {
+    const draft = "Fix the report. Why did you skip the checks before each build?";
+    const next = "Why did you skip the checks before each release?";
+    expect(sanitizePromptCompletion(draft, next)).toBe(` ${next}`);
+  });
+
+  it("keeps only the missing words when the model finishes a sentence and repeats it", () => {
+    const draft = "Fix the report.\n\nWhy did the build ";
+    expect(sanitizePromptCompletion(draft, "fail? Why did the build fail?")).toBe("fail?");
+    expect(sanitizePromptCompletion(draft, "fail? Why did the tests pass?")).toBe(
+      "fail? Why did the tests pass?",
+    );
+  });
+
   it("drops the leading space when the draft already ends in one", () => {
     expect(sanitizePromptCompletion("Please fix the ", "  login bug")).toBe("login bug");
   });

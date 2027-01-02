@@ -32,6 +32,7 @@ After a run, up to four buttons float above the message box with likely next mes
 
 Pause while typing a message and grey text after the cursor suggests how to finish it, the way a phone keyboard or code editor does. Press **Tab** or click it to take it (on the phone, tap it), **Escape** to hide it, or just keep typing: matching letters eat into it, anything else clears it.
 
+- When a suggestion repeats your last sentence, you see only the new words.
 - It asks the same small model that names your threads, with the thread's last message and reply as context, once per pause. Expect it a few seconds after you stop.
 - Switch it off in **Settings > Labs > Complete prompts as you type**. The phone shows it on Android only.
 

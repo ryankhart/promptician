@@ -78,74 +78,69 @@ export function buildPromptCompletionPrompt(input: PromptCompletionInput) {
 export function sanitizePromptCompletion(draft: string, raw: string): string {
   // One line only, cut before the echo checks so a reply like "the\nfull suite" is seen as "the".
   let completion = (raw.replace(/\r\n?/g, "\n").trimStart().split("\n", 1)[0] ?? "").trimEnd();
-  const trimmedDraft = draft.trimEnd();
+  if (!completion) return "";
   const endsInSpace = /\s$/.test(draft);
-  const lastWord = endsInSpace ? "" : (/\S+$/.exec(draft)?.[0] ?? "");
-  const finishedWord = endsInSpace ? (/\S+$/.exec(trimmedDraft)?.[0] ?? "") : "";
-  const repeated = repeatedPhraseLength(trimmedDraft, completion, endsInSpace);
+  const repeated = repeatedPrefixLength(draft, completion, endsInSpace);
   if (repeated > 0) {
-    // The model repeated a few words before the last one ("for the" + "for the parser").
     completion = completion.slice(repeated);
     if (endsInSpace) completion = completion.trimStart();
-  }
-  if (
-    trimmedDraft.length > 0 &&
-    completion.startsWith(trimmedDraft) &&
-    // After a space the draft's last word is finished: "Test " + "TestRunner" is a new word.
-    (!endsInSpace || !/\S/.test(completion.charAt(trimmedDraft.length)))
-  ) {
-    completion = completion.slice(trimmedDraft.length);
-    if (endsInSpace) completion = completion.trimStart();
-  } else if (
-    finishedWord.length > 0 &&
-    completion.slice(0, finishedWord.length).toLowerCase() === finishedWord.toLowerCase() &&
-    !/\S/.test(completion.charAt(finishedWord.length))
-  ) {
-    // The model repeated the last word even though the draft already ended in a space.
-    completion = completion.slice(finishedWord.length).trimStart();
-  } else if (
-    lastWord.length > 0 &&
-    completion.slice(0, lastWord.length).toLowerCase() === lastWord.toLowerCase()
-  ) {
-    completion = completion.slice(lastWord.length);
-  } else if (lastWord.length > 0 && completion.length > 0) {
+  } else if (!endsInSpace && draft.length > 0) {
     // The model skipped the word it was asked to repeat, so it most likely started the next one.
     completion = ` ${completion}`;
   }
-  completion = completion.split("\n", 1)[0] ?? "";
+  completion = dropTrailingEcho(draft, completion);
   if (completion.length > PROMPT_COMPLETION_MAX_LENGTH) {
     const cut = completion.slice(0, PROMPT_COMPLETION_MAX_LENGTH);
     const lastSpace = cut.lastIndexOf(" ");
     completion = lastSpace > 0 ? cut.slice(0, lastSpace) : cut;
   }
-  completion = completion.trimEnd();
-  return completion.trim().length === 0 ? "" : completion;
+  return completion.trimEnd();
 }
 
-const MAX_REPEATED_WORDS = 6;
+// A reply can finish the sentence before repeating it. Keep the part that finishes it, even
+// if the person has already typed those characters by the time the reply arrives.
+function dropTrailingEcho(draft: string, completion: string) {
+  const full = draft + completion;
+  for (const gap of completion.matchAll(/\s+/g)) {
+    if (gap.index >= PROMPT_COMPLETION_MAX_LENGTH) break;
+    const echo = completion.slice(gap.index + gap[0].length);
+    if (!/\s/.test(echo)) break;
+    const end = draft.length + gap.index;
+    const start = end - echo.length;
+    if (start < 0 || start >= draft.length) continue;
+    if (start > 0 && !/\s/.test(draft.charAt(start - 1))) continue;
+    if (full.endsWith(echo, end)) return completion.slice(0, gap.index);
+  }
+  return completion;
+}
 
-/**
- * How many leading characters of the completion repeat the draft's last few words, up to (not
- * including) the word the model was asked to start with. 0 when it repeats one word or none.
- */
-function repeatedPhraseLength(trimmedDraft: string, completion: string, endsInSpace: boolean) {
-  const draftWords = trimmedDraft.split(/\s+/).filter((word) => word.length > 0);
-  const leading = [...completion.matchAll(/(\S+)(\s*)/g)].slice(0, MAX_REPEATED_WORDS);
-  for (
-    let count = Math.min(MAX_REPEATED_WORDS, draftWords.length, leading.length);
-    count >= 2;
-    count--
-  ) {
-    const tail = draftWords.slice(-count).map((word) => word.toLowerCase());
-    const head = leading.slice(0, count).map((match) => (match[1] ?? "").toLowerCase());
-    const last = count - 1;
-    const sameStart = tail.slice(0, last).every((word, index) => word === head[index]);
-    const headLast = head[last] ?? "";
-    const tailLast = tail[last] ?? "";
-    const lastMatches = endsInSpace ? headLast === tailLast : headLast.startsWith(tailLast);
-    if (!sameStart || !lastMatches) continue;
-    const kept = endsInSpace ? count : last;
-    return leading.slice(0, kept).reduce((length, match) => length + match[0].length, 0);
+/** Match the longest draft suffix, from one unfinished word to a whole echoed sentence. */
+function repeatedPrefixLength(draft: string, completion: string, endsInSpace: boolean) {
+  const draftWords = draft.match(/\S+/g) ?? [];
+  const lastWord = draftWords.at(-1);
+  if (!lastWord) return 0;
+  const tail = draftWords.map((word) => word.toLowerCase());
+  const head = Array.from(completion.matchAll(/\S+/g), (match) => ({
+    word: match[0].toLowerCase(),
+    start: match.index,
+    length: match[0].length,
+  }));
+  const last = lastWord.toLowerCase();
+
+  for (let count = Math.min(tail.length, head.length); count > 0; count--) {
+    // The model can echo a sentence directly or after the last word it was asked to finish.
+    for (const offset of [0, 1]) {
+      const end = offset + count - 1;
+      const match = head[end];
+      if (!match || (offset === 1 && match.word !== head[0]?.word)) continue;
+      // After a space the last word is finished: "Test " + "TestRunner" is a new word.
+      if (endsInSpace ? match.word !== last : !match.word.startsWith(last)) continue;
+      let matched = 1;
+      while (matched < count && tail.at(-1 - matched) === head[end - matched]?.word) matched++;
+      if (matched === count) {
+        return match.start + (match.word === last ? match.length : lastWord.length);
+      }
+    }
   }
   return 0;
 }
