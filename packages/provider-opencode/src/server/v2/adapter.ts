@@ -6123,14 +6123,8 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
       );
     });
 
-    /**
-     * MT Code: Computer Use (`mt-desktop`) for the directory, registered once
-     * on the shared server and left for the instance's other sessions (a
-     * spawned server forgets it when it stops). A server already listed that
-     * this instance did not add is the user's own and wins. Switching Computer
-     * Use off removes the one this instance added. The tools are an addition,
-     * so failures only log.
-     */
+    // Sessions share one Computer Use server per directory. Keep the user's
+    // server and remove only registrations this instance added. Failures just log.
     const syncDesktopMcp = Effect.fn("syncDesktopMcp")(
       function* (directory: string) {
         if (resolveDesktopMcp === undefined || connection.external) return;

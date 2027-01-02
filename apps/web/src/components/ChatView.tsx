@@ -562,7 +562,6 @@ import {
 
 const EMPTY_FEEDBACK_SUBMISSIONS: ReadonlyArray<CodexFeedbackSubmission> = [];
 const EMPTY_PROVIDER_SKILLS: ServerProvider["skills"] = [];
-const EMPTY_TURN_ITEMS: ThreadStructure["turnItems"] = [];
 const selectAutoWorkspaceOutcomes = (structure: ThreadStructure | null) =>
   autoWorkspaceOutcomes(structure?.runs ?? [], structure?.turnItems ?? []);
 const EMPTY_RUNS: ThreadStructure["runs"] = [];
