@@ -10,6 +10,7 @@ import {
   decodeMarkdownString,
   extractInlineCodeSpans,
   extractMarkdownLinkHrefs,
+  hasDescriptiveFileLabel,
   INLINE_CODE_FILE_LINK_REGEX,
   inlineCodeFileLinkRegexFor,
   isInlineCodeFileLink,
@@ -23,6 +24,7 @@ import { scriptNumber } from "@t3tools/shared/scriptNumber";
 import {
   markdownWithNativeAutolinks as wrapNativeAutolinks,
   mayShareUnfinishedHtmlTag,
+  nativeMarkdownLinkLabel,
 } from "@t3tools/shared/markdownNativeAutolinks";
 import { markdownWithProseFileLinks } from "@t3tools/shared/markdownProseFileLinks";
 import { createMarkdownBlockFold } from "@t3tools/shared/markdownStreamBlocks";
@@ -267,8 +269,12 @@ function prepareProseFileLinks(text: string, windowsDrivePaths?: boolean): strin
 function linkTargets(prepared: string) {
   // Bare file paths in prose become links, so their destinations are found the way they are made.
   const linked = prepared === unchangedProse ? prepared : markdownWithProseFileLinks(prepared);
+  const prose = new Set<string>();
   return {
-    hrefs: linked.includes("](") ? extractMarkdownLinkHrefs(linked) : [],
+    prose,
+    hrefs: extractMarkdownLinkHrefs(linked, (href, label) => {
+      if (hasDescriptiveFileLabel(label, href, nativeMarkdownLinkLabel)) prose.add(href);
+    }),
     codeSpans: prepared.includes("`")
       ? extractInlineCodeSpans(prepared).filter((span) =>
           isInlineCodeFileLink(span, INLINE_CODE_FILE_LINK_REGEX),
@@ -285,7 +291,12 @@ const foldLinkTargets = createMarkdownBlockFold(
   },
   (blocks) => {
     const hrefs = new Set(blocks.flatMap((block) => block.hrefs));
-    return { hrefs, urls: new Set([...hrefs, ...blocks.flatMap((block) => block.codeSpans)]) };
+    const prose = new Set(blocks.flatMap((block) => [...block.prose]));
+    return {
+      prose,
+      hrefs,
+      urls: new Set([...hrefs, ...blocks.flatMap((block) => block.codeSpans)]),
+    };
   },
 );
 
@@ -293,20 +304,29 @@ const foldLinkTargets = createMarkdownBlockFold(
  * A reply's finished blocks keep their URLs, so while it streams each update scans only the
  * block still being written, and the set stays the same object until that block adds a URL.
  */
-function linkUrls(markdown: string): ReadonlySet<string> {
+function linkUrls(markdown: string) {
   const blocks = foldLinkTargets(markdown);
   const tail = linkTargets(
     multilineFileLinks(blocks?.tail ?? markdown, INLINE_CODE_FILE_LINK_REGEX).markdown,
   );
-  if (blocks === null) return new Set([...tail.hrefs, ...tail.codeSpans]);
-  const { hrefs, urls } = blocks.finished;
-  if (tail.hrefs.every((href) => hrefs.has(href)) && tail.codeSpans.every((span) => urls.has(span)))
-    return urls;
-  return new Set([...hrefs, ...tail.hrefs, ...urls, ...tail.codeSpans]);
+  if (blocks === null)
+    return { urls: new Set([...tail.hrefs, ...tail.codeSpans]), prose: tail.prose };
+  const { hrefs, urls, prose } = blocks.finished;
+  if (
+    [...tail.prose].every((href) => prose.has(href)) &&
+    tail.hrefs.every((href) => hrefs.has(href)) &&
+    tail.codeSpans.every((span) => urls.has(span))
+  )
+    return blocks.finished;
+  return {
+    urls: new Set([...hrefs, ...tail.hrefs, ...urls, ...tail.codeSpans]),
+    prose: new Set([...prose, ...tail.prose]),
+  };
 }
 
+const targets = cached(linkUrls);
 /** The URLs of the document's markdown links, linked inline code spans and bare file paths. */
-export const markdownLinkUrls = cached(linkUrls);
+export const markdownLinkUrls = (text: string): ReadonlySet<string> => targets(text).urls;
 
 const MAX_CACHED_LINK_ENTRIES = 2048;
 const fileLinksByColor = new Map<string, (markdown: string) => string>();
@@ -322,7 +342,12 @@ export function markdownAppLink(url: string, color: string, icon?: string): Mark
 }
 
 /** One `linksJson` entry, or "" when `url` is not a file link. */
-function fileLinkEntryJson(url: string, fileColor: string, skillColor: string): string {
+function fileLinkEntryJson(
+  url: string,
+  fileColor: string,
+  skillColor: string,
+  inline = false,
+): string {
   const href = normalizeMarkdownLinkDestination(url);
   const target =
     SCHEME.test(href) && !/^(?:file|sandbox):/i.test(href) ? null : parseMarkdownFileLink(href);
@@ -336,16 +361,18 @@ function fileLinkEntryJson(url: string, fileColor: string, skillColor: string): 
     icon: skill
       ? "context-chip-icons/skill.png"
       : `file-icons/pierre_${resolveMarkdownFileIcon(target.path)}.png`,
-    pill: {
-      ...markdownLinkPill(fileLinkLabel(target, new Map())),
-      ...(skill ? { badge: true } : {}),
-    },
+    ...(!inline && {
+      pill: {
+        ...markdownLinkPill(fileLinkLabel(target, new Map())),
+        ...(skill ? { badge: true } : {}),
+      },
+    }),
   };
   return JSON.stringify(entry);
 }
 
 /**
- * The document's file links as pills of their file name and icon, like apps/mobile's
+ * The document's file links as inline labels or filename pills, like apps/mobile's
  * useEnrichedLinkVariants: the per-document `linksJson` of the native view. Source control host
  * links are style-wide variants (markdownStyle.ts), so they need nothing here.
  */
@@ -370,10 +397,12 @@ export function markdownLinksJson(
     // A streaming reply's URLs are one set until its open block adds one.
     const jsonByUrls = new WeakMap<ReadonlySet<string>, string>();
     compute = cached((text) => {
-      const urls = markdownLinkUrls(text);
+      const { urls, prose } = targets(text);
       let json = jsonByUrls.get(urls);
       if (json === undefined) {
-        const entries = Array.from(urls, entryJson).filter((entry) => entry !== "");
+        const entries = Array.from(urls, (url) =>
+          prose.has(url) ? fileLinkEntryJson(url, fileColor, skillColor, true) : entryJson(url),
+        ).filter((entry) => entry !== "");
         json = entries.length === 0 ? "" : `[${entries.join(",")}]`;
         jsonByUrls.set(urls, json);
       }

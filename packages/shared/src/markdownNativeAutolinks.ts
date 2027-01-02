@@ -1,8 +1,8 @@
-import type { Link, Root, RootContent } from "mdast";
+import type { Link, Nodes, Root, RootContent } from "mdast";
 import remarkGfm from "remark-gfm";
 import remarkParse from "remark-parse";
 import { unified } from "unified";
-import { SCRIPT_PUNCTUATION } from "./markdownLinks.ts";
+import { SCRIPT_PUNCTUATION, decodeMarkdownString } from "./markdownLinks.ts";
 import {
   isBareLink,
   remarkEndAutolinksAtScriptPunctuation,
@@ -18,6 +18,16 @@ const autolinkParser = unified()
   .use(remarkGfm)
   .use(remarkKeepWindowsProsePaths)
   .use(remarkEndAutolinksAtScriptPunctuation);
+
+function labelText(node: Nodes): string {
+  if (node.type === "text" || node.type === "inlineCode") return node.value;
+  return "children" in node ? node.children.map(labelText).join("") : "";
+}
+
+export function nativeMarkdownLinkLabel(source: string): string {
+  if (!/[`*_~[]/u.test(source)) return decodeMarkdownString(source);
+  return labelText(autolinkParser.parse("[" + source + "]()"));
+}
 
 /** Ending URLs at CJK punctuation rewrites the tree, so such text needs `markdownWithNativeAutolinks`' own parse. */
 export const needsOwnAutolinkParse = (markdown: string): boolean =>
