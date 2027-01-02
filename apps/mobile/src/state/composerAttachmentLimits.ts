@@ -1,3 +1,4 @@
+import { MAX_VIDEO_BYTES } from "@t3tools/contracts/chatAttachment";
 import { serverFileAttachmentLimit } from "@t3tools/client-runtime/state/attachments";
 import type { M } from "gt-react-native";
 
@@ -26,7 +27,13 @@ export function selectDraftServerAttachments(
   );
   const config = environmentId === null ? null : configs.get(environmentId);
   return selectIncomingShareAttachments(
-    { attachments, maxFileAttachmentBytes: serverFileAttachmentLimit(config) },
+    {
+      attachments,
+      maxFileAttachmentBytes: serverFileAttachmentLimit(config),
+      maxVideoBytes: config
+        ? config.environment.capabilities.fileAttachments?.maxVideoBytes
+        : MAX_VIDEO_BYTES,
+    },
     m,
   );
 }
