@@ -79,26 +79,59 @@ export function skillReads(item: OrchestrationV2TurnItem | undefined): string[] 
   return files;
 }
 
+const HOME_PREFIX = /^(?:~|\$(?:\{?HOME\}?|env:(?:USERPROFILE|HOME))|%USERPROFILE%)\//i;
+const WINDOWS_ABSOLUTE_PATH = /^[a-z]:\//i;
+
+function normalizeSkillPath(path: string): string {
+  const normalized = path.replaceAll("\\", "/");
+  return WINDOWS_ABSOLUTE_PATH.test(normalized) ? normalized.toLowerCase() : normalized;
+}
+
 export function resolveSkillReads(
   reads: readonly string[] | undefined,
   skills: readonly { name: string; path?: string | undefined }[] = [],
 ) {
-  const found = new Map<string, { name: string; path: string }>();
+  const found = new Map<string, { name: string; path: string; priority: number }>();
   for (const read of reads ?? []) {
     const normalized = read.replaceAll("\\", "/");
     const name = normalized.split("/").at(-2) ?? read;
     const absolute = /^(?:[a-z]:)?\//i.test(normalized);
-    const known = skills.find(
-      (skill) =>
-        skill.path &&
-        (normalized === skill.path.replaceAll("\\", "/") ||
-          (!absolute &&
-            (skill.name === read ||
-              skill.path.replaceAll("\\", "/").endsWith(normalized.replace(/^~\//, "/"))))),
-    );
-    const path =
-      known?.path ?? (normalized.includes("/") && !normalized.startsWith("~") ? read : undefined);
-    if (path) found.set(path.replaceAll("\\", "/"), { name: known?.name ?? name, path });
+    const hasHomePrefix = HOME_PREFIX.test(normalized);
+    const suffix = hasHomePrefix ? normalized.replace(HOME_PREFIX, "/") : normalized;
+    const suffixWithSlash = suffix.startsWith("/") ? suffix : `/${suffix}`;
+    const normalizedKey = normalizeSkillPath(normalized);
+    const suffixLower = suffixWithSlash.toLowerCase();
+
+    const known =
+      skills.find((skill) => {
+        if (!skill.path) return false;
+        const skillPath = skill.path.replaceAll("\\", "/");
+        if (normalizeSkillPath(skillPath) === normalizedKey) return true;
+        if (absolute) return false;
+        if (skill.name === read) return true;
+        const isWindows = WINDOWS_ABSOLUTE_PATH.test(skillPath);
+        const comparableSkillPath = isWindows ? skillPath.toLowerCase() : skillPath;
+        const comparableSuffix = isWindows ? suffixLower : suffixWithSlash;
+        return comparableSkillPath.endsWith(comparableSuffix);
+      }) ??
+      (hasHomePrefix || !normalized.includes("/")
+        ? skills.find((skill) => skill.path && skill.name === name)
+        : undefined);
+
+    const path = known?.path ?? (normalized.includes("/") && !hasHomePrefix ? read : undefined);
+    if (!path) continue;
+
+    const resolvedName = known?.name ?? name;
+    const key = resolvedName.toLowerCase();
+    const priority = known?.path ? 3 : absolute ? 2 : 1;
+    const existing = found.get(key);
+    if (!existing) {
+      found.set(key, { name: resolvedName, path, priority });
+    } else if (priority > existing.priority) {
+      existing.name = resolvedName;
+      existing.path = path;
+      existing.priority = priority;
+    }
   }
-  return [...found.values()];
+  return [...found.values()].map(({ name, path }) => ({ name, path }));
 }
