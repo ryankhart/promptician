@@ -78,3 +78,5 @@ Read emoji aloud
 Settled worktree retention
 Reserve Opus for explicitly selected high-value reviews
 desktopClientLabel
+data-usage-quota-bar
+subscription_quota_exceeded

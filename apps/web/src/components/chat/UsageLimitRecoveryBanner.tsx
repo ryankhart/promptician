@@ -28,6 +28,7 @@ type RecoveryProps = {
   runId: RunId;
   errorCode: string | null;
   resetAt: string | null;
+  quotaResetHint?: string | null;
   isRetry: boolean;
   stoppedAt: string;
   settled: boolean;
@@ -80,7 +81,9 @@ export function useUsageLimitRecoveryBannerItem(
   const currentMessages = useMessages();
   const resolve = providedResolve ?? currentMessages;
   const displayAt = props === null ? null : limitRecoveryScheduleState(props).displayAt;
-  const resetPassed = useDeadlinePassed(props === null ? null : parseEpochMs(props.resetAt));
+  const resetPassed = useDeadlinePassed(
+    parseEpochMs(props?.resetAt ?? props?.quotaResetHint ?? null),
+  );
   const displayPassed = useDeadlinePassed(parseEpochMs(displayAt));
   if (props === null) return null;
   return usageLimitRecoveryBannerItem({ ...props, resetPassed, displayPassed }, resolve);
@@ -90,7 +93,8 @@ function usageLimitRecoveryBannerItem(
   props: RecoveryProps,
   resolve: MessageResolver = mSource,
 ): ComposerBannerStackItem {
-  const { runId, errorCode, resetAt, timestampFormat } = props;
+  const { runId, errorCode, timestampFormat } = props;
+  const resetAt = props.resetAt ?? props.quotaResetHint ?? null;
   const { canSchedule, resumes, displayAt } = limitRecoveryScheduleState(props);
   const resetAtMs = parseEpochMs(resetAt);
   const displayAtMs = parseEpochMs(displayAt);

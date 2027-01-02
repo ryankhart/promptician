@@ -173,6 +173,7 @@ import {
   shellPendingBackgroundTasks,
   limitRecoveryOwnsSnooze,
   threadLimitNoticeResetAt,
+  threadQuotaResetHint,
 } from "@t3tools/client-runtime/state/thread-execution";
 import {
   resolveWorkflowOpening,
@@ -561,7 +562,6 @@ import {
 
 const EMPTY_FEEDBACK_SUBMISSIONS: ReadonlyArray<CodexFeedbackSubmission> = [];
 const EMPTY_PROVIDER_SKILLS: ServerProvider["skills"] = [];
-const EMPTY_TURN_ITEMS: ThreadStructure["turnItems"] = [];
 const selectAutoWorkspaceOutcomes = (structure: ThreadStructure | null) =>
   autoWorkspaceOutcomes(structure?.runs ?? [], structure?.turnItems ?? []);
 const EMPTY_RUNS: ThreadStructure["runs"] = [];
@@ -3411,6 +3411,10 @@ export default function ChatView(props: ChatViewProps) {
           runId: limitRecoveryRun.runId,
           errorCode: serverRuntime?.lastErrorCode ?? null,
           resetAt: limitRecoveryResetAt,
+          quotaResetHint:
+            limitRecoveryResetAt === null
+              ? threadQuotaResetHint(activeThreadShell, serverConfig?.usageLimitSources)
+              : null,
           isRetry: limitRecoveryResetAt !== (activeThreadShell.runtime?.usageLimitResetAt ?? null),
           stoppedAt:
             limitRecoveryRun.completedAt ??

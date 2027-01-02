@@ -1,9 +1,11 @@
+import { useAtomValue } from "@effect/atom-react";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { runAtomCommand, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import {
   limitRecoveryOwnsSnooze,
   threadLimitNoticeResetAt,
+  threadQuotaResetHint,
 } from "@t3tools/client-runtime/state/thread-execution";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
@@ -19,6 +21,7 @@ import { Text, View } from "nitro-ui-renderer";
 import { m as mNow, useMessages } from "../../i18n/messages.ts";
 import { copyText, t3Platform } from "../../platform/native.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
+import { serverEnvironment } from "../../state/server.ts";
 import { useDeadlinePassed, useNowAfter } from "../../state/threadList.ts";
 import { threadEnvironment } from "../../state/threads.ts";
 import { Pressable } from "../../ui/Pressable.tsx";
@@ -67,7 +70,12 @@ function UsageLimitRecoveryCardContent(props: {
       Date.parse(
         thread.latestRun?.completedAt ?? thread.latestRun?.requestedAt ?? thread.updatedAt,
       );
-  const resetPassed = useDeadlinePassed(resetAt === null ? null : Date.parse(resetAt));
+  const usageLimitSources = useAtomValue(
+    serverEnvironment.configValueAtom(environmentId),
+    (config) => config?.usageLimitSources,
+  );
+  const noticeAt = resetAt ?? threadQuotaResetHint(thread, usageLimitSources);
+  const resetPassed = useDeadlinePassed(noticeAt === null ? null : Date.parse(noticeAt));
   const scheduled =
     recovery?.runId === runId && recovery?.resetAt === resetAt && recovery?.autoResume;
   const displayAt =
@@ -94,7 +102,7 @@ function UsageLimitRecoveryCardContent(props: {
   const resumesUpcoming = resumes && !displayPassed;
   const isRetry = resetAt !== (thread.runtime.usageLimitResetAt ?? null);
   const retryPending = displayPassed && isRetry;
-  const shownAt = resumesUpcoming ? displayAt : resetAt;
+  const shownAt = resumesUpcoming ? displayAt : noticeAt;
   const resetDate = shownAt ? formatResetDate(shownAt) : null;
   const resetText = retryPending
     ? m(msg("Waiting to retry."))

@@ -2412,6 +2412,7 @@ function ThreadDetailBody(
                       key={props.selectedThread.latestRun?.runId}
                       thread={props.selectedThread}
                       environmentId={props.environmentId}
+                      usageLimitSources={props.serverConfig?.usageLimitSources}
                     />
                     <ChildThreadApprovals
                       threadRef={props.selectedThreadDetailRef}
