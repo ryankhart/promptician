@@ -549,7 +549,11 @@ export async function pickComposerMedia(input: {
   let result: ImagePickerResult | null;
   try {
     if (source !== "library") {
-      result = await source.captureMedia(clampFileAttachmentUploadBytes(input.maxVideoBytes ?? 0));
+      result = await source.captureMedia(
+        input.maxVideoBytes && input.maxVideoBytes > 0
+          ? attachmentByteLimit("video/mp4", input.maxVideoBytes)
+          : 0,
+      );
     } else {
       const imagePicker = await loadImagePicker();
       result = await imagePicker.launchImageLibraryAsync({
@@ -624,7 +628,10 @@ async function prepareComposerMedia(
           await createComposerFileAttachment({
             uri: asset.uri,
             name: asset.fileName?.trim() || file.name || "video",
-            mimeType: mimeType || file.type || "application/octet-stream",
+            mimeType:
+              (mimeType && /^video\//i.test(mimeType) ? mimeType : undefined) ??
+              (file.type && /^video\//i.test(file.type) ? file.type : undefined) ??
+              "video/mp4",
             sizeBytes: asset.fileSize ?? null,
             maxBytes: attachmentByteLimit("video/mp4", maxVideoBytes),
           }),
