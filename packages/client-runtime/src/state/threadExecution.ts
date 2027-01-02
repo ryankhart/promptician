@@ -8,6 +8,7 @@ import {
   usageLimitNoticeResetAt,
 } from "@t3tools/shared/orchestrationV2ThreadError";
 import type { RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { UsageLimitSourceSnapshots } from "@t3tools/contracts/providerUsageLimits";
 import { PROVIDER_DISPLAY_NAMES, type ProviderOptionDescriptor } from "@t3tools/contracts/model";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import {
@@ -713,6 +714,47 @@ export function threadLimitNoticeResetAt(thread: EnvironmentThreadShell, nowMs: 
     snoozedUntilMs: thread.snoozedUntil ? Date.parse(thread.snoozedUntil) : null,
     nowMs,
   });
+}
+
+/**
+ * Older OpenCode failures lost the provider's reset. An HTTP source named
+ * for the failed model's integration can still supply a display-only date.
+ * It must never authorize recovery actions or point into a later week.
+ */
+export function threadQuotaResetHint(
+  thread: EnvironmentThreadShell,
+  sources: UsageLimitSourceSnapshots | undefined,
+): string | null {
+  const { runtime, latestRun } = thread;
+  if (
+    !sources?.length ||
+    runtime?.status !== "failed" ||
+    runtime.lastErrorClass !== "usage_limit" ||
+    runtime.lastErrorCode !== "provider.quota" ||
+    !/^weekly included input token limit exceeded\b/i.test(runtime.lastError ?? "") ||
+    !latestRun?.completedAt ||
+    thread.modelSelection.instanceId !== runtime.providerInstanceId
+  )
+    return null;
+  const model = thread.modelSelection.model;
+  const separator = model.indexOf("/");
+  if (separator <= 0) return null;
+  const integration = model.slice(0, separator);
+  const source = sources.find((entry) => entry.kind === "http" && entry.id === integration);
+  if (!source || source.error) return null;
+
+  const stopped = Date.parse(latestRun.completedAt);
+  const resets = new Set<string>();
+  for (const account of source.quotaAccounts ?? []) {
+    if (account.providerInstanceId && account.providerInstanceId !== runtime.providerInstanceId)
+      continue;
+    for (const window of account.windows) {
+      if (window.kind !== "weekly" || !window.resetsAt) continue;
+      const delay = Date.parse(window.resetsAt) - stopped;
+      if (delay > 0 && delay <= 7 * 24 * 60 * 60 * 1000) resets.add(window.resetsAt);
+    }
+  }
+  return resets.size === 1 ? (resets.values().next().value ?? null) : null;
 }
 
 export function threadLimitRecoveryOwnsSnooze(

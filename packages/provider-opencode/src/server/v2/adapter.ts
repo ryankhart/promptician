@@ -749,13 +749,26 @@ const isUsageLimit = (error: {
   (error.type === "provider.rate-limit" && !isServerFault(error.response?.body)) ||
   claudeUsageLimit(error.message) !== undefined;
 
-// ChatGPT-backed OpenAI models put the usage-limit reset in the 429 body as Unix seconds.
+// ChatGPT gives Unix seconds under error. NanoGPT subscription failures give
+// milliseconds at the top level. Don't mistake an unrelated timestamp for a quota reset.
 const decodeUsageLimitBody = Schema.decodeUnknownOption(
-  Schema.fromJsonString(Schema.Struct({ error: Schema.Struct({ resets_at: Schema.Finite }) })),
+  Schema.fromJsonString(
+    Schema.Union([
+      Schema.Struct({ error: Schema.Struct({ resets_at: Schema.Finite }) }),
+      Schema.Struct({
+        failure: Schema.Struct({ code: Schema.Literal("subscription_quota_exceeded") }),
+        resetAt: Schema.Int.check(
+          Schema.isBetween({ minimum: 1_000_000_000_000, maximum: 9_999_999_999_999 }),
+        ),
+      }),
+    ]),
+  ),
 );
 const usageLimitResetAt = (body: string | undefined) =>
   decodeUsageLimitBody(body).pipe(
-    Option.flatMap(({ error }) => DateTime.make(error.resets_at * 1000)),
+    Option.flatMap((value) =>
+      DateTime.make("resetAt" in value ? value.resetAt : value.error.resets_at * 1000),
+    ),
     Option.map(DateTime.formatIso),
     Option.getOrNull,
   );

@@ -1074,6 +1074,37 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
     ],
     [
       "usage_limit",
+      {
+        type: "provider.quota",
+        message: "Weekly included input token limit exceeded.",
+        status: 429,
+        response: {
+          body: JSON.stringify({
+            error: { type: "rate_limit_error", code: "weekly_included_input_token_limit_exceeded" },
+            resetAt: 1793114741000,
+            failure: { code: "subscription_quota_exceeded" },
+          }),
+        },
+      },
+      "2026-10-27T15:25:41.000Z",
+    ],
+    [
+      "usage_limit",
+      {
+        type: "provider.quota",
+        message: "Subscription quota exceeded.",
+        status: 429,
+        response: {
+          body: JSON.stringify({
+            resetAt: 1793114741,
+            failure: { code: "subscription_quota_exceeded" },
+          }),
+        },
+      },
+      undefined,
+    ],
+    [
+      "usage_limit",
       { type: "provider.rate-limit", message: "Rate limit exceeded.", status: 429 },
       undefined,
     ],

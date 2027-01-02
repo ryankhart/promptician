@@ -267,6 +267,8 @@ Auto worktree now shows **Choosing where to work…** while it decides. The outc
 
 In **Settings → Providers → Usage sources**, add an HTTP quota source to track a subscription in **Usage → Limits**. Each reported limit has its own progress bar, label and reset time when available. Switching between used and remaining changes the numbers and bars together. Custom sources only report usage and do not affect agent routing.
 
+When NanoGPT reports a subscription reset through OpenCode, the chat shows the time and follows **Resume after usage limits** and **Snooze until limits reset**. For an older weekly input error with no saved reset, Promptician can display the date from a matching usage source. That date alone cannot schedule a retry or snooze the chat.
+
 ## Automatic routing with Astra
 
 Set `astraRouting` to `true` in the server's settings to opt in. This allows GPT-6.3 Astra to share task context and repository access with your signed-in ChatGPT and Google accounts. The same server handles desktop and phone requests. Keep paid overages disabled with each provider if you need a hard spending cap.

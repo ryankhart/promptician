@@ -1,5 +1,7 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { UsageLimitSourceId } from "@t3tools/contracts/usageLimitSourceId";
 import { MOBILE_THEME_IDS } from "@t3tools/shared/themePalettes";
 import {
   CHATGPT_USAGE_LIMIT_CODE,
@@ -74,6 +76,85 @@ function themedColor(element: Element, prefix: "bg" | "text", variables: MobileT
 }
 
 describe("UsageLimitRecoveryCard", () => {
+  it("shows an older weekly failure's matching quota date without enabling recovery", () => {
+    using _timers = { [Symbol.dispose]: () => vi.useRealTimers() };
+    vi.useFakeTimers({ now: 0 });
+    const container = document.createElement("div");
+    const root = createRoot(container);
+    using _root = { [Symbol.dispose]: () => act(() => root.unmount()) };
+    const instanceId = ProviderInstanceId.make("opencodeV2");
+    const base = failedThread(null, "provider.quota");
+    const thread = {
+      ...base,
+      modelSelection: { instanceId, model: "gateway/vendor/model" },
+      runtime: {
+        ...base.runtime!,
+        providerInstanceId: instanceId,
+        lastError: "Weekly included input token limit exceeded.",
+      },
+    };
+    const render = (integration: string, days: number[], resetAt: string | null = null) => {
+      const windows = days.map((day) => ({
+        id: String(day),
+        kind: "weekly" as const,
+        label: "Input",
+        usedPercent: 93,
+        resetsAt: new Date(day * DAY_MS).toISOString(),
+      }));
+      const source = {
+        id: UsageLimitSourceId.make(integration),
+        label: "Quota",
+        kind: "http" as const,
+        accounts: [],
+        checkedAt: new Date(0).toISOString(),
+        quotaAccounts: [
+          {
+            id: "pro",
+            label: "Plan",
+            windows: [
+              {
+                id: "images",
+                kind: "other" as const,
+                label: "Images",
+                usedPercent: 0,
+                resetsAt: new Date(DAY_MS).toISOString(),
+              },
+              ...windows,
+            ],
+          },
+        ],
+      };
+      act(() =>
+        root.render(
+          <UsageLimitRecoveryCard
+            thread={{ ...thread, runtime: { ...thread.runtime, usageLimitResetAt: resetAt } }}
+            environmentId={"env-1" as EnvironmentId}
+            usageLimitSources={[source]}
+          />,
+        ),
+      );
+    };
+    const date = (day: number) =>
+      new Date(day * DAY_MS).toLocaleString(undefined, {
+        month: "short",
+        day: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+      });
+    render("gateway", [4]);
+    expect(container.textContent).toContain(`Resets ${date(4)}`);
+    expect(container.querySelector("button")).toBeNull();
+    render("another", [4]);
+    expect(container.textContent).toContain("did not report a reset time");
+    render("gateway", [4, 5]);
+    expect(container.textContent).toContain("did not report a reset time");
+    render("gateway", [11]);
+    expect(container.textContent).toContain("did not report a reset time");
+    render("gateway", [4], new Date(2 * DAY_MS).toISOString());
+    expect(container.textContent).toContain(`Resets ${date(2)}`);
+    expect(container.textContent).toContain("Resume at reset");
+  });
+
   it.each(MOBILE_THEME_IDS)("keeps its actions readable on the card in %s", (themeId) => {
     using _timers = { [Symbol.dispose]: () => vi.useRealTimers() };
     vi.useFakeTimers({ now: 0 });

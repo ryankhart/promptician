@@ -5,8 +5,10 @@ import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell
 import {
   limitRecoveryOwnsSnooze,
   threadLimitNoticeResetAt,
+  threadQuotaResetHint,
 } from "@t3tools/client-runtime/state/thread-execution";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { UsageLimitSourceSnapshots } from "@t3tools/contracts/providerUsageLimits";
 import {
   CHATGPT_USAGE_LIMIT_CODE,
   CHATGPT_USAGE_URL,
@@ -28,9 +30,11 @@ import { useAtomCommand } from "../../state/use-atom-command";
 export function UsageLimitRecoveryCard({
   thread,
   environmentId,
+  usageLimitSources,
 }: {
   thread: EnvironmentThreadShell;
   environmentId: EnvironmentId;
+  usageLimitSources?: UsageLimitSourceSnapshots | undefined;
 }) {
   const m = useMessages();
   const gt = useGT();
@@ -48,7 +52,8 @@ export function UsageLimitRecoveryCard({
       Date.parse(
         thread.latestRun?.completedAt ?? thread.latestRun?.requestedAt ?? thread.updatedAt,
       );
-  const resetPassed = useDeadlinePassed(resetAt === null ? null : Date.parse(resetAt));
+  const noticeAt = resetAt ?? threadQuotaResetHint(thread, usageLimitSources);
+  const resetPassed = useDeadlinePassed(noticeAt === null ? null : Date.parse(noticeAt));
   const scheduled =
     recovery?.runId === runId && recovery?.resetAt === resetAt && recovery?.autoResume;
   const displayAt =
@@ -77,7 +82,7 @@ export function UsageLimitRecoveryCard({
   const resumesUpcoming = resumes && !displayPassed;
   const isRetry = resetAt !== (thread.runtime.usageLimitResetAt ?? null);
   const retryPending = displayPassed && isRetry;
-  const shownAt = resumesUpcoming ? displayAt : resetAt;
+  const shownAt = resumesUpcoming ? displayAt : noticeAt;
   const resetDate = shownAt
     ? new Date(shownAt).toLocaleString(undefined, {
         month: "short",
