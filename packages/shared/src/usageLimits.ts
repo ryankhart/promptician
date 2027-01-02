@@ -1018,6 +1018,18 @@ export function usageLimitDisplayPercent(remaining: number, showUsed: boolean): 
   return showUsed ? 100 - remaining : remaining;
 }
 
+/** Round only the label. Small HTTP quotas should still be distinct from empty or full. */
+export function quotaWindowProgress(window: ServerProviderUsageWindow, showUsed: boolean) {
+  const percent = showUsed ? window.usedPercent : 100 - window.usedPercent;
+  const label =
+    percent > 0 && percent < 0.01
+      ? "<0.01"
+      : percent > 99.99 && percent < 100
+        ? ">99.99"
+        : String(Math.round(percent * 100) / 100);
+  return { percent, label };
+}
+
 function resetMillis(window: ServerProviderUsageWindow): number | null {
   if (window.resetsAt === undefined) return null;
   const at = Date.parse(window.resetsAt);

@@ -19,6 +19,7 @@ import {
   exhaustedUsageWindow,
   paceOf,
   paceRemainingPercent,
+  quotaWindowProgress,
   usageLimitDisplayPercent,
   resolveNewThreadModelSelection,
   unshownFailedHubAccounts,
@@ -223,6 +224,21 @@ describe("new thread model fallback", () => {
       ).toEqual(usesFallback ? fallback : defaultSelection);
     },
   );
+});
+
+describe("HTTP quota progress", () => {
+  it.each([
+    [0, "0", "100"],
+    [0.001, "<0.01", ">99.99"],
+    [0.041, "0.04", "99.96"],
+    [37.5, "37.5", "62.5"],
+    [99.999, ">99.99", "<0.01"],
+    [100, "100", "0"],
+  ] as const)("keeps both fills accurate at %s%% used", (usedPercent, used, left) => {
+    const quota = { ...window, usedPercent };
+    expect(quotaWindowProgress(quota, true)).toEqual({ percent: usedPercent, label: used });
+    expect(quotaWindowProgress(quota, false)).toEqual({ percent: 100 - usedPercent, label: left });
+  });
 });
 
 describe("pace", () => {

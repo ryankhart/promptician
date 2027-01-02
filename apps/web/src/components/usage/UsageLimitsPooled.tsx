@@ -9,6 +9,7 @@ import {
   type LimitPoolMember,
   type LimitPoolWindow,
   paceRemainingPercent,
+  quotaWindowProgress,
   remainingPercent,
   usageLimitDisplayPercent,
   type ResetCreditChoice,
@@ -16,7 +17,7 @@ import {
 import { T, Var, useGT, useMessages, plural, part } from "gt-react";
 import type { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 import { normalizeProviderAccentColor } from "@t3tools/client-runtime/state/provider-instance-display";
-import { AlertTriangleIcon, ExternalLinkIcon, InfoIcon, TicketIcon } from "lucide-react";
+import { AlertTriangleIcon, ExternalLinkIcon, InfoIcon, LinkIcon, TicketIcon } from "lucide-react";
 import {
   createContext,
   Fragment,
@@ -703,27 +704,14 @@ function PoolWindowCard({
   const m = useMessages();
   const nextRefill = pool.resets.find((reset) => reset.at > now && reset.restoresPercent > 0);
   return (
-    <div className="grid items-center gap-x-6 gap-y-3 rounded-lg border border-border/60 p-4 md:grid-cols-[11rem_minmax(0,1fr)]">
-      <div className="flex flex-col gap-1">
-        {label !== null ? (
-          <span className="text-sm font-medium text-foreground">{label ?? pool.label}</span>
-        ) : null}
-        <span className="flex items-baseline gap-2">
-          <span className="text-3xl font-semibold text-foreground tabular-nums">
-            {usageLimitDisplayPercent(pool.remainingPercent, showUsed)}%
-          </span>
-          <span className="inline-flex items-center gap-2 text-sm text-muted-foreground">
-            <span>
-              {showUsed ? (
-                <T context="consumed usage percentage">used</T>
-              ) : (
-                <T context="remaining usage percentage">left</T>
-              )}
-            </span>
-            {pool.pace ? <PaceIcon pace={pool.pace} /> : null}
-          </span>
-        </span>
-        {nextRefill && pool.columns.length > 1 ? (
+    <WindowCard
+      label={label === undefined ? pool.label : label}
+      displayed={usageLimitDisplayPercent(pool.remainingPercent, showUsed)}
+      showUsed={showUsed}
+      pace={pool.pace}
+      description={description}
+      refill={
+        nextRefill && pool.columns.length > 1 ? (
           <span className="text-xs text-muted-foreground tabular-nums">
             <T context="usage limit refill">
               <span className="font-medium text-foreground">
@@ -732,9 +720,53 @@ function PoolWindowCard({
               in <Var>{formatDuration(nextRefill.at - now, m)}</Var>
             </T>
           </span>
-        ) : null}
-      </div>
+        ) : null
+      }
+    >
       <PoolBar pool={pool} color={color} now={now} />
+    </WindowCard>
+  );
+}
+
+function WindowCard({
+  label,
+  displayed,
+  showUsed,
+  pace,
+  refill,
+  description,
+  children,
+}: {
+  readonly label: string | null;
+  readonly displayed: string | number;
+  readonly showUsed: boolean;
+  readonly pace?: LimitPoolWindow["pace"];
+  readonly refill?: ReactNode;
+  readonly description?: string | undefined;
+  readonly children: ReactNode;
+}) {
+  return (
+    <div className="grid items-center gap-x-6 gap-y-3 rounded-lg border border-border/60 p-4 md:grid-cols-[11rem_minmax(0,1fr)]">
+      <div className="flex min-w-0 flex-col gap-1">
+        {label !== null ? (
+          <span className="text-sm font-medium break-words text-foreground">{label}</span>
+        ) : null}
+        <span className="flex flex-wrap items-baseline gap-x-2">
+          <span className="text-3xl font-semibold text-foreground tabular-nums">{displayed}%</span>
+          <span className="inline-flex items-center gap-2 text-sm text-muted-foreground">
+            <span>
+              {showUsed ? (
+                <T context="consumed usage percentage">used</T>
+              ) : (
+                <T context="remaining usage percentage">left</T>
+              )}
+            </span>
+            {pace ? <PaceIcon pace={pace} /> : null}
+          </span>
+        </span>
+        {refill}
+      </div>
+      {children}
       {description ? (
         <p className="text-xs text-muted-foreground md:col-span-2">{description}</p>
       ) : null}
@@ -903,30 +935,57 @@ export function UsageLimitsPooled({
         }
       </Popover>
       {quotaSources.map((source) => (
-        <section key={source.key} className="space-y-3 rounded-xl border p-4">
-          <h2 className="text-sm font-medium">{source.label}</h2>
+        <section key={source.key} className="flex flex-col gap-3">
+          <h2 className="flex items-center gap-2 text-sm font-medium break-words text-foreground">
+            <LinkIcon className="mx-0.5 size-4 shrink-0 text-foreground/80" aria-hidden />
+            {source.label}
+          </h2>
           {source.quotaAccounts?.map((account) => (
-            <div key={account.id} className="space-y-1">
-              <h3 className="text-sm font-medium">{account.label}</h3>
+            <Fragment key={account.id}>
+              {account.windows.length === 0 ? (
+                <h3 className="text-sm font-medium break-words">{account.label}</h3>
+              ) : null}
               {account.windows.map((window) => {
-                const remaining = remainingPercent(window);
+                const { percent, label } = quotaWindowProgress(window, showUsed);
                 const reset = formatResetsIn(window, now, m);
+                const reading = showUsed
+                  ? gt`${{ used: label }}% used`
+                  : gt`${{ remaining: label }}% left`;
                 return (
-                  <div
+                  <WindowCard
                     key={window.id}
-                    className="flex justify-between gap-3 text-sm text-muted-foreground"
+                    label={account.label}
+                    displayed={label}
+                    showUsed={showUsed}
                   >
-                    <span>{window.label}</span>
-                    <span>
-                      {showUsed
-                        ? gt`${{ used: usageLimitDisplayPercent(remaining, true) }}% used`
-                        : gt`${{ remaining }}% left`}
-                      {reset ? ` · ${reset}` : ""}
-                    </span>
-                  </div>
+                    <div
+                      role="meter"
+                      aria-label={`${account.label}, ${window.label}`}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-valuenow={percent}
+                      aria-valuetext={reset ? `${reading} · ${reset}` : reading}
+                      data-usage-quota-bar=""
+                      className="relative flex min-h-8 min-w-0 flex-wrap items-center gap-1.5 overflow-hidden rounded-md bg-muted px-2 py-1 text-xs tabular-nums"
+                    >
+                      <div
+                        aria-hidden
+                        className="absolute inset-y-0 left-0 rounded-md bg-primary opacity-35"
+                        style={{ width: `${percent}%`, minWidth: percent > 0 ? 1 : 0 }}
+                      />
+                      <span className="relative min-w-0 font-medium break-words text-foreground">
+                        {window.label}
+                      </span>
+                      {reset ? (
+                        <span className="relative ms-auto rounded-sm bg-background/85 px-1.5 py-0.5 text-2xs text-foreground">
+                          {reset}
+                        </span>
+                      ) : null}
+                    </div>
+                  </WindowCard>
                 );
               })}
-            </div>
+            </Fragment>
           ))}
         </section>
       ))}

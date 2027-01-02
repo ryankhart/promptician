@@ -263,6 +263,10 @@ On mobile, a new worktree can start as soon as Git identifies its base branch, w
 
 Auto worktree now shows **Choosing where to work…** while it decides. The outcome stays under your first message; open **Details** to see why it chose the project folder or a new worktree, or why it kept the default after a failed choice. Worktree creation is announced only after the choice.
 
+### Custom usage limits
+
+In **Settings → Providers → Usage sources**, add an HTTP quota source to track a subscription in **Usage → Limits**. Each reported limit has its own progress bar, label and reset time when available. Switching between used and remaining changes the numbers and bars together. Custom sources only report usage and do not affect agent routing.
+
 ## Automatic routing with Astra
 
 Set `astraRouting` to `true` in the server's settings to opt in. This allows GPT-6.3 Astra to share task context and repository access with your signed-in ChatGPT and Google accounts. The same server handles desktop and phone requests. Keep paid overages disabled with each provider if you need a hard spending cap.

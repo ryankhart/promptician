@@ -9,6 +9,7 @@ import {
   collectLimitPools,
   displayLimitWindows,
   paceRemainingPercent,
+  quotaWindowProgress,
   remainingPercent,
   usageLimitDisplayPercent,
   type LimitAccount,
@@ -489,28 +490,47 @@ const QuotaSourceCard = memo(function QuotaSourceCard(props: {
           {source.label}
         </Text>
         {source.quotaAccounts?.map((account) => (
-          <View key={account.id} layout={{ gap: 4 }}>
-            <Text fontSize={14} fontWeight="medium" color={theme.foreground}>
+          <View key={account.id} layout={{ gap: 8 }}>
+            <Text fontSize={14} fontWeight="medium" color={theme.foreground} numberOfLines={0}>
               {account.label}
             </Text>
             {account.windows.map((window) => {
-              const remaining = remainingPercent(window);
+              const { percent, label } = quotaWindowProgress(window, showUsed);
               const reset = resetLabels(window, now, m);
               return (
-                <View
-                  key={window.id}
-                  layout={{ flexDirection: "row", justifyContent: "space-between", gap: 12 }}
-                >
-                  <Text fontSize={14} color={theme.secondary} layout={{ flexShrink: 1 }}>
-                    {window.label}
-                  </Text>
-                  <Text fontSize={14} color={theme.secondary}>
-                    {`${
-                      showUsed
-                        ? m(msg`${{ used: usageLimitDisplayPercent(remaining, true) }}% used`)
-                        : m(msg`${{ remaining }}% left`)
-                    }${reset ? ` · ${reset.compact}` : ""}`}
-                  </Text>
+                <View key={window.id} layout={{ gap: 6 }}>
+                  <View layout={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                    <Text
+                      fontSize={14}
+                      color={theme.secondary}
+                      layout={{ flex: 1 }}
+                      numberOfLines={0}
+                    >
+                      {window.label}
+                    </Text>
+                    <Text fontSize={14} fontWeight="medium" color={theme.foreground}>
+                      {showUsed
+                        ? m(msg`${{ used: label }}% used`)
+                        : m(msg`${{ remaining: label }}% left`)}
+                    </Text>
+                  </View>
+                  <View
+                    layout={{ flexDirection: "row", height: 8, overflow: "hidden" }}
+                    style={{ background: theme.subtle, cornerRadius: 4 }}
+                  >
+                    {percent > 0 ? (
+                      <View
+                        layout={{ flex: percent, minWidth: 1 }}
+                        style={{ background: theme.primary, opacity: 0.85 }}
+                      />
+                    ) : null}
+                    {percent < 100 ? <View layout={{ flex: 100 - percent }} /> : null}
+                  </View>
+                  {reset ? (
+                    <Text fontSize={12} color={theme.secondary} numberOfLines={0}>
+                      {reset.full}
+                    </Text>
+                  ) : null}
                 </View>
               );
             })}

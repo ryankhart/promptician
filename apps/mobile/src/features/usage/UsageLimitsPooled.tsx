@@ -10,6 +10,7 @@ import {
   collectLimitPools,
   displayLimitWindows,
   paceRemainingPercent,
+  quotaWindowProgress,
   remainingPercent,
   usageLimitDisplayPercent,
   type LimitAccount,
@@ -601,23 +602,42 @@ export function UsageLimitsSection({
         </Text>
       ) : null}
       {quotaSources.map((source) => (
-        <View key={source.key} className="gap-3 rounded-[24px] bg-grouped-card p-4">
+        <View key={source.key} className="gap-4 rounded-[24px] bg-grouped-card p-4">
           <Text className="text-base font-t3-medium text-foreground">{source.label}</Text>
           {source.quotaAccounts?.map((account) => (
-            <View key={account.id} className="gap-1">
+            <View key={account.id} className="gap-2">
               <Text className="text-sm font-t3-medium text-foreground">{account.label}</Text>
               {account.windows.map((window) => {
-                const remaining = remainingPercent(window);
+                const { percent, label } = quotaWindowProgress(window, showUsed);
                 const reset = resetLabels(window, now, m);
+                const reading = showUsed
+                  ? gt`${{ used: label }}% used`
+                  : gt`${{ remaining: label }}% left`;
                 return (
-                  <View key={window.id} className="flex-row justify-between gap-3">
-                    <Text className="shrink text-sm text-foreground-muted">{window.label}</Text>
-                    <Text className="text-sm text-foreground-muted">
-                      {showUsed
-                        ? gt`${{ used: usageLimitDisplayPercent(remaining, true) }}% used`
-                        : gt`${{ remaining }}% left`}
-                      {reset ? ` · ${reset.compact}` : ""}
-                    </Text>
+                  <View key={window.id} className="gap-1.5">
+                    <View className="flex-row items-center justify-between gap-3">
+                      <Text className="shrink text-sm text-foreground-muted">{window.label}</Text>
+                      <Text className="text-sm font-t3-medium tabular-nums text-foreground">
+                        {reading}
+                      </Text>
+                    </View>
+                    <View
+                      accessible
+                      accessibilityRole="progressbar"
+                      accessibilityLabel={`${account.label}, ${window.label}`}
+                      accessibilityValue={{ min: 0, max: 100, now: percent, text: reading }}
+                      className="h-2.5 overflow-hidden rounded-full bg-subtle"
+                    >
+                      <View
+                        className="h-full bg-primary opacity-85"
+                        style={{ width: `${percent}%`, minWidth: percent > 0 ? 1 : 0 }}
+                      />
+                    </View>
+                    {reset ? (
+                      <Text className="text-sm tabular-nums text-foreground-muted">
+                        {reset.full}
+                      </Text>
+                    ) : null}
                   </View>
                 );
               })}
