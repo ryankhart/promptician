@@ -1,3 +1,22 @@
+diff --git a/android/src/main/java/com/swmansion/enriched/markdown/highlight/TextHighlightCoordinator.kt b/android/src/main/java/com/swmansion/enriched/markdown/highlight/TextHighlightCoordinator.kt
+index 265f57d..b97dda0 100644
+--- a/android/src/main/java/com/swmansion/enriched/markdown/highlight/TextHighlightCoordinator.kt
++++ b/android/src/main/java/com/swmansion/enriched/markdown/highlight/TextHighlightCoordinator.kt
+@@ -5,4 +5,5 @@ import android.graphics.drawable.GradientDrawable
+ import android.view.View
+ import com.facebook.react.uimanager.PixelUtil
++import com.swmansion.enriched.markdown.segments.TableContainerView
+ import java.util.WeakHashMap
+ import kotlin.math.abs
+@@ -124,4 +125,8 @@ class TextHighlightCoordinator(
+       return
+     }
++    if (view is TableContainerView) {
++      view.cellHighlights = local
++      return
++    }
+     if (overlayHighlights[view].orEmpty() == local) return
+     overlays.remove(view)?.forEach { view.overlay.remove(it) }
 diff --git a/android/src/main/java/com/swmansion/enriched/markdown/segments/SegmentHeightMeasurer.kt b/android/src/main/java/com/swmansion/enriched/markdown/segments/SegmentHeightMeasurer.kt
 index 44b1543..8e87e8d 100644
 --- a/android/src/main/java/com/swmansion/enriched/markdown/segments/SegmentHeightMeasurer.kt
@@ -10,7 +29,7 @@ index 44b1543..8e87e8d 100644
            maxContentWidthPx = contentWidthPx
            if (includeBottomMargin) {
 diff --git a/android/src/main/java/com/swmansion/enriched/markdown/segments/TableContainerView.kt b/android/src/main/java/com/swmansion/enriched/markdown/segments/TableContainerView.kt
-index 90f02b8..378c39d 100644
+index 90f02b8..7712d08 100644
 --- a/android/src/main/java/com/swmansion/enriched/markdown/segments/TableContainerView.kt
 +++ b/android/src/main/java/com/swmansion/enriched/markdown/segments/TableContainerView.kt
 @@ -18,4 +18,5 @@ import android.text.TextPaint
@@ -19,19 +38,50 @@ index 90f02b8..378c39d 100644
 +import android.text.style.ReplacementSpan
  import android.view.Gravity
  import android.view.MotionEvent
-@@ -243,4 +244,5 @@ class TableContainerView(
+@@ -29,4 +30,5 @@ import androidx.emoji2.text.EmojiCompat
+ import com.swmansion.enriched.markdown.accessibility.AccessibilityLabels
+ import com.swmansion.enriched.markdown.highlight.RenderedTextProvider
++import com.swmansion.enriched.markdown.highlight.TextHighlight
+ import com.swmansion.enriched.markdown.parser.MarkdownASTNode
+ import com.swmansion.enriched.markdown.parser.MarkdownASTNode.NodeType
+@@ -242,5 +244,24 @@ class TableContainerView(
+   override val renderedTextKind: String = "table"
    override val highlightCornerRadius: Float get() = tableStyle.borderRadius
++  internal var cellHighlights: List<TextHighlight> = emptyList()
++    set(value) {
++      if (field == value) return
++      field = value
++      applyCellHighlights()
++    }
++
++  private fun applyCellHighlights() {
++    var offset = 0
++    for (cell in placedCells) {
++      val data = cell.data ?: continue
++      val end = offset + data.plainText.length
++      cell.view.tint = cellHighlights.lastOrNull { it.start < end && it.end > offset }?.color ?: 0
++      // Both separators in renderedText occupy one UTF-16 unit. Padding cells have no entry.
++      offset = end + 1
++    }
++  }
++
    private var columnCount = 0
 +  private var contentWidthPx = 0
    private var columnWidths = emptyList<Float>()
    private var rowHeights = emptyList<Float>()
-@@ -321,4 +323,5 @@ class TableContainerView(
+@@ -321,4 +342,5 @@ class TableContainerView(
        styleConfig,
        context,
 +      contentWidthPx,
        rows.map { row -> row.map { it.measure } },
      )
-@@ -735,6 +738,13 @@ class TableContainerView(
+@@ -526,4 +548,5 @@ class TableContainerView(
+       yOffset += rowHeight
+     }
++    if (cellHighlights.isNotEmpty()) applyCellHighlights()
+     gridContainer.layoutParams = LayoutParams(ceil(totalTableWidth).toInt(), ceil(totalTableHeight).toInt())
+   }
+@@ -735,6 +758,13 @@ class TableContainerView(
      // An image or chip resized in place: every cell is measured again.
      rows.forEach { row -> row.forEach { it.measure.reset() } }
 +    if (updateDimensions()) {
@@ -46,7 +96,7 @@ index 90f02b8..378c39d 100644
 +    if (widths == columnWidths && heights == rowHeights) return false
 
      columnWidths = widths
-@@ -743,7 +753,5 @@ class TableContainerView(
+@@ -743,7 +773,5 @@ class TableContainerView(
      totalTableHeight = rowHeights.sum() + tableStyle.borderWidth
      renderGrid()
 -    requestLayout()
@@ -55,7 +105,7 @@ index 90f02b8..378c39d 100644
 +    return true
    }
 
-@@ -753,4 +761,9 @@ class TableContainerView(
+@@ -753,4 +781,9 @@ class TableContainerView(
    ) {
      val measuredWidth = MeasureSpec.getSize(widthSpec)
 +    val content = measuredWidth - 2 * ceil(tableStyle.horizontalOverflow.toDouble()).toInt().coerceAtLeast(0)
@@ -65,19 +115,19 @@ index 90f02b8..378c39d 100644
 +    }
      val measuredHeight = ceil(totalTableHeight).toInt()
      scrollView.measure(
-@@ -888,4 +901,5 @@ class TableContainerView(
+@@ -888,4 +921,5 @@ class TableContainerView(
      private class CellMeasure {
        var effectiveWidth = Float.NaN
 +      var fixedWidth = 0
        var heightWidth = -1
        var height = 0f
-@@ -901,4 +915,5 @@ class TableContainerView(
+@@ -901,4 +935,5 @@ class TableContainerView(
        config: StyleConfig,
        context: Context,
 +      availableWidth: Int,
        // Per cell, like [texts]: what earlier applies measured, filled in by this one.
        measures: List<List<CellMeasure>>? = null,
-@@ -915,7 +930,9 @@ class TableContainerView(
+@@ -915,7 +950,9 @@ class TableContainerView(
 
        val columnWidths = FloatArray(texts.maxOfOrNull { it.size } ?: 0)
 +      val minimums = FloatArray(columnWidths.size) { minColumnWidth }
@@ -87,7 +137,7 @@ index 90f02b8..378c39d 100644
 +          var fixedWidth = measure?.fixedWidth ?: 0
            val effectiveWidth =
              measure?.effectiveWidth?.takeUnless { it.isNaN() } ?: run {
-@@ -923,4 +940,14 @@ class TableContainerView(
+@@ -923,4 +960,14 @@ class TableContainerView(
                // failure chip is sized now, or it keeps the width of the column it failed in.
                prepareWidthAwareSpans(cellText, maxColumnWidth.toInt(), includeBlockImages = false)
 +              // Inline math and its shadow-measurement placeholder cannot wrap or shrink.
@@ -102,7 +152,7 @@ index 90f02b8..378c39d 100644
 +              measure?.fixedWidth = fixedWidth
                val layout =
                  StaticLayout.Builder
-@@ -932,6 +959,19 @@ class TableContainerView(
+@@ -932,6 +979,19 @@ class TableContainerView(
                (if (cellHasBlockImage(cellText)) maxColumnWidth else ceil(textWidth)).also { measure?.effectiveWidth = it }
              }
 +          minimums[colIndex] = max(minimums[colIndex], fixedWidth + horizontalPadding)
@@ -123,19 +173,41 @@ index 90f02b8..378c39d 100644
 +          remaining -= columnWidths[column] - minimums[column]
          }
        }
-@@ -972,4 +1012,5 @@ class TableContainerView(
+@@ -972,4 +1032,5 @@ class TableContainerView(
        config: StyleConfig,
        context: Context,
 +      availableWidth: Int,
      ): Float {
        val tableStyle = config.tableStyle
-@@ -999,5 +1040,5 @@ class TableContainerView(
+@@ -999,5 +1060,5 @@ class TableContainerView(
          }
        if (texts.isEmpty()) return 0f
 -      val (_, heights) = computeTableDimensions(texts, config, context)
 +      val (_, heights) = computeTableDimensions(texts, config, context, availableWidth)
        return heights.sum() + tableStyle.borderWidth
      }
+@@ -1050,4 +1111,10 @@ class TableContainerView(
+     context: Context,
+   ) : FrameLayout(context) {
++    var tint = 0
++      set(value) {
++        if (field == value) return
++        field = value
++        invalidate()
++      }
+     private val backgroundPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+     private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+@@ -1065,4 +1132,10 @@ class TableContainerView(
+     override fun dispatchDraw(canvas: Canvas) {
+       canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), backgroundPaint)
++      if (tint != 0) {
++        val original = backgroundPaint.color
++        backgroundPaint.color = tint
++        canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), backgroundPaint)
++        backgroundPaint.color = original
++      }
+       if (borderPaint.strokeWidth > 0f) {
+         val halfStroke = borderPaint.strokeWidth / 2
 diff --git a/ios/internals/ENRMViewFreeMeasurement.h b/ios/internals/ENRMViewFreeMeasurement.h
 index 9dfd76d..87ee250 100644
 --- a/ios/internals/ENRMViewFreeMeasurement.h
@@ -158,6 +230,56 @@ index 544e43c..e622a7d 100644
 +      totalHeight += [TableContainerView measureHeightForTableNode:segment.tableSegment.tableNode maxWidth:contentWidth
                                                              config:config
                                                    allowFontScaling:allowFontScaling
+diff --git a/ios/segments/ENRMTableGridView.h b/ios/segments/ENRMTableGridView.h
+index 076c7d0..91f0aa7 100644
+--- a/ios/segments/ENRMTableGridView.h
++++ b/ios/segments/ENRMTableGridView.h
+@@ -21,4 +21,5 @@ NS_ASSUME_NONNULL_BEGIN
+ /// frequently fail to composite correctly.
+ @interface ENRMTableGridView : NSView
++@property (nonatomic, copy, nullable) NSDictionary<NSNumber *, NSColor *> *cellTints;
+
+ @property (nonatomic, copy, nullable) NSMenu *_Nullable (^menuProvider)(void);
+diff --git a/ios/segments/ENRMTableGridView.m b/ios/segments/ENRMTableGridView.m
+index 2ba5595..72c3cdf 100644
+--- a/ios/segments/ENRMTableGridView.m
++++ b/ios/segments/ENRMTableGridView.m
+@@ -138,4 +138,10 @@
+       NSRectFill(cellRect);
+
++      NSColor *tint = _cellTints ? _cellTints[@(r * _columnWidths.count + c)] : nil;
++      if (tint) {
++        [tint setFill];
++        NSRectFillUsingOperation(cellRect, NSCompositingOperationSourceOver);
++      }
++
+       [_borderColor setStroke];
+       NSBezierPath *border = [NSBezierPath bezierPathWithRect:cellRect];
+diff --git a/ios/segments/ENRMTableIOSGridView.h b/ios/segments/ENRMTableIOSGridView.h
+index 77595e9..e6f5243 100644
+--- a/ios/segments/ENRMTableIOSGridView.h
++++ b/ios/segments/ENRMTableIOSGridView.h
+@@ -37,4 +37,5 @@ typedef NS_ENUM(NSInteger, ENRMTableIOSItemKind) {
+ /// cause multi-second main-thread hangs on large tables.
+ @interface ENRMTableIOSGridView : UIView
++@property (nonatomic, copy, nullable) NSDictionary<NSNumber *, UIColor *> *cellTints;
+
+ @property (nonatomic, copy, nullable) ENRMTableIOSLinkBlock onLinkTap;
+diff --git a/ios/segments/ENRMTableIOSGridView.m b/ios/segments/ENRMTableIOSGridView.m
+index d0e622a..c055195 100644
+--- a/ios/segments/ENRMTableIOSGridView.m
++++ b/ios/segments/ENRMTableIOSGridView.m
+@@ -279,4 +279,10 @@ static CGFloat ENRMTableTextAnchor(NSAttributedString *text)
+       UIRectFill(cellRect);
+
++      UIColor *tint = _cellTints ? _cellTints[@(r * _columnWidths.count + c)] : nil;
++      if (tint) {
++        [tint setFill];
++        UIRectFillUsingBlendMode(cellRect, kCGBlendModeNormal);
++      }
++
+       [_borderColor setStroke];
+       UIBezierPath *border = [UIBezierPath bezierPathWithRect:cellRect];
 diff --git a/ios/segments/TableContainerView.h b/ios/segments/TableContainerView.h
 index de2d7f1..317b265 100644
 --- a/ios/segments/TableContainerView.h
@@ -173,7 +295,7 @@ index de2d7f1..317b265 100644
                                config:(StyleConfig *)config
                      allowFontScaling:(BOOL)allowFontScaling
 diff --git a/ios/segments/TableContainerView.m b/ios/segments/TableContainerView.m
-index 0aeca12..388183c 100644
+index 0aeca12..1faa696 100644
 --- a/ios/segments/TableContainerView.m
 +++ b/ios/segments/TableContainerView.m
 @@ -4,4 +4,7 @@
@@ -241,33 +363,85 @@ index 0aeca12..388183c 100644
 +
    NSMutableArray<NSNumber *> *rowHeights = [NSMutableArray arrayWithCapacity:rows.count];
    for (NSArray<TableCellData *> *row in rows) {
-@@ -303,4 +338,5 @@ static void ENRMTableComputeLayout(NSArray<NSArray<TableCellData *> *> *rows, NS
+@@ -298,4 +333,5 @@ static void ENRMTableComputeLayout(NSArray<NSArray<TableCellData *> *> *rows, NS
+   ENRMHorizontalScrollView *_scrollView;
+   RCTUIView *_gridContainer;
++  NSArray<ENRMTextHighlight *> *_cellHighlights;
+   NSArray<NSArray<TableCellData *> *> *_rows;
+   NSUInteger _colCount;
+@@ -303,4 +339,5 @@ static void ENRMTableComputeLayout(NSArray<NSArray<TableCellData *> *> *rows, NS
    NSMutableArray<NSNumber *> *_colWidths;
    NSMutableArray<NSNumber *> *_rowHeights;
 +  CGFloat _contentWidth;
    CGFloat _totalTableWidth;
    CGFloat _totalTableHeight;
-@@ -524,5 +560,5 @@ static void ENRMTableComputeLayout(NSArray<NSArray<TableCellData *> *> *rows, NS
+@@ -524,5 +561,5 @@ static void ENRMTableComputeLayout(NSArray<NSArray<TableCellData *> *> *rows, NS
    CGFloat totalWidth = 0;
    CGFloat totalHeight = 0;
 -  ENRMTableComputeLayout(_rows, _colCount, self.config, self.config.tableBorderWidth, &colWidths, &rowHeights,
 +  ENRMTableComputeLayout(_rows, _colCount, self.config, _contentWidth, self.config.tableBorderWidth, &colWidths, &rowHeights,
                           &totalWidth, &totalHeight);
    _colWidths = colWidths;
-@@ -533,4 +569,5 @@ static void ENRMTableComputeLayout(NSArray<NSArray<TableCellData *> *> *rows, NS
+@@ -533,4 +570,5 @@ static void ENRMTableComputeLayout(NSArray<NSArray<TableCellData *> *> *rows, NS
 
  + (CGFloat)measureHeightForTableNode:(MarkdownASTNode *)tableNode
 +                            maxWidth:(CGFloat)maxWidth
                                config:(StyleConfig *)config
                      allowFontScaling:(BOOL)allowFontScaling
-@@ -547,5 +584,5 @@ static void ENRMTableComputeLayout(NSArray<NSArray<TableCellData *> *> *rows, NS
+@@ -547,5 +585,5 @@ static void ENRMTableComputeLayout(NSArray<NSArray<TableCellData *> *> *rows, NS
 
    CGFloat totalHeight = 0;
 -  ENRMTableComputeLayout(rows, colCount, config, config.tableBorderWidth, NULL, NULL, NULL, &totalHeight);
 +  ENRMTableComputeLayout(rows, colCount, config, maxWidth, config.tableBorderWidth, NULL, NULL, NULL, &totalHeight);
    return totalHeight;
  }
-@@ -939,6 +976,10 @@ static void ENRMTableComputeLayout(NSArray<NSArray<TableCellData *> *> *rows, NS
+@@ -571,4 +609,5 @@ static void ENRMTableComputeLayout(NSArray<NSArray<TableCellData *> *> *rows, NS
+   [self renderGridMacOS];
+ #endif
++  if (_cellHighlights.count) [self updateCellTints];
+ }
+
+@@ -882,4 +921,39 @@ static void ENRMTableComputeLayout(NSArray<NSArray<TableCellData *> *> *rows, NS
+ }
+
++- (void)applyCellHighlights:(NSArray<ENRMTextHighlight *> *)highlights
++{
++  if ((!_cellHighlights.count && !highlights.count) || [_cellHighlights isEqualToArray:highlights]) return;
++  _cellHighlights = [highlights copy];
++  [self updateCellTints];
++}
++
++- (void)updateCellTints
++{
++  NSMutableDictionary *colors = [NSMutableDictionary dictionary];
++  NSUInteger offset = 0;
++  for (NSUInteger r = 0; _cellHighlights.count && r < _rows.count; r++) {
++    NSArray<TableCellData *> *row = _rows[r];
++    for (NSUInteger c = 0; c < row.count; c++) {
++      TableCellData *cell = row[c];
++      NSString *text = (self.config.copyLinksAsMarkdown ? cell.linkedPlainText : nil) ?: cell.plainText;
++      NSRange range = NSMakeRange(offset, text.length);
++      for (ENRMTextHighlight *highlight in _cellHighlights) {
++        if (highlight.range.location < NSMaxRange(range) && NSMaxRange(highlight.range) > range.location) {
++          colors[@(r * _colCount + c)] = highlight.color;
++        }
++      }
++      offset = NSMaxRange(range) + 1; // Tab or newline in buildPlainTextFromRows.
++    }
++    if (!row.count) offset++;
++  }
++#if TARGET_OS_OSX
++  ((ENRMTableGridView *)_gridContainer).cellTints = colors.count ? colors : nil;
++  [_gridContainer setNeedsDisplay:YES];
++#else
++  ((ENRMTableIOSGridView *)_gridContainer).cellTints = colors.count ? colors : nil;
++  [_gridContainer setNeedsDisplay];
++#endif
++}
++
+ - (NSString *)renderedText
+ {
+@@ -939,6 +1013,10 @@ static void ENRMTableComputeLayout(NSArray<NSArray<TableCellData *> *> *rows, NS
    if (_rows.count == 0)
      return 0;
 -  if (_rowHeights.count == 0)
@@ -279,3 +453,27 @@ index 0aeca12..388183c 100644
 +  }
    return _totalTableHeight;
  }
+diff --git a/ios/utils/ENRMHighlightCoordinator.h b/ios/utils/ENRMHighlightCoordinator.h
+index 5490f8b..63a8b15 100644
+--- a/ios/utils/ENRMHighlightCoordinator.h
++++ b/ios/utils/ENRMHighlightCoordinator.h
+@@ -11,4 +11,6 @@ NS_ASSUME_NONNULL_BEGIN
+ /// "code" or "table".
+ @property (nonatomic, readonly) NSString *renderedTextKind;
++@optional
++- (void)applyCellHighlights:(NSArray<ENRMTextHighlight *> *)highlights;
+ @end
+
+diff --git a/ios/utils/ENRMHighlightCoordinator.mm b/ios/utils/ENRMHighlightCoordinator.mm
+index 913f319..86b2494 100644
+--- a/ios/utils/ENRMHighlightCoordinator.mm
++++ b/ios/utils/ENRMHighlightCoordinator.mm
+@@ -178,4 +178,8 @@ static ENRMTextHighlight *_Nullable ENRMHighlightInBlock(ENRMTextHighlight *high
+     return;
+   }
++  if ([view respondsToSelector:@selector(applyCellHighlights:)]) {
++    [(id<ENRMRenderedTextProviding>)view applyCellHighlights:highlights];
++    return;
++  }
+   NSArray<ENRMTextHighlight *> *shown = [_overlayHighlights objectForKey:view] ?: @[];
+   if ([shown isEqualToArray:highlights]) {
